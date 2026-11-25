@@ -2,13 +2,14 @@ services:
   migrate:
     image: ${API_IMAGE:?Set API_IMAGE to an immutable versioned image}
     environment:
-      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
-    command: ["npm", "run", "migration:run"]
+      DATABASE_URL: ${MIGRATION_DATABASE_URL:?Set MIGRATION_DATABASE_URL}
+      TENANT_DB_PASSWORD: ${TENANT_DB_PASSWORD:?Set TENANT_DB_PASSWORD}
+    command: ["sh", "-c", "npm run migration:run && npm run tenant-role:provision"]
     restart: "no"
   api:
     image: ${API_IMAGE:?Set API_IMAGE to an immutable versioned image}
     environment:
-      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+      DATABASE_URL: ${TENANT_DATABASE_URL:?Set TENANT_DATABASE_URL}
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:

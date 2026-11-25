@@ -43,7 +43,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-002 — Establish the Flutter clients and screen architecture
 
-**Dependencies:** GE-001. **Flows:** F1–F17. **Tracking:** PR/CI green; issue #2; branch `codex/feature/flutter-foundation-2`; PR #52; evidence: Dart format, both Flutter analyses, nine widget tests, boundary checks including negative fixtures, hosted Android APK and both macOS builds, and server CI passed; iOS/Windows/Linux packages and device smoke remain unverified for later delivery issues.
+**Dependencies:** GE-001. **Flows:** F1–F17. **Tracking:** Closed; issue #2; branch `codex/feature/flutter-foundation-2`; PR #52 merged into `develop` (`2463155`); evidence: Dart format, both Flutter analyses, nine widget tests, boundary checks including negative fixtures, hosted Android APK and both macOS builds, and server CI passed; iOS/Windows/Linux packages and device smoke remain unverified for later delivery issues.
 
 - [x] Create one Flutter source tree with service app targets for Android, iOS, macOS, Windows, and Linux; define a separate platform desktop entry point and package identity.
 - [x] Establish the inner-to-outer client layers `core -> facade -> service -> UI service -> UI`; UI widgets call UI services only and never import or call a service or facade directly. Add an architecture check for this boundary.
@@ -90,7 +90,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-007 — Migrate the canonical audit event table
 
-**Dependencies:** GE-006. **Flows:** F6, F12, F15, F17. **Tracking:** PR/CI; issue #7; branch `codex/feature/audit-schema-7`; PR #51; evidence: format, lint, 8 unit tests with 100% current core coverage, build, 16 PostgreSQL integration tests including migration/revert and role privileges, npm audit 0, Compose migration/repeat with 31 product tables and ready 200; PR CI pending.
+**Dependencies:** GE-006. **Flows:** F6, F12, F15, F17. **Tracking:** Closed; issue #7; branch `codex/feature/audit-schema-7`; PR #51 merged into `develop` (`f1a86ad`); evidence: format, lint, 8 unit tests with 100% current core coverage, build, 16 PostgreSQL integration tests including migration/revert and role privileges, npm audit 0, Compose migration/repeat with 31 product tables and ready 200, PR CI passed.
 
 - [x] Migrate append-only `AUDIT_EVENT` with tenant/global scope, actor, subject, visit/location/support grouping, before/after JSON, reason, request UUID, and server event time.
 - [x] Add audit query indexes for timeline, subject history, and tenant administration; prohibit UPDATE/DELETE access for the application role.
@@ -99,12 +99,12 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-008 — Implement tenant transaction context and RLS
 
-**Dependencies:** GE-007. **Flows:** all tenant flows. **Tracking:** Planned; issue #8; branch —; PR —; evidence —.
+**Dependencies:** GE-007. **Flows:** all tenant flows. **Tracking:** Local QA passed; issue #8; branch `codex/feature/tenant-rls-8`; PR —; evidence: format, lint, 8 unit tests with 100% current core coverage, build, 17 PostgreSQL integration tests including forged actor, pooled context, role privilege and rollback checks, npm audit 0, Compose owner/tenant role split with 31 product tables and ready 200; PR CI pending.
 
-- [ ] Implement tenant-scoped transaction setup using `SET LOCAL` for tenant, actor, and request IDs; add action, reason, and server event instant on writes. Keep the tenant application DB role unable to bypass RLS.
-- [ ] Apply RLS to every tenant-owned table, composite tenant FKs to tenant relationships, and a separate authorized path for global platform operations.
-- [ ] Deny missing context, guessed IDs, cross-tenant joins, and direct repository calls outside the tenant scope; preserve tenant-wide reads and assigned-location write checks.
-- [ ] Verify context clears between pooled connections and concurrent requests, including failure/rollback cases.
+- [x] Implement tenant-scoped transaction setup using `SET LOCAL` for tenant, actor, and request IDs; add action, reason, and server event instant on writes. Keep the tenant application DB role unable to bypass RLS.
+- [x] Apply RLS to every tenant-owned table, composite tenant FKs to tenant relationships, and a separate authorized path for global platform operations.
+- [x] Deny missing context, guessed IDs, cross-tenant joins, and direct repository calls outside the tenant scope; preserve tenant-wide reads and assigned-location write checks.
+- [x] Verify context clears between pooled connections and concurrent requests, including failure/rollback cases.
 
 ### GE-009 — Implement the permission catalog and protected grants
 
@@ -269,9 +269,9 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 **Dependencies:** GE-202, GE-203. **Flows:** F5. **Tracking:** Planned; issue #25; branch —; PR —; evidence —.
 
 - [ ] Implement transactional `SERVICE_VISIT` and drop-off `VISIT_HANDOVER` creation with resolved current customer/vehicle, fixed active location, complaint, odometer or unavailable reason, drop-off name/phone, and server actor/time.
-- [ ] Define appointment-to-intake and walk-in preview/create API operations in OpenAPI; enforce unique non-null appointment-to-visit conversion and no repeated appointment data entry.
+- [ ] Define appointment-to-intake and walk-in preview/create API operations in OpenAPI; enforce unique non-null appointment-to-visit conversion at the appointment's location, use direct intake for an arrival elsewhere, and avoid repeated appointment data entry.
 - [ ] Build guided manual intake, match/create continuation, contact, odometer, complaint, and confirmation screens for mobile and desktop; media and OCR integration arrive in GE-207 and GE-204.
-- [ ] Test concurrent arrival creates exactly one visit, missing contact/odometer reason, mismatched vehicle owner, failed transaction rollback, and cross-location write denial.
+- [ ] Test concurrent arrival creates exactly one visit, missing contact/odometer reason, mismatched vehicle owner, failed transaction rollback, same-location conversion, wrong-location direct intake, and cross-location write denial.
 
 ### GE-206 — Deliver filtered visit list and detail
 
