@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import '../ui_service/shell_controller.dart';
+import '../ui_service/staff_auth_controller.dart';
 import 'shell.dart';
+import 'staff_auth_screen.dart';
 import 'workflow.dart';
 
 /// A presentation route contract; the server remains the authorization boundary.
@@ -12,8 +14,12 @@ class AppDestination {
 
 class FoundationApp extends StatelessWidget {
   const FoundationApp(
-      {super.key, required this.controller, this.destinations = const {}});
+      {super.key,
+      required this.controller,
+      this.staffAuth,
+      this.destinations = const {}});
   final ShellController controller;
+  final StaffAuthController? staffAuth;
 
   /// Additional product routes must declare whether they require a session.
   final Map<String, AppDestination> destinations;
@@ -44,7 +50,11 @@ class FoundationApp extends StatelessWidget {
       },
       '/': AppDestination(
           requiresSession: false,
-          builder: (_) => Shell(controller: controller)),
+          builder: (_) => Shell(
+              controller: controller,
+              signedOutContent: staffAuth == null
+                  ? null
+                  : StaffAuthScreen(controller: staffAuth!))),
       '/home': AppDestination(
           requiresSession: true, builder: (_) => Shell(controller: controller)),
     };
@@ -58,7 +68,11 @@ class FoundationApp extends StatelessWidget {
             listenable: controller,
             builder: (context, _) =>
                 destination.requiresSession && !controller.hasSession
-                    ? Shell(controller: controller)
+                    ? Shell(
+                        controller: controller,
+                        signedOutContent: staffAuth == null
+                            ? null
+                            : StaffAuthScreen(controller: staffAuth!))
                     : destination.builder(context),
           ),
         );

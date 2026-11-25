@@ -11,6 +11,12 @@ ALLOWED = {
     'ui_service': {'ui_service', 'service'},
     'ui': {'ui', 'ui_service'},
 }
+EXTERNAL_ALLOWED = {
+    'facade': {
+        'package:http/http.dart',
+        'package:flutter_secure_storage/flutter_secure_storage.dart',
+    },
+}
 
 
 def tokens(text):
@@ -107,6 +113,8 @@ def check(root=ROOT):
                 elif uri.startswith('dart:'):
                     continue
                 elif uri.startswith(('package:flutter/', 'package:material_ui/')) and source in {'ui', 'ui_service', 'bootstrap.dart'}:
+                    continue
+                elif uri in EXTERNAL_ALLOWED.get(source, set()):
                     continue
                 else:
                     errors.append(f'{relative}: unapproved package dependency {uri}')

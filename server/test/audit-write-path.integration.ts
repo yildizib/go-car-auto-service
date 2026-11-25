@@ -538,16 +538,22 @@ describe("canonical audit write path", () => {
     await expect(
       crossScope.recordAuthentication("auth.success", req, {}),
     ).rejects.toThrow("Authentication audit scope mismatch");
-    const noScope = new SecurityAudit(pool, {
+    const preselection = new SecurityAudit(pool, {
       authorizeSupport: async () => false,
       resolveAuthentication: async () => ({
         actorId: actorName,
         tenantId: null,
       }),
     });
-    await expect(
-      noScope.recordAuthentication("auth.success", req, {}),
-    ).rejects.toThrow("Authentication audit scope mismatch");
+    await preselection.recordAuthentication("auth.success", req, {});
+    expect(
+      (
+        await q.query(
+          "SELECT count(*)::int AS n FROM audit_event WHERE action='auth.success' AND tenant_id IS NULL AND created_by=$1",
+          [actorName],
+        )
+      )[0].n,
+    ).toBe(1);
     const visible = await withTenantTransaction(
       tenantPool,
       { tenantId: tenant, actorId: actorName, requestId: req },

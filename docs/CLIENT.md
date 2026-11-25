@@ -11,8 +11,15 @@ or services directly. `client/tool/check_boundaries.py` checks the Dart library
 directives in these layers and the entry points. The composition root wires
 the layers. Future feature code must preserve this boundary.
 
-Both packages start signed out because real authentication and API transport
-are later issues. A tenant session cannot authenticate the platform package.
+The service package has a staff sign-in and forced-password-change screen,
+HTTP transport, and operating-system protected token store. Set
+`GO_ELECTRIC_API_BASE_URL` with `--dart-define` to a trusted HTTPS origin when
+building or running it. For local loopback development only, also set
+`GO_ELECTRIC_ALLOW_HTTP_LOOPBACK=true`; the transport rejects non-loopback
+plain HTTP and all credential-bearing redirects. Without an API origin, the
+service package shows an unavailable sign-in state. Tenant/location selection
+is a later issue, so a signed-in staff identity has no business context yet.
+The platform package remains signed out; a staff session cannot authenticate it.
 The guarded appointment and intake routes demonstrate mobile step navigation
 and desktop panels, but they display unavailable states and do not create or
 store product records. The HTML prototype is a layout and flow reference.
@@ -40,10 +47,10 @@ widgets as described in the [Material UI migration guide](https://docs.flutter.d
 
 ## Verification limits
 
-Both packages pass analysis; nine widget tests and five boundary regression
-tests pass. The hosted PR CI built an Android debug APK and both macOS desktop
-packages. A local macOS build was attempted, but Xcode tried to write build
-logs outside the project-only sandbox. Android, iOS, Linux, and Windows local
-builds and physical-device smoke tests have not been verified. Side-by-side
-installation of the service and platform desktop packages also remains
-unverified.
+The staff sign-in change passes local Flutter analysis, 17 tests, six boundary
+regression tests, and both macOS debug builds. Android, iOS, Linux, and
+Windows local builds and physical-device smoke tests remain unverified; the
+Android and macOS CI builds are required on the PR. Linux secure storage needs
+libsecret and a running Secret Service; real operating-system Keychain/Secret
+Service behavior needs device validation. TR/ES sign-in text is planned in the
+localization issue. Side-by-side desktop installation remains unverified.

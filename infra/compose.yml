@@ -19,7 +19,8 @@ services:
     environment:
       DATABASE_URL: postgresql://go_electric:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/go_electric
       TENANT_DB_PASSWORD: ${TENANT_DB_PASSWORD:?Set TENANT_DB_PASSWORD}
-    command: ["sh", "-c", "npm run migration:run && npm run tenant-role:provision"]
+      STAFF_AUTH_DB_PASSWORD: ${STAFF_AUTH_DB_PASSWORD:?Set STAFF_AUTH_DB_PASSWORD}
+    command: ["sh", "-c", "npm run migration:run && npm run tenant-role:provision && npm run staff-auth-role:provision"]
     depends_on:
       db:
         condition: service_healthy
@@ -28,6 +29,7 @@ services:
     image: go-electric-server:0.1.0
     environment:
       DATABASE_URL: postgresql://go_electric_tenant:${TENANT_DB_PASSWORD:?Set TENANT_DB_PASSWORD}@db:5432/go_electric
+      STAFF_AUTH_DATABASE_URL: postgresql://go_electric_staff_auth:${STAFF_AUTH_DB_PASSWORD:?Set STAFF_AUTH_DB_PASSWORD}@db:5432/go_electric
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:

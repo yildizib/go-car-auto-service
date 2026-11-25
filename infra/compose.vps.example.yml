@@ -4,12 +4,14 @@ services:
     environment:
       DATABASE_URL: ${MIGRATION_DATABASE_URL:?Set MIGRATION_DATABASE_URL}
       TENANT_DB_PASSWORD: ${TENANT_DB_PASSWORD:?Set TENANT_DB_PASSWORD}
-    command: ["sh", "-c", "npm run migration:run && npm run tenant-role:provision"]
+      STAFF_AUTH_DB_PASSWORD: ${STAFF_AUTH_DB_PASSWORD:?Set STAFF_AUTH_DB_PASSWORD}
+    command: ["sh", "-c", "npm run migration:run && npm run tenant-role:provision && npm run staff-auth-role:provision"]
     restart: "no"
   api:
     image: ${API_IMAGE:?Set API_IMAGE to an immutable versioned image}
     environment:
       DATABASE_URL: ${TENANT_DATABASE_URL:?Set TENANT_DATABASE_URL}
+      STAFF_AUTH_DATABASE_URL: ${STAFF_AUTH_DATABASE_URL:?Set STAFF_AUTH_DATABASE_URL}
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:

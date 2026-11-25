@@ -52,6 +52,21 @@ class DirectiveTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             list(directive_uris("import '../serv\\u0069ce/hidden.dart';"))
 
+    def test_network_and_secure_storage_packages_are_facade_only(self):
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as directory:
+            root = Path(directory)
+            (root / 'facade').mkdir()
+            (root / 'ui').mkdir()
+            facade = root / 'facade' / 'transport.dart'
+            ui = root / 'ui' / 'screen.dart'
+            for uri in ('package:http/http.dart',
+                        'package:flutter_secure_storage/flutter_secure_storage.dart'):
+                facade.write_text(f"import '{uri}';")
+                ui.write_text(f"import '{uri}';")
+                self.assertEqual(len(check(root)), 1)
+                ui.unlink()
+                self.assertEqual(check(root), [])
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -21,12 +21,12 @@ The repository structure is `server/` for NestJS modules (domain, use cases/port
 | Gate | Agent A | Agent B | Agent C | Merge condition |
 | --- | --- | --- | --- | --- |
 | Foundation | Shared foundation tasks GE-001–GE-012 are owned and merged in dependency order; other agents may review contracts or prepare isolated UI/test work | — | — | Schema migration order in ERD, tenant isolation, permission checks, and audit foundations pass before domain writes |
-| Wave 1 | GE-101–GE-104: staff authentication and tenant administration | GE-201–GE-203: customers, vehicles, appointments | GE-301–GE-302: templates and media storage port | All start after GE-012. Each issue has its own branch; merge A, then B, then C where dependencies allow |
-| Wave 2 | GE-105–GE-107: platform identity, provisioning, support | GE-205–GE-207, then GE-204: manual intake, visits, media, capture | GE-304: tenant audit inspection | Start only after each task's listed dependencies merge; revalidate each PR after intervening merges |
+| Wave 1 | GE-101 then GE-102: staff identity and active tenant/location | GE-105: separate platform identity and MFA | GE-302: private media storage port | Start after GE-012 from the same merged baseline; each issue has its own branch, shared files have one integration owner, and merges are serial |
+| Wave 2 | GE-103–GE-104, then GE-106–GE-107 when ready: tenant and platform administration | GE-201–GE-203: customers, vehicles, appointments | GE-301, then GE-304 when ready: templates and audit inspection | Customer and template endpoints wait for GE-102's authenticated tenant context; revalidate each PR after intervening merges |
 | Wave 3 | GE-108–GE-109: shared client language/accessibility and prototype parity | GE-210, then GE-208–GE-209 and GE-211 when work dependencies merge | GE-303, GE-306–GE-309, GE-305: timeline, operations, trash | Integrate visit/work dependencies serially; no cross-branch edits to shared contracts |
 | Final | GE-401–GE-404: full QA, operations, pilot, and backlog closure | Review/support | Review/support | All feature PRs merged and checks green before pilot readiness is marked complete |
 
-Dependencies govern readiness even when a table places tasks in the same wave. A task may be prepared against agreed contracts, but it cannot be merged while a required issue is open. Reserve migration names/order in GE-003 and keep the ERD sequence: identity and tenant; customer and vehicle; appointment, visit and handover; templates, work and media; audit; then policies, triggers and indexes. If parallel work needs a new shared migration or contract, assign one integration issue rather than editing it in competing branches.
+Dependencies govern readiness even when a table places tasks in the same wave. A task may be prepared against agreed contracts, but it cannot be merged while a required issue is open. GE-201 and GE-301 require GE-102's authenticated tenant and active-location context before their public API/UI flows can be accepted; client-supplied tenant or actor IDs cannot substitute for it. Reserve migration names/order in GE-003 and keep the ERD sequence: identity and tenant; customer and vehicle; appointment, visit and handover; templates, work and media; audit; then policies, triggers and indexes. If parallel work needs a new shared migration or contract, assign one integration issue rather than editing it in competing branches.
 
 ## Epic 0 — Shared foundation
 
@@ -135,7 +135,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-012 — Establish CI and the three-agent integration gate
 
-**Dependencies:** GE-001–GE-011. **Flows:** all. **Tracking:** PR/CI; issue #12; branch `codex/feature/ci-integration-gate-12`; PR #57; baseline `4d1a701`; evidence: server format/lint/build, 13 unit tests with 100% current domain/use-case coverage, 35 PostgreSQL/HTTP integration tests including the full-chain security gate, server Docker build and npm audit 0; documentation parser lockfile install, five negative/positive fixture tests, 16 Markdown files and 45 Mermaid diagrams, docs npm audit 0, workflow YAML and diff checks passed. Existing Android/macOS PR builds will be rechecked in CI. GitHub branch protection and rulesets are unavailable on this private repository plan (API 403); the manager must manually withhold merge on failed checks.
+**Dependencies:** GE-001–GE-011. **Flows:** all. **Tracking:** Closed; issue #12; branch `codex/feature/ci-integration-gate-12`; PR #57 merged into `develop` (`f96a392`); baseline `4d1a701`; evidence: server format/lint/build, 13 unit tests with 100% current domain/use-case coverage, 35 PostgreSQL/HTTP integration tests including the full-chain security gate, server Docker build and npm audit 0; documentation parser lockfile install, five negative/positive fixture tests, 16 Markdown files and 45 Mermaid diagrams, docs npm audit 0, workflow YAML and diff checks passed. Server, documentation, Android, and macOS PR checks and all three merged-develop push workflows passed. GitHub branch protection and rulesets are unavailable on this private repository plan (API 403); the manager manually withholds merge on failed checks.
 
 - [x] Add PR checks for NestJS format/lint, unit tests with at least 80% line and 70% branch coverage for domain/use-case code, PostgreSQL integration tests, production/container builds; Flutter format, analysis, architecture boundary tests, widget tests, and affected target builds; and documentation links/Mermaid/consistency.
 - [x] Add server HTTP API tests for every changed endpoint: success, validation, authentication, authorization, tenant/location isolation, version conflict where applicable, and OpenAPI schema conformance. Make security regressions fail CI.
@@ -147,12 +147,12 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-101 — Deliver staff sign-in, sessions, and first-login password change
 
-**Dependencies:** GE-012. **Flows:** F1. **Tracking:** Planned; issue #13; branch —; PR —; evidence —.
+**Dependencies:** GE-012. **Flows:** F1. **Tracking:** PR/CI; issue #13; branch `codex/feature/staff-auth-13`; PR #58; baseline `f96a392`; evidence: server format/lint/build, 22 unit tests with 99.2% line and 96.82% branch coverage, 43 PostgreSQL/HTTP integration tests, npm audit 0, non-root Docker image and Compose startup/health/unknown-account 401, Flutter format/analyze, 17 tests, six layer-boundary tests, both macOS debug builds, and documentation links/Mermaid. Local Android build and physical-device/OS secure-store smoke remain unverified; Android/macOS PR CI must pass before merge.
 
-- [ ] Use `APP_USER`, `AUTH_SESSION`, `TENANT_MEMBERSHIP`, and `ACTOR`; store password/refresh-token hashes, enforce temporary-password expiry and mandatory first-login change, and support session revocation.
-- [ ] Define session sign-in, password-change, refresh, sign-out, and current-user API operations in OpenAPI with validation and failure responses; audit sign-ins/security events without exposing secrets.
-- [ ] Build Flutter sign-in and forced-change screens with loading, expired password, invalid credential, revoked session, and offline/network-error states.
-- [ ] Test deactivated users, expiry, concurrent refresh/revocation, actor time metadata, and absence of secrets in logs/audit.
+- [x] Use `APP_USER`, `AUTH_SESSION`, `TENANT_MEMBERSHIP`, and `ACTOR`; store password/refresh-token hashes, enforce temporary-password expiry and mandatory first-login change, and support session revocation.
+- [x] Define session sign-in, password-change, refresh, sign-out, and current-user API operations in OpenAPI with validation and failure responses; audit sign-ins/security events without exposing secrets.
+- [x] Build Flutter sign-in and forced-change screens with loading, expired password, invalid credential, revoked session, and offline/network-error states.
+- [x] Test deactivated users, expiry, concurrent refresh/revocation, actor time metadata, and absence of secrets in logs/audit.
 
 ### GE-102 — Deliver tenant and active-location selection
 
@@ -183,7 +183,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-105 — Deliver separate platform identity and MFA
 
-**Dependencies:** GE-012. **Flows:** F16. **Tracking:** Planned; issue #17; branch —; PR —; evidence —.
+**Dependencies:** GE-012. **Flows:** F16. **Tracking:** In progress; issue #17; branch `codex/feature/platform-mfa-17`; PR —; baseline `f96a392`; evidence pending.
 
 - [ ] Use `PLATFORM_ADMIN`, `PLATFORM_SESSION`, and platform `ACTOR` through a separate authentication/authorization path; require strong MFA and revocable sessions.
 - [ ] Define platform sign-in, MFA challenge/verify, refresh, sign-out, and current-admin API operations; keep platform rights out of tenant `ROLE_PERMISSION`.
@@ -230,7 +230,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-201 — Deliver person and organization customer records
 
-**Dependencies:** GE-012. **Flows:** F3, F11. **Tracking:** Planned; issue #22; branch —; PR —; evidence —.
+**Dependencies:** GE-102. **Flows:** F3, F11. **Tracking:** Planned; issue #22; branch —; PR —; evidence —.
 
 - [ ] Implement `CUSTOMER` and `CUSTOMER_CONTACT` constraints: person name/phone; organization name and exactly one active primary contact with name/phone; optional email, national ID, and tax ID.
 - [ ] Define tenant-wide customer search/list/detail/create/update and contact operations in OpenAPI with `customer.*` permissions, duplicate suggestions, and soft-deleted exclusion.
@@ -331,7 +331,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-301 — Deliver draft and published maintenance templates
 
-**Dependencies:** GE-012. **Flows:** F13, F7. **Tracking:** Planned; issue #30; branch —; PR —; evidence —.
+**Dependencies:** GE-102. **Flows:** F13, F7. **Tracking:** Planned; issue #30; branch —; PR —; evidence —.
 
 - [ ] Implement `CHECKLIST_TEMPLATE`, `TEMPLATE_REVISION`, and `TEMPLATE_ITEM`, three-language labels, revision numbers, optional mileage suggestion threshold, draft/published status, and published freeze.
 - [ ] Define template list/detail/create/draft-edit/publish operations in OpenAPI under `template.manage`; expose published revisions for operation selection.
@@ -340,7 +340,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-302 — Deliver the private media storage port
 
-**Dependencies:** GE-012. **Flows:** F4, F5, F9. **Tracking:** Planned; issue #26; branch —; PR —; evidence —.
+**Dependencies:** GE-012. **Flows:** F4, F5, F9. **Tracking:** In progress; issue #26; branch `codex/feature/private-media-port-26`; PR —; baseline `f96a392`; evidence pending.
 
 - [ ] Define storage port and private shared externally mounted HDD adapter using opaque keys; keep an S3-compatible adapter seam without implementing the later adapter.
 - [ ] Validate MIME/size/content, checksum and metadata, access authorization, upload failure recovery, and reconciliation of orphaned file/DB state.
