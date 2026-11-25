@@ -32,7 +32,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-001 — Establish the repository and server architecture
 
-**Dependencies:** none. **Flows:** all. **Tracking:** Planned; issue #1; branch —; PR —; evidence —.
+**Dependencies:** none. **Flows:** all. **Tracking:** In progress; issue #1; branch `codex/feature/server-foundation-1`; PR —; evidence pending.
 
 - [ ] Create the server project structure as a TypeScript/NestJS clean-architecture modular monolith: domain/core, use cases, ports, HTTP adapters, and TypeORM persistence adapters; define module ownership for identity, customer/vehicle, appointment, visit, work, media, audit, and platform paths.
 - [ ] Create `infra/` with one-command local Docker Compose startup for the API and PostgreSQL, development configuration examples without secrets, health checks, migration execution, and stateless-instance conventions.
