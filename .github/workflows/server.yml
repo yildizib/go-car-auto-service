@@ -3,6 +3,8 @@ name: Server CI
 on:
   pull_request:
     branches: [develop, main]
+  push:
+    branches: [develop, main]
 
 permissions:
   contents: read
@@ -42,6 +44,8 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run test:integration
+      - name: Require full-chain security suite
+        run: npx jest --runInBand --config jest.integration.config.cjs --runTestsByPath test/foundation-security.integration.ts
       - run: npm audit
       - name: Build container image
         run: docker build --tag go-electric-server:ci .

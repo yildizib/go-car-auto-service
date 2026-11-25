@@ -1,0 +1,10 @@
+{
+  "name": "go-electric-docs-check",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "jsdom": "26.1.0",
+    "mermaid": "12.3.0"
+  }
+}
