@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import ts from "typescript";
 
 function files(dir: string): string[] {
@@ -21,6 +21,7 @@ function violations(name: string, source: string): string[] {
   const infra = [
     "/src/adapters/persistence/orm/runtime-sources.ts",
     "/src/adapters/persistence/orm/tenant-scope.ts",
+    "/src/adapters/persistence/staff-auth/orm-scope.ts",
   ].some((path) => normalized.endsWith(path));
   const migration =
     normalized.endsWith("/src/adapters/persistence/data-source.ts") ||
@@ -53,7 +54,13 @@ function violations(name: string, source: string): string[] {
     ts.forEachChild(node, collect);
   }
   collect(file);
-  const inOrm = name.includes("/orm/") || name.startsWith("nested/");
+  const staffStore = normalized.endsWith(
+    "/src/adapters/persistence/staff-auth/orm-store.ts",
+  );
+  const inOrm =
+    name.includes("/orm/") ||
+    name.includes("/staff-auth/orm-") ||
+    name.startsWith("nested/");
   function visit(node: ts.Node): void {
     if (
       ts.isImportDeclaration(node) &&
@@ -102,6 +109,18 @@ function violations(name: string, source: string): string[] {
       }
     }
     if (
+      ts.isImportDeclaration(node) &&
+      ts.isStringLiteral(node.moduleSpecifier) &&
+      (node.moduleSpecifier.text.endsWith("staff-auth/orm-scope") ||
+        (node.moduleSpecifier.text.startsWith(".") &&
+          resolve(dirname(normalized), node.moduleSpecifier.text).endsWith(
+            "/src/adapters/persistence/staff-auth/orm-scope",
+          ))) &&
+      !staffStore &&
+      !infra
+    )
+      errors.push("staff capability import");
+    if (
       !infra &&
       ts.isCallExpression(node) &&
       ts.isPropertyAccessExpression(node.expression)
@@ -130,7 +149,8 @@ function violations(name: string, source: string): string[] {
         if (
           !ts.isCallExpression(target) ||
           !ts.isIdentifier(target.expression) ||
-          target.expression.text !== "getVerifiedRepository"
+          (target.expression.text !== "getVerifiedRepository" &&
+            !(staffStore && target.expression.text === "staffRepository"))
         )
           errors.push("unscoped persistence operation");
       }
@@ -195,6 +215,12 @@ it("enforces recursive ORM boundaries and rejects global-manager and alias bypas
       "import {QueryRunner} from 'typeorm'",
     ),
   ).toEqual([]);
+  expect(
+    violations(
+      "/src/adapters/persistence/staff-auth/evil.ts",
+      "import {staffRepository} from './orm-scope'; staffRepository(manager, X).createQueryBuilder() ",
+    ).length,
+  ).toBeGreaterThan(0);
   for (const bad of [
     "dataSource.manager.getRepository(X)",
     "const alias = dataSource.manager; alias.getRepository(X)",
@@ -210,6 +236,7 @@ it("enforces recursive ORM boundaries and rejects global-manager and alias bypas
     "import {DataSource as Db} from 'typeorm'; new Db({})",
     "import {useVerifiedManager as issue} from './scoped-manager'",
     "manager.query('select 1')",
+    "import {staffRepository} from '../staff-auth/orm-scope'; staffRepository(manager, X).createQueryBuilder()",
   ])
     expect(violations("nested/bad.repository.ts", bad).length).toBeGreaterThan(
       0,

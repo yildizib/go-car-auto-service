@@ -43,3 +43,29 @@ revoke function execution and apply a reviewed forward fix. Provision the
 support role after migrations with `provision-support-role.js` using a distinct
 role, secret and the other four role names and secrets; API source wiring belongs
 to GE-015.
+
+## Staff authentication transaction capability
+
+`server/src/adapters/persistence/staff-auth/orm-scope.ts` uses fixed native
+statements only for PostgreSQL role/column/sequence/function privilege checks,
+`DISCARD ALL` on the checked-out connection, transaction-local `set_config`
+values, and the restricted `record_authentication_event` function. TypeORM
+repositories cannot express session settings, catalog privileges, connection
+reset, or the privileged audit function. The staff role cannot read tenant
+business rows or insert directly into the audit table. Actor, request, action,
+and application-server event-time values are parameters; request values never
+become identifiers or SQL fragments. Ordinary user and session reads/writes in
+`orm-store.ts` use the verified transaction manager's repositories and
+QueryBuilder, including row locks. The membership security function is checked
+again in a fresh READ COMMITTED statement after the user or session lock is
+acquired, so a membership revoked during a lock wait cannot authorize the
+request. Function privileges are checked by exact signature. The transitional
+`staff-auth/store.ts` retains the same parameterized post-lock function check
+on its existing transaction until GE-015 removes the legacy `pg` adapter.
+
+`server/test/staff-auth-orm.integration.ts` checks the restricted role, wrong
+grants, active membership, lock targets and waits, session replay/revocation,
+global audit scope, rollback, and pooled-connection cleanup.
+`server/test/orm-architecture.spec.ts` limits imports and native statements to
+the fixed capability. GE-015 owns runtime wiring and removal of the
+transitional `pg` adapter.
