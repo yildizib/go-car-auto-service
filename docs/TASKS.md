@@ -53,22 +53,22 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-003 — Establish migration conventions and identity schema
 
-**Dependencies:** GE-001. **Flows:** all. **Tracking:** PR/CI; issue #3; branch `codex/feature/identity-schema-3`; PR #47; evidence: format, lint, 8 unit tests, build, npm audit 0, PostgreSQL migration/API integration 5 tests, Compose migration/repeat, 14 tables, ready 200; PR CI pending.
+**Dependencies:** GE-001. **Flows:** all. **Tracking:** Closed; issue #3; branch `codex/feature/identity-schema-3`; PR #47 merged into `develop` (`cc222df`); evidence: format, lint, 8 unit tests, build, npm audit 0, PostgreSQL migration/API integration 5 tests, Compose migration/repeat, 14 tables, ready 200, PR CI passed.
 
 - [x] Establish versioned TypeORM migration naming and ordering, upgrade and rollback or forward-fix rules, and a single migration integration owner.
 - [x] Migrate `ACTOR`, `TENANT`, `LOCATION`, `APP_USER`, `AUTH_SESSION`, `TENANT_MEMBERSHIP`, `MEMBERSHIP_LOCATION`, `TENANT_ROLE`, `MEMBERSHIP_ROLE`, `PERMISSION_DEFINITION`, `ROLE_PERMISSION`, `PLATFORM_ADMIN`, `PLATFORM_SESSION`, and `SUPPORT_SESSION`.
 - [x] Use PostgreSQL-generated `bigint` identities/FKs, composite `(tenant_id,id)` references, creator/updater/deleter pairs, state checks, grant uniqueness, optimistic `version`, and the documented system-actor bootstrap exception.
-- [x] Reserve a single migration naming/order owner for parallel issues; require each later feature migration to include matching tenant policies, audit coverage, and indexes in the same PR.
+- [x] Reserve a single migration naming/order owner for parallel issues; GE-004–GE-007 foundation tables receive tenant policies and audit coverage in GE-008/GE-010 before domain writes, while subsequent feature migrations include matching policies, audit coverage, and indexes in the same PR.
 - [x] Test clean upgrade, grant/identity uniqueness, cross-tenant FK rejection, and rollback or documented forward-fix with at least two tenants and two locations.
 
 ### GE-004 — Migrate customer and vehicle records
 
-**Dependencies:** GE-003. **Flows:** F3, F11. **Tracking:** Planned; issue #4; branch —; PR —; evidence —.
+**Dependencies:** GE-003. **Flows:** F3, F11. **Tracking:** Local QA passed; issue #4; branch `codex/feature/customer-vehicle-schema-4`; PR —; evidence: format, lint, 8 unit tests, build, npm audit 0, PostgreSQL migration/API integration 10 tests, Compose migration/repeat, 18 tables, ready 200; PR CI pending.
 
-- [ ] Migrate `CUSTOMER`, `CUSTOMER_CONTACT`, `VEHICLE`, and `VEHICLE_CUSTOMER` with tenant FKs, lifecycle pairs, status checks, version, and current-association constraints.
-- [ ] Add active VIN uniqueness, plate/name/phone search indexes, and history-safe references without enforcing plate uniqueness.
-- [ ] Test person/company constraints, one current primary customer, foreign plates, absent VIN, active VIN conflict, and two-tenant FK isolation.
-- [ ] Verify migration upgrade plus rollback or forward-fix before the PR can merge.
+- [x] Migrate `CUSTOMER`, `CUSTOMER_CONTACT`, `VEHICLE`, and `VEHICLE_CUSTOMER` with tenant FKs, lifecycle pairs, status checks, version, and current-association constraints.
+- [x] Add active VIN uniqueness, plate/name/phone search indexes, and history-safe references without enforcing plate uniqueness.
+- [x] Test person/company constraints, one current primary customer, foreign plates, absent VIN, active VIN conflict, and two-tenant FK isolation.
+- [x] Verify migration upgrade plus rollback or forward-fix before the PR can merge.
 
 ### GE-005 — Migrate appointments, visits, and handovers
 
