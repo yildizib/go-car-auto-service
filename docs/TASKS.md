@@ -81,7 +81,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-006 — Migrate templates, service work, and media metadata
 
-**Dependencies:** GE-005. **Flows:** F4, F7–F9, F13. **Tracking:** PR/CI; issue #6; branch `codex/feature/work-media-schema-6`; PR #50; evidence: format, lint, 8 unit tests with 100% current core coverage, build, PostgreSQL integration 14 tests including migration/revert, npm audit 0, Compose migration/repeat with 30 product tables and ready 200; PR CI pending.
+**Dependencies:** GE-005. **Flows:** F4, F7–F9, F13. **Tracking:** Closed; issue #6; branch `codex/feature/work-media-schema-6`; PR #50 merged into `develop` (`cc97ad4`); evidence: format, lint, 8 unit tests with 100% current core coverage, build, PostgreSQL integration 14 tests including migration/revert, npm audit 0, Compose migration/repeat with 30 product tables and ready 200, PR CI passed.
 
 - [x] Migrate `CHECKLIST_TEMPLATE`, `TEMPLATE_REVISION`, `TEMPLATE_ITEM`, `SERVICE_OPERATION`, `OPERATION_CHECKLIST_ITEM`, `OPERATION_PART`, `MEDIA_ASSET`, `VISIT_MEDIA`, and `INTAKE_CAPTURE`.
 - [x] Add revision/item ordering and status constraints, positive part quantity, same-visit media links, eligible deletion metadata, version, and search indexes.
@@ -90,12 +90,12 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-007 — Migrate the canonical audit event table
 
-**Dependencies:** GE-006. **Flows:** F6, F12, F15, F17. **Tracking:** Planned; issue #7; branch —; PR —; evidence —.
+**Dependencies:** GE-006. **Flows:** F6, F12, F15, F17. **Tracking:** PR/CI; issue #7; branch `codex/feature/audit-schema-7`; PR #51; evidence: format, lint, 8 unit tests with 100% current core coverage, build, 16 PostgreSQL integration tests including migration/revert and role privileges, npm audit 0, Compose migration/repeat with 31 product tables and ready 200; PR CI pending.
 
-- [ ] Migrate append-only `AUDIT_EVENT` with tenant/global scope, actor, subject, visit/location/support grouping, before/after JSON, reason, request UUID, and server event time.
-- [ ] Add audit query indexes for timeline, subject history, and tenant administration; prohibit UPDATE/DELETE access for the application role.
-- [ ] Verify no duplicate history/amendment table and no hard-delete cascade that can erase business/audit history.
-- [ ] Test schema upgrade, query indexes, immutable-row privileges, and rollback or forward-fix.
+- [x] Migrate append-only `AUDIT_EVENT` with tenant/global scope, actor, subject, visit/location/support grouping, before/after JSON, reason, request UUID, and server event time.
+- [x] Add audit query indexes for timeline, subject history, and tenant administration; prohibit UPDATE/DELETE access for the application role.
+- [x] Verify no duplicate history/amendment table and no hard-delete cascade that can erase business/audit history.
+- [x] Test schema upgrade, query indexes, immutable-row privileges, and rollback or forward-fix.
 
 ### GE-008 — Implement tenant transaction context and RLS
 
