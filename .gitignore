@@ -33,3 +33,6 @@ server/.npm-cache/
 
 # Temporary issue drafting output
 tools/.issue-bodies/
+
+# Parallel issue worktrees
+.worktrees/
