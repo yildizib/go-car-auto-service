@@ -258,7 +258,7 @@ flowchart LR
 
 ## 3. Tam veritabanı modeli
 
-Aşağıdaki dört Mermaid ERD bu planın parçasıdır; proje içindeki güncel şema sözleşmesi `docs/ERD.md` dosyasındadır. Tenant kapsamlı iş tabloları `tenant_id` taşır; ilişkileri bileşik `(tenant_id, id)` yabancı anahtarlarla kurulur. Diyagramlarda kayıt yaşam döngüsü alanları açıkça gösterilir: değiştirilebilir kayıtlarda değişmez ve dolu `created_at`/`created_by`, ilk güncellemeye kadar boş `updated_at`/`updated_by`; geri alınabilir silinebilenlerde ayrıca `deleted_at`/`deleted_by` vardır. Nullable zaman/aktör çiftleri birlikte boş veya dolu olur; veritabanı bunu kontrol eder. Bu alanları sunucu UTC zamanıyla aynı transaction içinde üretir. `ACTOR` personel, platform yöneticisi veya sistem aktörünü tek referansta toplar. Tek kalıcı olay geçmişi `AUDIT_EVENT` tablosudur; timeline buradan üretilir. Randevu isteği seçilen zamanı UTC ofsetiyle gönderir; sunucu bunu UTC `scheduled_at` olarak kaydeder. API zamanları UTC `Z` ile döner, uygulama cihazın yerel saatinde gösterir. Kalıcı anlar `timestamptz` alanlarıdır; veritabanı saat dilimi dönüşümü yapmaz.
+Aşağıdaki dört Mermaid ERD bu planın parçasıdır; proje içindeki güncel ve tüm tabloları bir arada gösteren şema sözleşmesi `docs/ERD.md` dosyasındadır. Her tablonun `id` birincil anahtarı PostgreSQL tarafından üretilen `bigint` türündedir; kimlik ve aktör yabancı anahtarları da `bigint` kullanır. İzin anahtarı ve tenant içi hak eşleştirme anahtarları ayrıca tekildir. API kimlikleri JavaScript sayı hassasiyeti kaybını önlemek için ondalık metin olarak taşır; audit `request_id` alanı yalnız istek ilişkilendirme için UUID olarak kalır. Tenant kapsamlı iş tabloları `tenant_id` taşır; ilişkileri bileşik `(tenant_id, id)` yabancı anahtarlarla kurulur. Diyagramlarda kayıt yaşam döngüsü alanları açıkça gösterilir: değiştirilebilir kayıtlarda değişmez ve dolu `created_at`/`created_by`, ilk güncellemeye kadar boş `updated_at`/`updated_by`; geri alınabilir silinebilenlerde ayrıca `deleted_at`/`deleted_by` vardır. Nullable zaman/aktör çiftleri birlikte boş veya dolu olur; veritabanı bunu kontrol eder. Bu alanları sunucu UTC zamanıyla aynı transaction içinde üretir. `ACTOR` personel, platform yöneticisi veya sistem aktörünü tek referansta toplar. Tek kalıcı olay geçmişi `AUDIT_EVENT` tablosudur; timeline buradan üretilir. Randevu isteği seçilen zamanı UTC ofsetiyle gönderir; sunucu bunu UTC `scheduled_at` olarak kaydeder. API zamanları UTC `Z` ile döner, uygulama cihazın yerel saatinde gösterir. Kalıcı anlar `timestamptz` alanlarıdır; veritabanı saat dilimi dönüşümü yapmaz.
 
 ### 3.1 Tenant, kimlik, rol ve destek
 
@@ -282,38 +282,38 @@ erDiagram
   TENANT ||--o{ SUPPORT_SESSION : inspected
 
   ACTOR {
-    uuid id PK
+    bigint id PK
     text kind
-    uuid app_user_id FK
-    uuid platform_admin_id FK
+    bigint app_user_id FK
+    bigint platform_admin_id FK
     text system_key
     timestamptz created_at
   }
 
   TENANT {
-    uuid id PK
+    bigint id PK
     text name
     text status
     text default_locale
     bigint version
     timestamptz created_at
-    uuid created_by FK
+    bigint created_by FK
     timestamptz updated_at
-    uuid updated_by FK
+    bigint updated_by FK
   }
   LOCATION {
-    uuid id PK
-    uuid tenant_id FK
+    bigint id PK
+    bigint tenant_id FK
     text name
     text status
     bigint version
     timestamptz created_at
-    uuid created_by FK
+    bigint created_by FK
     timestamptz updated_at
-    uuid updated_by FK
+    bigint updated_by FK
   }
   APP_USER {
-    uuid id PK
+    bigint id PK
     text login_name UK
     text password_hash
     boolean must_change_password
@@ -321,125 +321,129 @@ erDiagram
     text status
     bigint version
     timestamptz created_at
-    uuid created_by FK
+    bigint created_by FK
     timestamptz updated_at
-    uuid updated_by FK
+    bigint updated_by FK
   }
   AUTH_SESSION {
-    uuid id PK
-    uuid user_id FK
+    bigint id PK
+    bigint user_id FK
     text refresh_token_hash
     timestamptz expires_at
     timestamptz revoked_at
     bigint version
     timestamptz created_at
-    uuid created_by FK
+    bigint created_by FK
     timestamptz updated_at
-    uuid updated_by FK
+    bigint updated_by FK
   }
   TENANT_MEMBERSHIP {
-    uuid id PK
-    uuid tenant_id FK
-    uuid user_id FK
+    bigint id PK
+    bigint tenant_id FK
+    bigint user_id FK
     text display_name
     text status
     bigint version
     timestamptz created_at
-    uuid created_by FK
+    bigint created_by FK
     timestamptz updated_at
-    uuid updated_by FK
+    bigint updated_by FK
   }
   MEMBERSHIP_LOCATION {
-    uuid tenant_id FK
-    uuid membership_id FK
-    uuid location_id FK
+    bigint id PK
+    bigint tenant_id FK
+    bigint membership_id FK
+    bigint location_id FK
     bigint version
     timestamptz created_at
-    uuid created_by FK
+    bigint created_by FK
     timestamptz updated_at
-    uuid updated_by FK
+    bigint updated_by FK
     timestamptz deleted_at
-    uuid deleted_by FK
+    bigint deleted_by FK
   }
   TENANT_ROLE {
-    uuid id PK
-    uuid tenant_id FK
+    bigint id PK
+    bigint tenant_id FK
     text name
     boolean protected_admin
     text status
     bigint version
     timestamptz created_at
-    uuid created_by FK
+    bigint created_by FK
     timestamptz updated_at
-    uuid updated_by FK
+    bigint updated_by FK
     timestamptz deleted_at
-    uuid deleted_by FK
+    bigint deleted_by FK
   }
   MEMBERSHIP_ROLE {
-    uuid tenant_id FK
-    uuid membership_id FK
-    uuid role_id FK
+    bigint id PK
+    bigint tenant_id FK
+    bigint membership_id FK
+    bigint role_id FK
     bigint version
     timestamptz created_at
-    uuid created_by FK
+    bigint created_by FK
     timestamptz updated_at
-    uuid updated_by FK
+    bigint updated_by FK
     timestamptz deleted_at
-    uuid deleted_by FK
+    bigint deleted_by FK
   }
   PERMISSION_DEFINITION {
-    text permission_key PK
+    bigint id PK
+    text permission_key UK
     text description
     timestamptz created_at
-    uuid created_by FK
+    bigint created_by FK
   }
   ROLE_PERMISSION {
-    uuid tenant_id FK
-    uuid role_id FK
+    bigint id PK
+    bigint tenant_id FK
+    bigint role_id FK
     text permission_key FK
     bigint version
     timestamptz created_at
-    uuid created_by FK
+    bigint created_by FK
     timestamptz updated_at
-    uuid updated_by FK
+    bigint updated_by FK
     timestamptz deleted_at
-    uuid deleted_by FK
+    bigint deleted_by FK
   }
   PLATFORM_ADMIN {
-    uuid id PK
+    bigint id PK
     text login_name UK
     text password_hash
     text status
     bigint version
     timestamptz created_at
-    uuid created_by FK
+    bigint created_by FK
     timestamptz updated_at
-    uuid updated_by FK
+    bigint updated_by FK
   }
   PLATFORM_SESSION {
-    uuid id PK
-    uuid platform_admin_id FK
+    bigint id PK
+    bigint platform_admin_id FK
     text refresh_token_hash
     timestamptz expires_at
     timestamptz revoked_at
     bigint version
     timestamptz created_at
-    uuid created_by FK
+    bigint created_by FK
     timestamptz updated_at
-    uuid updated_by FK
+    bigint updated_by FK
   }
   SUPPORT_SESSION {
-    uuid id PK
-    uuid tenant_id FK
-    uuid platform_admin_id FK
+    bigint id PK
+    bigint tenant_id FK
+    bigint platform_admin_id FK
     text reason
     timestamptz expires_at
     timestamptz ended_at
     bigint version
     timestamptz created_at
-    uuid created_by FK
+    bigint created_by FK
     timestamptz updated_at
-    uuid updated_by FK
+    bigint updated_by FK
   }
 ```
 
@@ -455,7 +459,7 @@ V1 izin kataloğu sabittir; tenant admin bu anahtarları kendi rollerine bağlay
 | Tenant yönetimi | `template.manage`, `user.manage`, `role.manage`, `location.manage`, `tenant.settings`, `audit.read` |
 | Çöp kutusu | `trash.read`, `trash.restore` |
 
-Platform izinleri `ROLE_PERMISSION` ile tenant rollerine verilemez. `PLATFORM_ADMIN` ve `PLATFORM_SESSION`, personel kimliği olan `APP_USER` ve `AUTH_SESSION` tablolarından ayrıdır. `ACTOR.kind` personel, platform yöneticisi veya sistemdir; ilgili kimlik alanlarından yalnız biri doludur. Ortak oluşturma/güncelleme/silme alanları bu sabit aktöre bağlanır; tenant yazmasında personelin o tenant üyeliği doğrulanır. İlk sistem aktörü bootstrap istisnasıdır. Üyelik, lokasyon ve izin eşleşmeleri `deleted_at`/`deleted_by` ile geri alınır; yeniden hak vermek ayrı yetkili ve audit'li işlemdir, genel çöp kutusundan yapılmaz. Geçici parolanın bitişi yalnız parolaya ait olduğundan `APP_USER.temp_password_expires_at` açık adıyla kalır; oturumların `expires_at` alanı erişim sonudur.
+Platform izinleri `ROLE_PERMISSION` ile tenant rollerine verilemez. `PLATFORM_ADMIN` ve `PLATFORM_SESSION`, personel kimliği olan `APP_USER` ve `AUTH_SESSION` tablolarından ayrıdır. `ACTOR.kind` personel, platform yöneticisi veya sistemdir; ilgili kimlik alanlarından yalnız biri doludur. Ortak oluşturma/güncelleme/silme alanları bu sabit aktöre bağlanır; tenant yazmasında personelin o tenant üyeliği doğrulanır. İlk sistem aktörü bootstrap istisnasıdır. Üyelik, lokasyon ve izin eşleşmeleri `deleted_at`/`deleted_by` ile geri alınır; yeniden hak vermek aynı benzersiz eşleşme satırını yetkili ve audit'li biçimde etkinleştirir, genel çöp kutusundan yapılmaz. Geçici parolanın bitişi yalnız parolaya ait olduğundan `APP_USER.temp_password_expires_at` açık adıyla kalır; oturumların `expires_at` alanı erişim sonudur.
 
 ### 3.2 Müşteri, araç, randevu ve ziyaret
 
@@ -476,8 +480,8 @@ erDiagram
   SERVICE_VISIT ||--o{ VISIT_HANDOVER : records
 
   CUSTOMER {
-    uuid id PK
-    uuid tenant_id FK
+    bigint id PK
+    bigint tenant_id FK
     text kind
     text first_name
     text last_name
@@ -489,31 +493,31 @@ erDiagram
     text status
     bigint version
     timestamptz created_at
-    uuid created_by FK
+    bigint created_by FK
     timestamptz updated_at
-    uuid updated_by FK
+    bigint updated_by FK
     timestamptz deleted_at
-    uuid deleted_by FK
+    bigint deleted_by FK
   }
   CUSTOMER_CONTACT {
-    uuid id PK
-    uuid tenant_id FK
-    uuid customer_id FK
+    bigint id PK
+    bigint tenant_id FK
+    bigint customer_id FK
     text full_name
     text phone
     text email
     boolean is_primary
     bigint version
     timestamptz created_at
-    uuid created_by FK
+    bigint created_by FK
     timestamptz updated_at
-    uuid updated_by FK
+    bigint updated_by FK
     timestamptz deleted_at
-    uuid deleted_by FK
+    bigint deleted_by FK
   }
   VEHICLE {
-    uuid id PK
-    uuid tenant_id FK
+    bigint id PK
+    bigint tenant_id FK
     text plate
     text plate_country
     text normalized_plate
@@ -523,31 +527,31 @@ erDiagram
     text status
     bigint version
     timestamptz created_at
-    uuid created_by FK
+    bigint created_by FK
     timestamptz updated_at
-    uuid updated_by FK
+    bigint updated_by FK
     timestamptz deleted_at
-    uuid deleted_by FK
+    bigint deleted_by FK
   }
   VEHICLE_CUSTOMER {
-    uuid id PK
-    uuid tenant_id FK
-    uuid vehicle_id FK
-    uuid customer_id FK
+    bigint id PK
+    bigint tenant_id FK
+    bigint vehicle_id FK
+    bigint customer_id FK
     timestamptz valid_from
     timestamptz valid_to
     bigint version
     timestamptz created_at
-    uuid created_by FK
+    bigint created_by FK
     timestamptz updated_at
-    uuid updated_by FK
+    bigint updated_by FK
   }
   APPOINTMENT {
-    uuid id PK
-    uuid tenant_id FK
-    uuid location_id FK
-    uuid customer_id FK
-    uuid vehicle_id FK
+    bigint id PK
+    bigint tenant_id FK
+    bigint location_id FK
+    bigint customer_id FK
+    bigint vehicle_id FK
     text contact_name
     text contact_phone
     text plate_hint
@@ -556,20 +560,20 @@ erDiagram
     text status
     bigint version
     timestamptz created_at
-    uuid created_by FK
+    bigint created_by FK
     timestamptz updated_at
-    uuid updated_by FK
+    bigint updated_by FK
     timestamptz deleted_at
-    uuid deleted_by FK
+    bigint deleted_by FK
   }
   SERVICE_VISIT {
-    uuid id PK
-    uuid tenant_id FK
-    uuid location_id FK
-    uuid customer_id FK
-    uuid vehicle_id FK
-    uuid appointment_id FK
-    uuid previous_visit_id FK
+    bigint id PK
+    bigint tenant_id FK
+    bigint location_id FK
+    bigint customer_id FK
+    bigint vehicle_id FK
+    bigint appointment_id FK
+    bigint previous_visit_id FK
     text customer_name_snapshot
     text plate_snapshot
     int odometer_km
@@ -583,22 +587,22 @@ erDiagram
     timestamptz closed_at
     bigint version
     timestamptz created_at
-    uuid created_by FK
+    bigint created_by FK
     timestamptz updated_at
-    uuid updated_by FK
+    bigint updated_by FK
   }
   VISIT_HANDOVER {
-    uuid id PK
-    uuid tenant_id FK
-    uuid visit_id FK
+    bigint id PK
+    bigint tenant_id FK
+    bigint visit_id FK
     text kind
     text person_name
     text person_phone
     text national_id
     text email
-    uuid staff_user_id FK
+    bigint staff_user_id FK
     timestamptz created_at
-    uuid created_by FK
+    bigint created_by FK
   }
 ```
 
@@ -623,22 +627,22 @@ erDiagram
   MEDIA_ASSET o|--o{ INTAKE_CAPTURE : source
 
   CHECKLIST_TEMPLATE {
-    uuid id PK
-    uuid tenant_id FK
+    bigint id PK
+    bigint tenant_id FK
     text code
     text status
     bigint version
     timestamptz created_at
-    uuid created_by FK
+    bigint created_by FK
     timestamptz updated_at
-    uuid updated_by FK
+    bigint updated_by FK
     timestamptz deleted_at
-    uuid deleted_by FK
+    bigint deleted_by FK
   }
   TEMPLATE_REVISION {
-    uuid id PK
-    uuid tenant_id FK
-    uuid template_id FK
+    bigint id PK
+    bigint tenant_id FK
+    bigint template_id FK
     int revision_no
     text title_tr
     text title_en
@@ -647,49 +651,49 @@ erDiagram
     text status
     bigint version
     timestamptz created_at
-    uuid created_by FK
+    bigint created_by FK
     timestamptz updated_at
-    uuid updated_by FK
+    bigint updated_by FK
     timestamptz deleted_at
-    uuid deleted_by FK
+    bigint deleted_by FK
   }
   TEMPLATE_ITEM {
-    uuid id PK
-    uuid tenant_id FK
-    uuid revision_id FK
+    bigint id PK
+    bigint tenant_id FK
+    bigint revision_id FK
     int sort_order
     text label_tr
     text label_en
     text label_es
     bigint version
     timestamptz created_at
-    uuid created_by FK
+    bigint created_by FK
     timestamptz updated_at
-    uuid updated_by FK
+    bigint updated_by FK
     timestamptz deleted_at
-    uuid deleted_by FK
+    bigint deleted_by FK
   }
   SERVICE_OPERATION {
-    uuid id PK
-    uuid tenant_id FK
-    uuid visit_id FK
-    uuid template_revision_id FK
+    bigint id PK
+    bigint tenant_id FK
+    bigint visit_id FK
+    bigint template_revision_id FK
     text kind
     text title
     text note
     bigint version
     timestamptz created_at
-    uuid created_by FK
+    bigint created_by FK
     timestamptz updated_at
-    uuid updated_by FK
+    bigint updated_by FK
     timestamptz deleted_at
-    uuid deleted_by FK
+    bigint deleted_by FK
   }
   OPERATION_CHECKLIST_ITEM {
-    uuid id PK
-    uuid tenant_id FK
-    uuid operation_id FK
-    uuid template_item_id FK
+    bigint id PK
+    bigint tenant_id FK
+    bigint operation_id FK
+    bigint template_item_id FK
     int sort_order
     text label_tr_snapshot
     text label_en_snapshot
@@ -698,28 +702,28 @@ erDiagram
     text not_applicable_reason
     bigint version
     timestamptz created_at
-    uuid created_by FK
+    bigint created_by FK
     timestamptz updated_at
-    uuid updated_by FK
+    bigint updated_by FK
   }
   OPERATION_PART {
-    uuid id PK
-    uuid tenant_id FK
-    uuid operation_id FK
+    bigint id PK
+    bigint tenant_id FK
+    bigint operation_id FK
     text part_name
     text part_code
     numeric quantity
     bigint version
     timestamptz created_at
-    uuid created_by FK
+    bigint created_by FK
     timestamptz updated_at
-    uuid updated_by FK
+    bigint updated_by FK
     timestamptz deleted_at
-    uuid deleted_by FK
+    bigint deleted_by FK
   }
   MEDIA_ASSET {
-    uuid id PK
-    uuid tenant_id FK
+    bigint id PK
+    bigint tenant_id FK
     text storage_key
     text mime_type
     bigint size_bytes
@@ -727,36 +731,36 @@ erDiagram
     text status
     bigint version
     timestamptz created_at
-    uuid created_by FK
+    bigint created_by FK
     timestamptz updated_at
-    uuid updated_by FK
+    bigint updated_by FK
   }
   VISIT_MEDIA {
-    uuid id PK
-    uuid tenant_id FK
-    uuid visit_id FK
-    uuid operation_id FK
-    uuid asset_id FK
+    bigint id PK
+    bigint tenant_id FK
+    bigint visit_id FK
+    bigint operation_id FK
+    bigint asset_id FK
     text purpose
     bigint version
     timestamptz created_at
-    uuid created_by FK
+    bigint created_by FK
     timestamptz updated_at
-    uuid updated_by FK
+    bigint updated_by FK
     timestamptz deleted_at
-    uuid deleted_by FK
+    bigint deleted_by FK
   }
   INTAKE_CAPTURE {
-    uuid id PK
-    uuid tenant_id FK
-    uuid visit_id FK
-    uuid asset_id FK
+    bigint id PK
+    bigint tenant_id FK
+    bigint visit_id FK
+    bigint asset_id FK
     text field_name
     text ocr_candidate
     text confirmed_value
     text decision
     timestamptz created_at
-    uuid created_by FK
+    bigint created_by FK
   }
 ```
 
@@ -772,21 +776,21 @@ erDiagram
   SUPPORT_SESSION o|--o{ AUDIT_EVENT : produces
 
   AUDIT_EVENT {
-    uuid id PK
-    uuid tenant_id FK
-    uuid location_id FK
-    uuid visit_id FK
-    uuid support_session_id FK
+    bigint id PK
+    bigint tenant_id FK
+    bigint location_id FK
+    bigint visit_id FK
+    bigint support_session_id FK
     text action
     text subject_type
-    uuid subject_id
+    bigint subject_id
     jsonb before_data
     jsonb after_data
     text reason
     text actor_name_snapshot
     uuid request_id
     timestamptz created_at
-    uuid created_by FK
+    bigint created_by FK
   }
 ```
 
@@ -796,7 +800,7 @@ Tenant ve global tablolardaki INSERT/UPDATE/DELETE audit tetikleyicileri, sunucu
 
 Geri alınabilir silme `deleted_at`/`deleted_by` ile, geri yükleme bu alanları temizleyerek ve `updated_at`/`updated_by` yazarak yapılır; her iki işlem audit’e kaydedilir. Eski silen kişi/zaman audit’te kalır. Geri yüklemede güncel tekillik, ilişki, lokasyon ve son admin kuralları yeniden denetlenir. Çakışmada kayıt çöpte kalır; iş veya audit geçmişini yok eden cascade silme yoktur.
 
-**Tenant veri bütünlüğü:** Tenant tablolarındaki ilişkiler `(tenant_id, id)` bileşik yabancı anahtarlarla kurulur. PostgreSQL RLS her sorguda tenant sınırını uygular; uygulama veritabanı rolü bu sınırı atlayamaz. Boş olmayan normalize VIN tenant içinde etkin araçlarda tekildir; plaka aranabilir fakat tekil değildir. Silinebilen tablolarda tekillik `deleted_at IS NULL` için kurulur ve geri yüklemede yeniden sınanır. Değiştirilebilir kayıtlarda `version` çakışma kontrolü vardır; eski sürümle yazma `409 Conflict` döner. Son aktif Tenant Admin’in kaldırılması transaction içinde engellenir.
+**Tenant veri bütünlüğü:** Tenant tablolarındaki ilişkiler `(tenant_id, id)` bileşik yabancı anahtarlarla kurulur; bu ilişkilerin hedef tablolarında ayrıca tekil `(tenant_id, id)` anahtarı bulunur. PostgreSQL RLS her sorguda tenant sınırını uygular; uygulama veritabanı rolü bu sınırı atlayamaz. Boş olmayan normalize VIN tenant içinde etkin araçlarda tekildir; plaka aranabilir fakat tekil değildir. Genel çöp kutusuna giren tablolarda tekillik `deleted_at IS NULL` için kurulur ve geri yüklemede yeniden sınanır; hak eşleştirme üçlüleri silinmiş durumda da tekildir. Değiştirilebilir kayıtlarda `version` çakışma kontrolü vardır; eski sürümle yazma `409 Conflict` döner. Son aktif Tenant Admin’in kaldırılması transaction içinde engellenir.
 
 ## 4. Mimari, izinler ve testler
 
@@ -808,7 +812,7 @@ Geri alınabilir silme `deleted_at`/`deleted_by` ile, geri yükleme bu alanları
 
 V1 dışında: konuşmayı metne çevirme, çevrimdışı çalışma, web istemcisi, müşteri portalı, stok, fiyat, ödeme, fatura, PDF servis özeti ve iş istasyonu panosu.
 
-Kabul testleri iki tenant arasında erişim engelini; tenant içi lokasyon okuma/yazma sınırlarını; ayrı platform kimliğini; son admin korumasını; rol değişikliğinin hemen etkisini; randevudan tek ziyaret açılmasını; ofsetli randevu zamanının sunucuda UTC'ye çevrilmesini; cihaz saati yanlışken otomatik kayıt/audit zamanlarının sunucudan gelmesini; API'nin UTC zaman döndürmesini ve farklı saat dilimlerindeki cihazlarda yerel gösterimi; OCR onay/düzeltme/başarısızlık yollarını; kişi/kurum müşteri ve araç ilişkisi geçmişini; işlem bazında aktör/zamanı; bekleyen madde gerekçeli kapanışı; tek audit geçmişinden timeline üretimini ve gerekçeli düzeltmeyi; geri alınabilir silme, geri yükleme çakışması ve tarihsel kayıt korumasını; eşzamanlı yazma çakışmasını; iki API instance’ından medya erişimini; yedekten geri yüklemeyi ve üç dili kapsar.
+Kabul testleri iki tenant arasında erişim engelini; tenant içi lokasyon okuma/yazma sınırlarını; ayrı platform kimliğini; son admin korumasını; rol değişikliğinin hemen etkisini; randevudan tek ziyaret açılmasını; birden çok sunucu örneğinde `bigint` kimlik üretimini ve API kimliklerinin hassasiyet kaybetmeden ondalık metin olarak taşınmasını; ofsetli randevu zamanının sunucuda UTC'ye çevrilmesini; cihaz saati yanlışken otomatik kayıt/audit zamanlarının sunucudan gelmesini; API'nin UTC zaman döndürmesini ve farklı saat dilimlerindeki cihazlarda yerel gösterimi; OCR onay/düzeltme/başarısızlık yollarını; kişi/kurum müşteri ve araç ilişkisi geçmişini; işlem bazında aktör/zamanı; bekleyen madde gerekçeli kapanışı; tek audit geçmişinden timeline üretimini ve gerekçeli düzeltmeyi; geri alınabilir silme, geri yükleme çakışması ve tarihsel kayıt korumasını; eşzamanlı yazma çakışmasını; iki API instance’ından medya erişimini; yedekten geri yüklemeyi ve üç dili kapsar.
 
 ## 5. Branch, release ve AGENTS kuralları
 

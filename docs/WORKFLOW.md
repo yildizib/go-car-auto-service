@@ -39,7 +39,7 @@ Before requesting review, run checks relevant to the change:
 | --- | --- |
 | Flutter | Formatting check, static analysis, unit/widget tests, and a build for each affected target; Android device smoke test for mobile workflow changes |
 | NestJS | Formatting/lint, unit tests, PostgreSQL integration tests including RLS and migrations, production build, and container build |
-| Data/security | Two-tenant isolation, location boundaries, permission changes, last-admin protection, single append-only audit coverage and rollback, timeline projection and redaction, actor/time metadata, eligible-record soft deletion and restore conflicts, published-revision immutability, concurrency, server-clock UTC automatic timestamps, offset-bearing appointment input converted to UTC, UTC API output, device-local display, and wrong-device-clock handling |
+| Data/security | Two-tenant isolation, location boundaries, permission changes, last-admin protection, database-generated `bigint` IDs across instances, lossless decimal-string ID serialization, single append-only audit coverage and rollback, timeline projection and redaction, actor/time metadata, eligible-record soft deletion and restore conflicts, published-revision immutability, concurrency, server-clock UTC automatic timestamps, offset-bearing appointment input converted to UTC, UTC API output, device-local display, and wrong-device-clock handling |
 | Infrastructure | Container configuration validation, non-root runtime check, backup and restore test when storage or database operations change |
 | Documentation | Markdown links, Mermaid syntax, terminology, and agreement among plan, flows, ERD, and release rules |
 
