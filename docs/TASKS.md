@@ -1,10 +1,10 @@
 # Go Electric V1 delivery tasks
 
-Status: planning backlog. The repository has planning documents and an in-memory HTML prototype, not a working server or Flutter application. Every task below starts incomplete. This file is also the progress ledger for implementation.
+Status: implementation in progress. The repository has a server and Flutter client foundation, database schema, tenant RLS, and an HTML prototype. Product flows remain incomplete. This file is the progress ledger for implementation; only checked subtasks and Closed issues have passed their recorded gates.
 
 The accepted product and delivery decisions live in [PLAN.md](PLAN.md), [FLOWS.md](FLOWS.md), [ERD.md](ERD.md), and [WORKFLOW.md](WORKFLOW.md). The [HTML prototype](../tools/go-electric-prototype/README.md) is a screen and state reference only. If a task exposes a decision conflict, reconcile the affected normative documents in the same review before implementing a new rule. V1 exclusions in the plan are not backlog items here.
 
-The planned repository structure is `server/` for NestJS modules (domain, use cases/ports, HTTP and TypeORM adapters), `client/` for the Flutter source tree (`lib/core`, `lib/facade`, `lib/service`, `lib/ui_service`, `lib/ui` and separate service/platform entry points), `infra/` for local and VPS Docker configuration, `docs/` for detailed decisions and progress, and `tools/` for the existing design prototype. These are future implementation directories, not currently delivered application code. Dependencies point inward: UI calls only UI service; UI service calls service; service uses facade; facade uses core. Server domain/use-case code does not import NestJS HTTP or TypeORM adapters.
+The repository structure is `server/` for NestJS modules (domain, use cases/ports, HTTP and TypeORM adapters), `client/` for the Flutter source tree (`lib/core`, `lib/facade`, `lib/service`, `lib/ui_service`, `lib/ui` and separate service/platform entry points), `infra/` for local and VPS Docker configuration, `docs/` for detailed decisions and progress, and `tools/` for the design prototype. Foundation directories exist; individual product capabilities are tracked below. Dependencies point inward: UI calls only UI service; UI service calls service; service uses facade; facade uses core. Server domain/use-case code does not import NestJS HTTP or TypeORM adapters.
 
 ## Tracking and delivery rules
 
@@ -99,7 +99,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-008 — Implement tenant transaction context and RLS
 
-**Dependencies:** GE-007. **Flows:** all tenant flows. **Tracking:** PR/CI; issue #8; branch `codex/feature/tenant-rls-8`; PR #53; evidence: format, lint, 8 unit tests with 100% current core coverage, build, 17 PostgreSQL integration tests including forged actor, pooled context, cross-location locking, role privilege and rollback checks, npm audit 0, Compose owner/tenant role split with 31 product tables and ready 200; PR CI pending.
+**Dependencies:** GE-007. **Flows:** all tenant flows. **Tracking:** Closed; issue #8; branch `codex/feature/tenant-rls-8`; PR #53 merged into `develop` (`a1569f9`); evidence: format, lint, 8 unit tests with 100% current core coverage, build, 17 PostgreSQL integration tests including forged actor, pooled context, cross-location locking, role privilege and rollback checks, npm audit 0, Compose owner/tenant role split with 31 product tables and ready 200, PR CI passed.
 
 - [x] Implement tenant-scoped transaction setup using `SET LOCAL` for tenant, actor, and request IDs; add action, reason, and server event instant on writes. Keep the tenant application DB role unable to bypass RLS.
 - [x] Apply RLS to every tenant-owned table, composite tenant FKs to tenant relationships, and a separate authorized path for global platform operations.
@@ -108,7 +108,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-009 — Implement the permission catalog and protected grants
 
-**Dependencies:** GE-003, GE-008. **Flows:** F1, F6, F14, F16, F17. **Tracking:** Planned; issue #9; branch —; PR —; evidence —.
+**Dependencies:** GE-003, GE-008, GE-010. **Flows:** F1, F6, F14, F16, F17. **Tracking:** In progress; issue #9; branch `codex/feature/permission-catalog-9`; PR —; evidence: implementation pending integration and QA against GE-010.
 
 - [ ] Seed the fixed, versioned ERD permission keys and default Reception, Technician, Chief, and protected Tenant Admin grants; authorize by keys and object state, never role name or client navigation.
 - [ ] Implement tenant-scoped role, membership, and location grants with stable tuple uniqueness and audited grant/revoke/regrant on the same row; keep revoked grants outside general trash.
@@ -117,12 +117,12 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-010 — Implement the canonical audit write path
 
-**Dependencies:** GE-007, GE-008. **Flows:** F6, F12, F15, F17 and every write flow. **Tracking:** Planned; issue #10; branch —; PR —; evidence —.
+**Dependencies:** GE-007, GE-008. **Flows:** F6, F12, F15, F17 and every write flow. **Tracking:** PR/CI; issue #10; branch `codex/feature/audit-write-path-10`; PR #54; evidence: format, CJS Prettier, lint, 8 unit tests with 100% current core coverage, build, 21 PostgreSQL/HTTP integration tests including real tenant role writes, auth scope, support expiry under lock, redaction, and server time, npm audit 0, Compose migration/repeat with 30 audit triggers, restricted tenant role and ready 200; PR CI pending.
 
-- [ ] Add database triggers for successful row INSERT/UPDATE/DELETE, including grant changes, publication, soft deletion, and restoration; exclude `AUDIT_EVENT` recursion and prohibit audit update/delete.
-- [ ] Populate tenant, actor snapshot, request UUID, subject, visit/location grouping, reason, before/after, and server UTC time from transaction context; redact hashes, tokens, and secrets.
-- [ ] Record sign-in/security events and platform support reads through centralized application paths because they have no matching row write; fail a support read if its audit insert fails.
-- [ ] Test one immutable event per auditable row write, atomic rollback, missing context rejection, multirow request grouping, wrong client clock, and global versus tenant event scope.
+- [x] Add database triggers for successful row INSERT/UPDATE/DELETE, including grant changes, publication, soft deletion, and restoration; exclude `AUDIT_EVENT` recursion and prohibit audit update/delete.
+- [x] Populate tenant, actor snapshot, request UUID, subject, visit/location grouping, reason, before/after, and server UTC time from transaction context; redact hashes, tokens, and secrets.
+- [x] Record sign-in/security events and platform support reads through centralized application paths because they have no matching row write; fail a support read if its audit insert fails. Authentication and support endpoint wiring remain with their owning issues.
+- [x] Test one immutable event per auditable row write, atomic rollback, missing context rejection, multirow request grouping, wrong client clock, and global versus tenant event scope.
 
 ### GE-011 — Define `/api/v1` contracts and shared client behavior
 

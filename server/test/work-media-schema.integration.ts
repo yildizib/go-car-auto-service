@@ -19,11 +19,12 @@ describe("work and media schema on PostgreSQL", () => {
         "node_modules/typeorm/cli.js",
         `migration:${action}`,
         "-d",
-        "dist/adapters/persistence/data-source.js",
+        "test/historical-data-source.cjs",
       ],
       {
         env: {
           ...process.env,
+          TEST_MIGRATION_TARGET: "1800000000003",
           DATABASE_URL: process.env.TEST_DATABASE_URL,
           PGOPTIONS: `-c search_path=${schema}`,
         },
