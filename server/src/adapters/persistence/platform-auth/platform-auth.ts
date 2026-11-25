@@ -18,7 +18,7 @@ const queries: Record<PlatformOperation, string> = {
     "INSERT INTO platform_mfa_challenge(platform_admin_id,challenge_token_hash,expires_at,created_at,created_by) VALUES ($1,$2,$3,$4,$5)",
   lockChallenge: `SELECT ch.id AS challenge_id,ch.expires_at AS challenge_expires,ch.consumed_at,ch.failed_attempts,p.*,a.id AS actor_id
         FROM platform_mfa_challenge ch JOIN platform_admin p ON p.id=ch.platform_admin_id JOIN platform_auth_actor a ON a.platform_admin_id=p.id
-        WHERE ch.challenge_token_hash=$1 FOR UPDATE OF ch,p`,
+        WHERE ch.challenge_token_hash=$1 AND ch.platform_admin_id=$2 FOR UPDATE OF ch`,
   recordChallengeFailure:
     "UPDATE platform_mfa_challenge SET failed_attempts=failed_attempts+1,updated_at=$2,updated_by=$3,version=version+1 WHERE id=$1",
   recordMfaFailure:
@@ -29,16 +29,16 @@ const queries: Record<PlatformOperation, string> = {
     "UPDATE platform_mfa_challenge SET consumed_at=$2,updated_at=$2,updated_by=$3,version=version+1 WHERE id=$1",
   createSession:
     "INSERT INTO platform_session(platform_admin_id,refresh_token_hash,access_token_hash,access_expires_at,expires_at,created_at,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7)",
-  lockRefreshSession: `SELECT s.id AS session_id,s.expires_at,s.revoked_at,p.status,a.id AS actor_id
+  lockRefreshSession: `SELECT s.id AS session_id,s.expires_at,s.revoked_at,p.status,p.id AS admin_id,a.id AS actor_id
         FROM platform_session s JOIN platform_admin p ON p.id=s.platform_admin_id JOIN platform_auth_actor a ON a.platform_admin_id=p.id
-        WHERE s.refresh_token_hash=$1 FOR UPDATE OF s`,
+        WHERE s.refresh_token_hash=$1 AND s.platform_admin_id=$2 FOR UPDATE OF s`,
   rotateSession:
     "UPDATE platform_session SET access_token_hash=$2,refresh_token_hash=$3,access_expires_at=$4,updated_at=$5,updated_by=$6,version=version+1 WHERE id=$1",
   findAccessSession: `SELECT p.id,p.login_name,p.status,a.id AS actor_id,s.revoked_at,s.access_expires_at,s.expires_at FROM platform_session s
         JOIN platform_admin p ON p.id=s.platform_admin_id JOIN platform_auth_actor a ON a.platform_admin_id=p.id
-        WHERE s.access_token_hash=$1`,
-  lockAccessSession: `SELECT s.id,s.revoked_at,s.access_expires_at,s.expires_at,p.status,a.id AS actor_id FROM platform_session s JOIN platform_admin p ON p.id=s.platform_admin_id
-        JOIN platform_auth_actor a ON a.platform_admin_id=p.id WHERE s.access_token_hash=$1 FOR UPDATE OF s`,
+        WHERE s.access_token_hash=$1 AND s.platform_admin_id=$2 FOR SHARE OF s`,
+  lockAccessSession: `SELECT s.id,s.revoked_at,s.access_expires_at,s.expires_at,p.status,p.id AS admin_id,a.id AS actor_id FROM platform_session s JOIN platform_admin p ON p.id=s.platform_admin_id
+        JOIN platform_auth_actor a ON a.platform_admin_id=p.id WHERE s.access_token_hash=$1 AND s.platform_admin_id=$2 FOR UPDATE OF s`,
   revokeSession:
     "UPDATE platform_session SET revoked_at=$2,updated_at=$2,updated_by=$3,version=version+1 WHERE id=$1",
 };
@@ -65,7 +65,7 @@ export class PostgresPlatformAuth implements PlatformTransactionPort {
     if (!requestFormat.test(requestId)) throw new Error("Invalid request ID");
     const c = await this.pool.connect();
     try {
-      await c.query("BEGIN");
+      await c.query("BEGIN ISOLATION LEVEL READ COMMITTED");
       const dbRole =
         await c.query(`SELECT current_user AS name, r.rolsuper, r.rolbypassrls,
         EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=current_schema() AND c.relname='audit_event' AND pg_has_role(current_user,c.relowner,'USAGE')) AS owner
@@ -91,8 +91,48 @@ export class PostgresPlatformAuth implements PlatformTransactionPort {
         [system, requestId, time.toISOString(), action],
       );
       const tx: PlatformTransaction = {
-        query: async (operation, values) =>
-          c.query(queries[operation], [...values]),
+        query: async (operation, values) => {
+          if (operation === "lockChallenge") {
+            const candidate = await c.query(
+              "SELECT platform_admin_id FROM platform_mfa_challenge WHERE challenge_token_hash=$1",
+              [values[0]],
+            );
+            if (!candidate.rows[0]) return { rows: [] };
+            const admin = await c.query(
+              "SELECT id FROM platform_admin WHERE id=$1 FOR UPDATE",
+              [candidate.rows[0].platform_admin_id],
+            );
+            if (!admin.rows[0]) return { rows: [] };
+            return c.query(queries[operation], [values[0], admin.rows[0].id]);
+          }
+          if (
+            operation === "lockRefreshSession" ||
+            operation === "lockAccessSession" ||
+            operation === "findAccessSession"
+          ) {
+            const column =
+              operation === "lockRefreshSession"
+                ? "refresh_token_hash"
+                : "access_token_hash";
+            const candidate = await c.query(
+              `SELECT platform_admin_id FROM platform_session WHERE ${column}=$1`,
+              [values[0]],
+            );
+            if (!candidate.rows[0]) return { rows: [] };
+            const admin = await c.query(
+              "SELECT id,status FROM platform_admin WHERE id=$1 FOR SHARE",
+              [candidate.rows[0].platform_admin_id],
+            );
+            if (!admin.rows[0]) return { rows: [] };
+            const result = await c.query(queries[operation], [
+              values[0],
+              admin.rows[0].id,
+            ]);
+            for (const row of result.rows) row.status = admin.rows[0].status;
+            return result;
+          }
+          return c.query(queries[operation], [...values]);
+        },
         freshTime: () => this.freshTime(c),
         setActor: (actor) => this.setActor(c, actor),
         event: (actor, action, id) => this.event(c, actor, action, id),

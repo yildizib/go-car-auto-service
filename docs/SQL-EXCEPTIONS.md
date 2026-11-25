@@ -69,3 +69,53 @@ global audit scope, rollback, and pooled-connection cleanup.
 `server/test/orm-architecture.spec.ts` limits imports and native statements to
 the fixed capability. GE-015 owns runtime wiring and removal of the
 transitional `pg` adapter.
+
+## Platform authentication transaction capability
+
+`server/src/adapters/persistence/platform-auth/orm-platform-scope.ts` retains
+fixed, parameterized PostgreSQL statements on the verified platform-role
+QueryRunner for role and privilege catalog inspection, transaction-local
+`set_config` values, `DISCARD ALL` connection cleanup and the restricted
+`record_platform_authentication_event` function. These PostgreSQL security and
+session operations have no TypeORM repository equivalent. Ordinary account,
+MFA challenge, session and limiter-expiration access uses the scoped manager's
+repositories and QueryBuilder, with explicit pessimistic locks and
+`SKIP LOCKED` for bounded cleanup.
+
+The same scope retains the parameterized `platform_auth_rate_limit` conditional
+`INSERT ... ON CONFLICT ... DO UPDATE` statement: its atomic fixed-window
+increment, expiry reset and saturation guard cannot be represented by the
+TypeORM conflict builder's excluded-column replacement without losing updates.
+The role can write only its provisioned platform tables; addresses are HMACed
+before persistence. `server/test/orm-platform-auth.integration.ts` verifies
+role and privilege drift, generated lock targets, audit redaction and rollback,
+replay, lock-wait expiry, pooled cleanup, rate limiting and a comparison with
+the TypeORM conflict builder. The legacy `pg` adapters remain transitional
+until GE-015 switches the runtime and removes ordinary SQL CRUD.
+
+For MFA verification, both adapters use a candidate challenge lookup only to
+identify the administrator, lock that administrator first and then reselect and
+lock the challenge by token and administrator. This matches factor rotation's
+lock order; challenge expiry and consumption are checked after lock waits. The
+ORM uses TypeORM pessimistic locks; the legacy adapter's parameterized SQL
+remains transitional until GE-015. A poisoned platform source refuses new
+capabilities and commits; its destruction waits for checked-out scopes to clean
+up so a separately confirmed commit is not reclassified as a failure.
+
+For refresh, current-session reads and sign-out, both the scoped ORM adapter and transitional
+`platform-auth/platform-auth.ts` use READ COMMITTED and identify the candidate
+administrator from the token without treating that lookup as authorization.
+They lock the administrator first, then reselect and lock the session with its
+current token and administrator ID. Current-session reads use a shared session
+lock; refresh and sign-out use an update lock. This preserves immediate account
+inactivation and rotation checks while matching administrator provisioning's
+lock order. The ORM uses TypeORM pessimistic locks; the legacy adapter's
+parameterized SQL remains transitional until GE-015.
+
+GE-021's support function currently locks session then administrator. A
+concurrent support read and administrator operation that locks administrator
+then session can deadlock; PostgreSQL aborts one transaction without returning an
+unaudited result. GE-015 must add a reviewed migration that uses
+administrator-then-session-then-support lock order, revalidates token and
+session after locking, and tests concurrent support reads, refresh and
+administrator deactivation before this path is wired to the API.

@@ -22,6 +22,7 @@ function violations(name: string, source: string): string[] {
     "/src/adapters/persistence/orm/runtime-sources.ts",
     "/src/adapters/persistence/orm/tenant-scope.ts",
     "/src/adapters/persistence/staff-auth/orm-scope.ts",
+    "/src/adapters/persistence/platform-auth/orm-platform-scope.ts",
   ].some((path) => normalized.endsWith(path));
   const migration =
     normalized.endsWith("/src/adapters/persistence/data-source.ts") ||
@@ -57,9 +58,14 @@ function violations(name: string, source: string): string[] {
   const staffStore = normalized.endsWith(
     "/src/adapters/persistence/staff-auth/orm-store.ts",
   );
+  const platformAdapter = [
+    "/src/adapters/persistence/platform-auth/orm-platform-auth.ts",
+    "/src/adapters/persistence/platform-auth/orm-platform-ip-limiter.ts",
+  ].some((path) => normalized.endsWith(path));
   const inOrm =
     name.includes("/orm/") ||
     name.includes("/staff-auth/orm-") ||
+    name.includes("/platform-auth/orm-") ||
     name.startsWith("nested/");
   function visit(node: ts.Node): void {
     if (
@@ -121,6 +127,17 @@ function violations(name: string, source: string): string[] {
     )
       errors.push("staff capability import");
     if (
+      ts.isImportDeclaration(node) &&
+      ts.isStringLiteral(node.moduleSpecifier) &&
+      (node.moduleSpecifier.text.endsWith("platform-auth/orm-platform-scope") ||
+        (node.moduleSpecifier.text.startsWith(".") &&
+          resolve(dirname(normalized), node.moduleSpecifier.text).endsWith(
+            "/src/adapters/persistence/platform-auth/orm-platform-scope",
+          ))) &&
+      !platformAdapter
+    )
+      errors.push("platform capability import");
+    if (
       !infra &&
       ts.isCallExpression(node) &&
       ts.isPropertyAccessExpression(node.expression)
@@ -150,7 +167,11 @@ function violations(name: string, source: string): string[] {
           !ts.isCallExpression(target) ||
           !ts.isIdentifier(target.expression) ||
           (target.expression.text !== "getVerifiedRepository" &&
-            !(staffStore && target.expression.text === "staffRepository"))
+            !(staffStore && target.expression.text === "staffRepository") &&
+            !(
+              platformAdapter &&
+              target.expression.text === "getPlatformRepository"
+            ))
         )
           errors.push("unscoped persistence operation");
       }
@@ -219,6 +240,28 @@ it("enforces recursive ORM boundaries and rejects global-manager and alias bypas
     violations(
       "/src/adapters/persistence/staff-auth/evil.ts",
       "import {staffRepository} from './orm-scope'; staffRepository(manager, X).createQueryBuilder() ",
+    ).length,
+  ).toBeGreaterThan(0);
+  for (const path of [
+    "/src/adapters/persistence/platform-auth/orm-platform-auth.ts",
+    "/src/adapters/persistence/platform-auth/orm-platform-ip-limiter.ts",
+  ])
+    expect(
+      violations(
+        path,
+        "getPlatformRepository(manager, X).createQueryBuilder() ",
+      ),
+    ).toEqual([]);
+  expect(
+    violations(
+      "/src/adapters/persistence/platform-auth/evil.ts",
+      "import {getPlatformRepository} from './orm-platform-scope'; getPlatformRepository(manager, X).createQueryBuilder() ",
+    ).length,
+  ).toBeGreaterThan(0);
+  expect(
+    violations(
+      "/src/adapters/persistence/platform-auth/nested/orm-platform-scope.ts",
+      "dataSource.getRepository(X)",
     ).length,
   ).toBeGreaterThan(0);
   for (const bad of [
