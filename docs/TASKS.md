@@ -81,7 +81,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-006 — Migrate templates, service work, and media metadata
 
-**Dependencies:** GE-005. **Flows:** F4, F7–F9, F13. **Tracking:** Local QA passed; issue #6; branch `codex/feature/work-media-schema-6`; PR —; evidence: format, lint, 8 unit tests with 100% current core coverage, build, PostgreSQL integration 14 tests including migration/revert, npm audit 0, Compose migration/repeat with 30 product tables and ready 200; PR CI pending.
+**Dependencies:** GE-005. **Flows:** F4, F7–F9, F13. **Tracking:** PR/CI; issue #6; branch `codex/feature/work-media-schema-6`; PR #50; evidence: format, lint, 8 unit tests with 100% current core coverage, build, PostgreSQL integration 14 tests including migration/revert, npm audit 0, Compose migration/repeat with 30 product tables and ready 200; PR CI pending.
 
 - [x] Migrate `CHECKLIST_TEMPLATE`, `TEMPLATE_REVISION`, `TEMPLATE_ITEM`, `SERVICE_OPERATION`, `OPERATION_CHECKLIST_ITEM`, `OPERATION_PART`, `MEDIA_ASSET`, `VISIT_MEDIA`, and `INTAKE_CAPTURE`.
 - [x] Add revision/item ordering and status constraints, positive part quantity, same-visit media links, eligible deletion metadata, version, and search indexes.
