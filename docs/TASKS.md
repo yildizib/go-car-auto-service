@@ -108,7 +108,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-009 — Implement the permission catalog and protected grants
 
-**Dependencies:** GE-003, GE-008, GE-010. **Flows:** F1, F6, F14, F16, F17. **Tracking:** PR/CI; issue #9; branch `codex/feature/permission-catalog-9`; PR #55; evidence: format, lint, 10 unit tests with 100% current domain/use-case coverage, clean build, 29 PostgreSQL/HTTP integration tests including nonowner two-tenant grants, existing-tenant default-role upgrade, active protected-admin invariant, concurrency and audit actions, npm audit 0, Compose migration/repeat with 36 catalog keys, narrow role function grant and ready 200; PR CI pending.
+**Dependencies:** GE-003, GE-008, GE-010. **Flows:** F1, F6, F14, F16, F17. **Tracking:** Closed; issue #9; branch `codex/feature/permission-catalog-9`; PR #55 merged into `develop` (`9abb1bc`); evidence: format, lint, 10 unit tests with 100% current domain/use-case coverage, clean build, 29 PostgreSQL/HTTP integration tests including nonowner two-tenant grants, existing-tenant default-role upgrade, active protected-admin invariant, concurrency and audit actions, npm audit 0, Compose migration/repeat with 36 catalog keys, narrow role function grant and ready 200, server/Android/macOS PR CI passed.
 
 - [x] Seed the fixed, versioned ERD permission keys and default Reception, Technician, Chief, and protected Tenant Admin grants; authorize by keys and object state, never role name or client navigation. Platform provisioning wires the internal seeding helper in GE-105.
 - [x] Implement tenant-scoped role, membership, and location grants with stable tuple uniqueness and audited grant/revoke/regrant on the same row; keep revoked grants outside general trash.
@@ -126,12 +126,12 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-011 — Define `/api/v1` contracts and shared client behavior
 
-**Dependencies:** GE-001, GE-002, GE-003, GE-008, GE-009. **Flows:** all. **Tracking:** Planned; issue #11; branch —; PR —; evidence —.
+**Dependencies:** GE-001, GE-002, GE-003, GE-008, GE-009. **Flows:** all. **Tracking:** Local QA passed; issue #11; branch `codex/feature/api-contracts-11`; PR —; evidence: server format/lint/build, 13 unit tests (100% current domain/use-case coverage), 34 PostgreSQL/HTTP integration tests, Flutter format/analyze/boundary checks and 13 tests, container build, and local Markdown links passed. No client minor has been deployed yet; the previous-minor health smoke test passes, while business API compatibility must be checked as those endpoints and client releases are introduced.
 
-- [ ] Establish OpenAPI generation, request validation, error envelopes, pagination/filter conventions, version preconditions, and client compatibility for current and previous deployed client minor versions.
-- [ ] Serialize all `bigint` IDs as decimal strings without passing through JavaScript `number`; send server timestamps as UTC ISO 8601 with `Z`, while appointment input requires an explicit UTC offset.
-- [ ] Define operation groups for sessions/memberships/locations/roles/permissions; customers/contacts/vehicles/associations; appointments; visits/handovers; templates/operations/checklist/parts/media; audit/timeline/trash; and platform tenants/support. Freeze method, route, payload, errors, and authorization in each owning issue's OpenAPI change.
-- [ ] Test ID round trips beyond JavaScript's safe range, offset conversion, wrong device clocks, `409` optimistic conflict, unauthorized access, and old-client compatibility.
+- [x] Establish OpenAPI generation, request validation, error envelopes, pagination/filter conventions, version preconditions, and client compatibility for current and previous deployed client minor versions.
+- [x] Serialize all `bigint` IDs as decimal strings without passing through JavaScript `number`; send server timestamps as UTC ISO 8601 with `Z`, while appointment input requires an explicit UTC offset.
+- [x] Define operation groups for sessions/memberships/locations/roles/permissions; customers/contacts/vehicles/associations; appointments; visits/handovers; templates/operations/checklist/parts/media; audit/timeline/trash; and platform tenants/support. Freeze method, route, payload, errors, and authorization in each owning issue's OpenAPI change.
+- [x] Test ID round trips beyond JavaScript's safe range, offset conversion, wrong device clocks, `409` optimistic conflict, unauthorized access, and old-client compatibility.
 
 ### GE-012 — Establish CI and the three-agent integration gate
 
