@@ -32,12 +32,13 @@ describe("canonical audit write path", () => {
         "node_modules/typeorm/cli.js",
         "migration:run",
         "-d",
-        "dist/adapters/persistence/data-source.js",
+        "test/historical-data-source.cjs",
       ],
       {
         env: {
           ...process.env,
           DATABASE_URL: url,
+          TEST_MIGRATION_TARGET: "1800000000006",
           PGOPTIONS: `-c search_path=${schema}`,
         },
         stdio: "pipe",
