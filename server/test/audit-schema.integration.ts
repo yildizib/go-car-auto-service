@@ -173,6 +173,8 @@ describe("audit migration on PostgreSQL", () => {
     ).toEqual({ history: null, amendment: null });
   });
   it("reverts and reapplies only audit and subsequent migrations", async () => {
+    // Later RLS migrations refuse unsafe rollback while this test role retains grants.
+    await q.query(`DROP OWNED BY ${role}`);
     const applied = (
       await q.query("SELECT count(*)::int AS n FROM migrations")
     )[0].n as number;
