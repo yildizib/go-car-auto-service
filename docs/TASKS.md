@@ -126,7 +126,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-011 — Define `/api/v1` contracts and shared client behavior
 
-**Dependencies:** GE-001, GE-002, GE-003, GE-008, GE-009. **Flows:** all. **Tracking:** Local QA passed; issue #11; branch `codex/feature/api-contracts-11`; PR —; evidence: server format/lint/build, 13 unit tests (100% current domain/use-case coverage), 34 PostgreSQL/HTTP integration tests, Flutter format/analyze/boundary checks and 13 tests, container build, and local Markdown links passed. No client minor has been deployed yet; the previous-minor health smoke test passes, while business API compatibility must be checked as those endpoints and client releases are introduced.
+**Dependencies:** GE-001, GE-002, GE-003, GE-008, GE-009. **Flows:** all. **Tracking:** PR/CI; issue #11; branch `codex/feature/api-contracts-11`; PR #56; evidence: server format/lint/build, 13 unit tests (100% current domain/use-case coverage), 34 PostgreSQL/HTTP integration tests, Flutter format/analyze/boundary checks and 13 tests, container build, and local Markdown links passed. No client minor has been deployed yet; the previous-minor health smoke test passes, while business API compatibility must be checked as those endpoints and client releases are introduced.
 
 - [x] Establish OpenAPI generation, request validation, error envelopes, pagination/filter conventions, version preconditions, and client compatibility for current and previous deployed client minor versions.
 - [x] Serialize all `bigint` IDs as decimal strings without passing through JavaScript `number`; send server timestamps as UTC ISO 8601 with `Z`, while appointment input requires an explicit UTC offset.
