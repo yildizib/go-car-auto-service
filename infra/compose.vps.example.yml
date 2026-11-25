@@ -1,0 +1,24 @@
+services:
+  migrate:
+    image: ${API_IMAGE:?Set API_IMAGE to an immutable versioned image}
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+    command: ["npm", "run", "migration:run"]
+    restart: "no"
+  api:
+    image: ${API_IMAGE:?Set API_IMAGE to an immutable versioned image}
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    read_only: true
+    restart: unless-stopped
+    volumes:
+      - type: bind
+        source: ${MEDIA_MOUNT:?Set MEDIA_MOUNT to an existing private shared mount}
+        target: /var/lib/go-electric/media
+        bind:
+          create_host_path: false
