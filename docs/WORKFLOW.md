@@ -45,3 +45,5 @@ Before requesting review, run checks relevant to the change:
 | Documentation | Markdown links, Mermaid syntax, terminology, and agreement among plan, flows, ERD, and release rules |
 
 CI should run the relevant gates on PRs to `develop` and `main`. Exact command names and pinned tool versions belong here once project manifests and CI exist; use only commands applicable to this repository.
+
+GE-003–GE-007 build the foundational schema before RLS and audit triggers exist. Their PRs must test physical tenant references and lifecycle constraints. GE-008 and GE-010 apply RLS and audit coverage to every foundation table before GE-012 allows domain-write PRs. Later table migrations include their applicable policies, audit coverage, and indexes in the same PR.

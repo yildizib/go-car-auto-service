@@ -241,7 +241,10 @@ describe("identity migration on PostgreSQL", () => {
     ).rejects.toThrow();
   });
   it("rolls back and reapplies cleanly", async () => {
-    runMigration("revert");
+    const applied = (
+      await q.query("SELECT count(*)::int AS n FROM migrations")
+    )[0].n as number;
+    for (let i = 0; i < applied; i++) runMigration("revert");
     expect(
       (await q.query("SELECT to_regclass('actor') AS name"))[0].name,
     ).toBeNull();
@@ -249,7 +252,7 @@ describe("identity migration on PostgreSQL", () => {
     runMigration("run");
     expect(
       (await q.query("SELECT count(*)::int AS n FROM migrations"))[0].n,
-    ).toBe(1);
+    ).toBe(applied);
     expect((await q.query("SELECT count(*)::int AS n FROM actor"))[0].n).toBe(
       1,
     );
