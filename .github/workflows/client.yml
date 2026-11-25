@@ -1,0 +1,66 @@
+name: Client CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_SUPPRESS_ANALYTICS: 'true'
+  DASH__SUPPRESS_ANALYTICS: 'true'
+
+jobs:
+  android-and-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v5.0.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+      - run: flutter pub get --enforce-lockfile
+      - run: dart format --output=none --set-exit-if-changed lib test platform/lib
+      - run: flutter analyze --no-pub
+      - run: flutter test --no-pub
+      - run: python3 tool/check_boundaries.py
+      - run: python3 tool/test_boundaries.py
+      - name: Analyze platform package
+        working-directory: client/platform
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter analyze --no-pub
+      - run: flutter build apk --debug --no-pub
+
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter build macos --debug --no-pub
+      - name: Build platform desktop package
+        working-directory: client/platform
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter build macos --debug --no-pub

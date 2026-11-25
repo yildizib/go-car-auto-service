@@ -1,0 +1,82 @@
+import 'package:material_ui/material_ui.dart';
+import '../ui_service/shell_controller.dart';
+
+class Shell extends StatelessWidget {
+  const Shell({super.key, required this.controller, this.content});
+  final ShellController controller;
+  final Widget? content;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) {
+          final title =
+              controller.isPlatform ? 'Platform administration' : 'Go Electric';
+          return Scaffold(
+            appBar: AppBar(
+              title: Text(title),
+              bottom: controller.hasSession && !controller.isPlatform
+                  ? PreferredSize(
+                      preferredSize: Size.fromHeight(
+                          MediaQuery.textScalerOf(context).scale(20) * 2 + 8),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Tenant: ${controller.tenant}',
+                                  maxLines: 1, overflow: TextOverflow.ellipsis),
+                              Text('Location: ${controller.location}',
+                                  maxLines: 1, overflow: TextOverflow.ellipsis),
+                            ]),
+                      ),
+                    )
+                  : null,
+            ),
+            body: switch (controller.state) {
+              ShellState.loading =>
+                const Center(child: CircularProgressIndicator()),
+              ShellState.signedOut =>
+                const Center(child: Text('Sign in is not available yet.')),
+              ShellState.error =>
+                const Center(child: Text('Unable to load the session.')),
+              ShellState.forbidden =>
+                const Center(child: Text('Access forbidden.')),
+              ShellState.empty => const Center(child: Text('Nothing to show.')),
+              ShellState.ready => content ??
+                  LayoutBuilder(builder: (context, constraints) {
+                    final content = Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(controller.isPlatform
+                            ? 'Platform workflows are not available yet.'
+                            : 'Service workflows are not available yet.'),
+                        if (!controller.isPlatform) ...[
+                          TextButton(
+                              onPressed: () => Navigator.pushNamed(
+                                  context, '/appointments/new'),
+                              child: const Text('Appointment flow')),
+                          TextButton(
+                              onPressed: () =>
+                                  Navigator.pushNamed(context, '/intake'),
+                              child: const Text('Intake flow')),
+                        ],
+                      ],
+                    );
+                    return constraints.maxWidth >= 800
+                        ? Row(children: [
+                            const SizedBox(
+                                width: 160, child: Center(child: Text('Home'))),
+                            Expanded(
+                                child: Padding(
+                                    padding: const EdgeInsets.all(24),
+                                    child: content))
+                          ])
+                        : Padding(
+                            padding: const EdgeInsets.all(16), child: content);
+                  }),
+            },
+          );
+        },
+      );
+}
