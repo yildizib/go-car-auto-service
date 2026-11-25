@@ -10,19 +10,16 @@ export class StaffAuth1800000000008 implements MigrationInterface {
       $$; REVOKE ALL ON FUNCTION staff_has_active_membership(bigint) FROM PUBLIC`);
     await q.query(`CREATE FUNCTION record_authentication_event(p_actor_id bigint,p_tenant_id bigint,p_action text,p_request_id uuid) RETURNS void
       LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-      DECLARE identity_kind text; identity_name text; membership_id bigint; event_time timestamptz;
+      DECLARE identity_kind text; identity_name text; event_time timestamptz;
       BEGIN
         event_time:=NULLIF(current_setting('app.event_time',true),'')::timestamptz;
-        IF p_action IS NULL OR p_action NOT IN ('auth.success','auth.failure') OR p_actor_id IS NULL OR p_request_id IS NULL OR event_time IS NULL
+        IF p_action IS NULL OR p_action NOT IN ('auth.success','auth.failure') OR p_actor_id IS NULL OR p_tenant_id IS NOT NULL OR p_request_id IS NULL OR event_time IS NULL
           THEN RAISE EXCEPTION 'invalid authentication audit context'; END IF;
-        SELECT a.kind,COALESCE(m.display_name,u.login_name,p.login_name,a.system_key),m.id INTO identity_kind,identity_name,membership_id
+        SELECT a.kind,COALESCE(u.login_name,a.system_key) INTO identity_kind,identity_name
           FROM ${schema}.actor a LEFT JOIN ${schema}.app_user u ON u.id=a.app_user_id
-          LEFT JOIN ${schema}.platform_admin p ON p.id=a.platform_admin_id
-          LEFT JOIN ${schema}.tenant_membership m ON m.user_id=a.app_user_id AND m.tenant_id=p_tenant_id
           WHERE a.id=p_actor_id;
         IF identity_kind IS NULL OR identity_name IS NULL OR
-          (identity_kind='tenant_user' AND p_tenant_id IS NOT NULL AND membership_id IS NULL) OR
-          (identity_kind='platform_admin' AND p_tenant_id IS NOT NULL) OR
+          identity_kind NOT IN ('tenant_user','system') OR
           (identity_kind='system' AND p_action<>'auth.failure')
           THEN RAISE EXCEPTION 'authentication audit scope mismatch'; END IF;
         INSERT INTO ${schema}.audit_event(tenant_id,action,subject_type,subject_id,actor_name_snapshot,request_id,created_at,created_by)

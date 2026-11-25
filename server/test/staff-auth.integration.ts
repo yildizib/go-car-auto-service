@@ -110,6 +110,50 @@ describe("staff auth with a dedicated nonowner database role", () => {
       await f.owner.query(`DROP ROLE ${unmanaged}`);
     }
   });
+  it("does not let the staff audit function write platform or tenant-scoped events", async () => {
+    await f.owner.startTransaction();
+    let platformActor: string;
+    try {
+      await f.owner.query("SELECT set_config('app.tenant_id','',true)");
+      const platform = (
+        await f.owner.query(
+          "INSERT INTO platform_admin (login_name,password_hash,status,created_at,created_by) VALUES ($1,'test-hash','active',now(),$2) RETURNING id",
+          [`platform-audit-${randomBytes(8).toString("hex")}`, f.system],
+        )
+      )[0].id as string;
+      platformActor = (
+        await f.owner.query(
+          "INSERT INTO actor (kind,platform_admin_id,created_at) VALUES ('platform_admin',$1,now()) RETURNING id",
+          [platform],
+        )
+      )[0].id as string;
+      await f.owner.commitTransaction();
+    } catch (error) {
+      await f.owner.rollbackTransaction();
+      throw error;
+    }
+    const client = await staffPool.connect();
+    try {
+      for (const [actor, tenant] of [
+        [platformActor, null],
+        [f.a.actor, f.a.id],
+      ]) {
+        await client.query("BEGIN");
+        await client.query("SELECT set_config('app.event_time',$1,true)", [
+          new Date().toISOString(),
+        ]);
+        await expect(
+          client.query(
+            "SELECT record_authentication_event($1,$2,'auth.success',$3)",
+            [actor, tenant, randomUUID()],
+          ),
+        ).rejects.toThrow();
+        await client.query("ROLLBACK");
+      }
+    } finally {
+      client.release(true);
+    }
+  });
   it("restricts the role and enforces expiration, first change, rotation and revocation", async () => {
     const privilege = (
       await staffPool.query(
