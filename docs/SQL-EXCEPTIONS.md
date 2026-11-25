@@ -1,0 +1,15 @@
+# PostgreSQL SQL exception register
+
+The default server data path is a TypeORM entity repository or QueryBuilder obtained from the current transaction's `EntityManager`. A native statement is allowed only when a PostgreSQL-specific security, transaction, or concurrency invariant cannot be expressed safely through that path. Run it with parameters on the same role-scoped `QueryRunner`; do not make an alternate connection or interpolate request values into SQL identifiers.
+
+For each retained runtime statement, record its source file, purpose, why the equivalent TypeORM API is insufficient, parameterization and role, and the integration test that protects its invariant. Review the generated SQL of TypeORM lock/query-builder operations before classifying them as equivalent. A server PR updates this register or explicitly reports that it adds no native SQL.
+
+| Category | Status and reason | Verification owner |
+| --- | --- | --- |
+| RLS policies, audit triggers, constraints, indexes, and grants in versioned migrations and role-provisioning CLI | PostgreSQL DDL has no entity CRUD equivalent. Schema synchronization and automatic runtime migrations remain disabled. | GE-013–GE-015 retain migration, role, RLS, and audit upgrade tests. |
+| `server/src/adapters/persistence/orm/tenant-scope.ts`: transaction-local RLS/audit settings, membership/location security functions, read-only transaction mode, and pooled-connection cleanup | PostgreSQL transaction/session settings and the existing security-definer predicates have no TypeORM repository operation. GE-013 keeps this SQL fixed and uses parameters for values on its QueryRunner, then proves cleanup or fail-closed eviction without private driver APIs. | `server/test/orm-tenant.integration.ts` and the existing RLS/audit suites. |
+| `server/src/adapters/persistence/orm/runtime-sources.ts`: role identity and privilege inspection | PostgreSQL role flags, schema ownership, table grants, and security-definer function grants are catalog privileges, not mapped business rows. The fixed catalog queries must not expose credentials and must reject wrong or overprivileged runtime roles. | `server/test/orm-tenant.integration.ts` role separation cases. |
+| Existing direct `pg` runtime calls in staff/platform authentication, permissions/audit, and media | Transitional code, **not** a permanent exception. GE-015 must replace normal row access with scoped repositories or QueryBuilder. | GE-015 adapter review and full regression suite. |
+| Advisory locks, security-definer calls, atomic rate limits, and specialized row locks | Provisional only. GE-015 must first try TypeORM's transaction-bound APIs and retain a native statement only with a specific concurrency/security reason and test. | GE-015 per-statement review and PostgreSQL race tests. |
+
+Do not interpret this table as approval for broad raw SQL in future features. After GE-015, replace the transitional and provisional rows with specific source locations and test references for each surviving exception.
