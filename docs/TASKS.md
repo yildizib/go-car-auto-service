@@ -72,7 +72,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-005 — Migrate appointments, visits, and handovers
 
-**Dependencies:** GE-004. **Flows:** F2, F5, F6, F10. **Tracking:** Local QA passed; issue #5; branch `codex/feature/visit-schema-5`; PR —; evidence: format, lint, 8 unit tests, build, npm audit 0, PostgreSQL migration/API integration 12 tests, Compose migration/repeat, 21 tables, ready 200; PR CI pending.
+**Dependencies:** GE-004. **Flows:** F2, F5, F6, F10. **Tracking:** PR/CI; issue #5; branch `codex/feature/visit-schema-5`; PR #49; evidence: format, lint, 8 unit tests, build, npm audit 0, PostgreSQL migration/API integration 12 tests, Compose migration/repeat, 21 tables, ready 200; PR CI pending.
 
 - [x] Migrate `APPOINTMENT`, `SERVICE_VISIT`, and `VISIT_HANDOVER` with tenant/location/customer/vehicle references and server-owned lifecycle fields.
 - [x] Add unique non-null appointment-to-visit and visit/kind handover constraints; preserve immutable visit location and `closed_at` rules.
