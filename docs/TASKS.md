@@ -21,8 +21,8 @@ The repository structure is `server/` for NestJS modules (domain, use cases/port
 
 | Gate | Agent A | Agent B | Agent C | Merge condition |
 | --- | --- | --- | --- | --- |
-| Foundation | Shared foundation tasks GE-001–GE-021 are owned and merged in dependency order; other agents may review contracts or prepare isolated UI/test work | — | — | Schema migration order in ERD, tenant isolation, permission checks, and audit foundations pass before domain writes |
-| Wave 1 | GE-101, then GE-013, parallel GE-014/GE-016/GE-017, parallel GE-018/GE-019/GE-020 and GE-021, GE-015, and GE-102: staff identity, TypeORM transition, and active tenant/location | GE-105: separate platform identity and MFA | GE-302: private media storage port | GE-105 and GE-302 are merged; GE-102 waits for GE-015. Each issue has its own branch, shared files have one integration owner, and merges are serial |
+| Foundation | Shared foundation tasks GE-001–GE-022 are owned and merged in dependency order; other agents may review contracts or prepare isolated UI/test work | — | — | Schema migration order in ERD, tenant isolation, permission checks, and audit foundations pass before domain writes |
+| Wave 1 | GE-101, then GE-013, parallel GE-014/GE-016/GE-017, parallel GE-018/GE-019/GE-020 and GE-021, GE-022, GE-015, and GE-102: staff identity, TypeORM transition, and active tenant/location | GE-105: separate platform identity and MFA | GE-302: private media storage port | GE-105 and GE-302 are merged; GE-102 waits for GE-015. Each issue has its own branch, shared files have one integration owner, and merges are serial |
 | Wave 2 | GE-103–GE-104, then GE-106–GE-107 when ready: tenant and platform administration | GE-201–GE-203: customers, vehicles, appointments | GE-301, then GE-304 when ready: templates and audit inspection | Customer and template endpoints wait for GE-102's authenticated tenant context; revalidate each PR after intervening merges |
 | Wave 3 | GE-108–GE-109: shared client language/accessibility and prototype parity | GE-210, then GE-208–GE-209 and GE-211 when work dependencies merge | GE-303, GE-306–GE-309, GE-305: timeline, operations, trash | Integrate visit/work dependencies serially; no cross-branch edits to shared contracts |
 | Final | GE-401–GE-404: full QA, operations, pilot, and backlog closure | Review/support | Review/support | All feature PRs merged and checks green before pilot readiness is marked complete |
@@ -216,9 +216,17 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 - [x] Reserve migration `1800000000011` for this security change, document its PostgreSQL exception and forward-fix behavior, and test role grants, spoofed/cross-tenant IDs, expired/revoked sessions, blank reason, lock waits, audit failure/rollback and historical upgrade. GE-102 separately owns renumbering its unmerged checkpoint migration.
 - [x] Pass format/lint, coverage, full restricted-role PostgreSQL/HTTP suite, Docker/Compose, dependency audit and documentation checks before manager-approved commit and PR.
 
+### GE-022 — Align audited support-read lock order
+
+**Dependencies:** GE-021. **Flows:** F16. **Tracking:** In progress; issue #76; branch `codex/feature/support-lock-order-76`; PR —; evidence pending.
+
+- [ ] Replace the support-read function through forward-only migration `1800000000012` with administrator, platform-session, then support-session locks; revalidate the token and identity after locking without widening grants.
+- [ ] Verify concurrent account and session changes, post-lock expiry, atomic audit/rollback, restricted-role access and the historical GE-021 upgrade.
+- [ ] Run the server, PostgreSQL, container and documentation gates before manager review; GE-015 waits for this issue.
+
 ### GE-015 — Integrate scoped TypeORM adapters and remove legacy CRUD
 
-**Dependencies:** GE-013, GE-014, GE-016, GE-017, GE-018, GE-019, GE-020, GE-021. **Flows:** all. **Tracking:** Planned; issue #63; branch —; PR —; evidence —.
+**Dependencies:** GE-013, GE-014, GE-016, GE-017, GE-018, GE-019, GE-020, GE-021, GE-022. **Flows:** all. **Tracking:** Planned; issue #63; branch —; PR —; evidence —.
 
 - [ ] Register all GE-014/GE-016/GE-017 entities in role-separated DataSources with schema synchronization and automatic migrations disabled; wire GE-018/GE-019/GE-020 adapters and the GE-021 support-only source through the correct scoped EntityManager and own shared `main.ts`, modules and shutdown lifecycle. Keep first-tenant role/first-admin bootstrap in GE-106's separately authorized path; do not weaken tenant scope before active membership exists.
 - [ ] Retire or isolate the privileged owner-pool `security-audit.ts` and `platform-transaction.ts` read paths. Adapt support proof to the raw platform token and GE-021's fixed capability in a support-only scoped transaction; buffer its result until COMMIT succeeds. Remove or isolate legacy `pg.Pool` ordinary CRUD, preserving existing application ports, HTTP/OpenAPI contracts, support expiry, reason and same-transaction audit without broad platform or tenant table grants. Review offline platform-admin provisioning DML for TypeORM conversion or specific test-backed PostgreSQL exceptions.
@@ -249,7 +257,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 **Dependencies:** GE-101, GE-015. **Flows:** F1, F6. **Tracking:** In progress; issue #14; branch `codex/feature/tenant-location-selection-14`; PR —. A checkpoint exists; rebase and repeat local QA after GE-015 merges before opening a PR.
 
 - [ ] Adapt the checkpoint to the GE-015 TypeORM transaction and repository boundary, preserving authenticated context proof, role separation, RLS and revocation checks; rerun its integration and client QA after rebasing.
-- [ ] Renumber the checkpointed staff-context migration after GE-021's reserved `1800000000011` security migration before the GE-102 PR; verify historical upgrade order and rollback or forward-fix.
+- [ ] Renumber the checkpointed staff-context migration after GE-022's reserved `1800000000012` security migration before the GE-102 PR; verify historical upgrade order and rollback or forward-fix.
 - [ ] Use tenant membership and active `MEMBERSHIP_LOCATION` grants to list only the caller's tenants and locations; enforce server-side location on every ordinary write.
 - [ ] Define selection/context and permitted-location read operations in OpenAPI; reject stale, inactive, or unassigned selections.
 - [ ] Build the tenant chooser, location chooser, and persistent visible location header; re-evaluate selection after grant changes.
