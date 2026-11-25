@@ -36,3 +36,7 @@ tools/.issue-bodies/
 
 # Parallel issue worktrees
 .worktrees/
+
+# Worktree-local Flutter SDK and caches
+.local-sdk/
+.flutter-releases.json

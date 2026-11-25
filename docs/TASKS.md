@@ -43,12 +43,12 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-002 — Establish the Flutter clients and screen architecture
 
-**Dependencies:** GE-001. **Flows:** F1–F17. **Tracking:** Planned; issue #2; branch —; PR —; evidence —.
+**Dependencies:** GE-001. **Flows:** F1–F17. **Tracking:** Local QA passed for non-native checks; issue #2; branch `codex/feature/flutter-foundation-2`; PR —; evidence: Dart format, both Flutter analyses, nine widget tests, and boundary checks including negative fixtures passed; hosted Android/macOS CI pending, local native builds and device smoke unverified.
 
-- [ ] Create one Flutter source tree with service app targets for Android, iOS, macOS, Windows, and Linux; define a separate platform desktop entry point and package identity.
-- [ ] Establish the inner-to-outer client layers `core -> facade -> service -> UI service -> UI`; UI widgets call UI services only and never import or call a service or facade directly. Add an architecture check for this boundary.
-- [ ] Define navigation, responsive step/panel layouts, loading/empty/error/forbidden states, active tenant/location header, API client boundary, and authenticated route handling.
-- [ ] Use the HTML prototype only for flow and state reference; add no local fake persistence as product behavior.
+- [x] Create one Flutter source tree with service app targets for Android, iOS, macOS, Windows, and Linux; define a separate platform desktop entry point and package identity.
+- [x] Establish the inner-to-outer client layers `core -> facade -> service -> UI service -> UI`; UI widgets call UI services only and never import or call a service or facade directly. Add an architecture check for this boundary.
+- [x] Define navigation, responsive step/panel layouts, loading/empty/error/forbidden states, active tenant/location header, API client boundary, and authenticated route handling. Guarded appointment and intake navigation are placeholders; product behavior remains future work.
+- [x] Use the HTML prototype only for flow and state reference; add no local fake persistence as product behavior.
 - [ ] Pass formatting, analysis, widget-test harness, and build smoke checks for targets supported in the development environment; record untestable targets explicitly.
 
 ### GE-003 — Establish migration conventions and identity schema
