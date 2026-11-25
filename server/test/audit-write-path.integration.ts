@@ -376,6 +376,36 @@ describe("canonical audit write path", () => {
       "INSERT INTO membership_location (tenant_id,membership_id,location_id,created_at,created_by) VALUES ($1,$2,$3,$5,$4)",
       [tenant, membership, location, system, instant],
     );
+    const tenantRole = (
+      await q.query(
+        "INSERT INTO tenant_role (tenant_id,name,status,created_at,created_by) VALUES ($1,'Worker','active',$3,$2) RETURNING id",
+        [tenant, system, instant],
+      )
+    )[0].id;
+    await q.query("SELECT set_config('app.action','grant.assign',false)");
+    const grant = (
+      await q.query(
+        "INSERT INTO membership_role (tenant_id,membership_id,role_id,created_at,created_by) VALUES ($1,$2,$3,$5,$4) RETURNING id",
+        [tenant, membership, tenantRole, system, instant],
+      )
+    )[0].id;
+    await q.query("SELECT set_config('app.action','grant.revoke',false)");
+    await q.query(
+      "UPDATE membership_role SET deleted_at=$1,deleted_by=$2,updated_at=$1,updated_by=$2 WHERE id=$3",
+      [instant, system, grant],
+    );
+    await q.query("SELECT set_config('app.action','grant.regrant',false)");
+    await q.query(
+      "UPDATE membership_role SET deleted_at=NULL,deleted_by=NULL,updated_at=$1,updated_by=$2 WHERE id=$3",
+      [instant, system, grant],
+    );
+    const grantEvents = await q.query(
+      "SELECT action FROM audit_event WHERE subject_type='membership_role' AND subject_id=$1 ORDER BY id",
+      [grant],
+    );
+    expect(
+      grantEvents.map((event: { action: string }) => event.action),
+    ).toEqual(["grant.assign", "grant.revoke", "grant.regrant"]);
     execFileSync(
       process.execPath,
       ["dist/adapters/persistence/provision-tenant-role.js"],

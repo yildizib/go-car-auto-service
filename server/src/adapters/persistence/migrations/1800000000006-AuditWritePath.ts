@@ -74,7 +74,7 @@ export class AuditWritePath1800000000006 implements MigrationInterface {
           SELECT visit_id INTO visit FROM ${schema}.service_operation WHERE tenant_id=tenant AND id=(row_data->>'operation_id')::bigint;
         END IF;
         IF visit IS NOT NULL THEN SELECT location_id INTO location FROM ${schema}.service_visit WHERE tenant_id=tenant AND id=visit; END IF;
-        IF TG_OP='UPDATE' AND row_data ? 'deleted_at' THEN
+        IF TG_OP='UPDATE' AND row_data ? 'deleted_at' AND TG_TABLE_NAME NOT IN ('membership_role','membership_location','role_permission') THEN
           IF old_data->>'deleted_at' IS NULL AND new_data->>'deleted_at' IS NOT NULL THEN event_action:='delete';
           ELSIF old_data->>'deleted_at' IS NOT NULL AND new_data->>'deleted_at' IS NULL THEN event_action:='restore'; END IF;
         END IF;
