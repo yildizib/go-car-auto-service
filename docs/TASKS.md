@@ -90,7 +90,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-007 — Migrate the canonical audit event table
 
-**Dependencies:** GE-006. **Flows:** F6, F12, F15, F17. **Tracking:** Local QA passed; issue #7; branch `codex/feature/audit-schema-7`; PR —; evidence: format, lint, 8 unit tests with 100% current core coverage, build, 16 PostgreSQL integration tests including migration/revert and role privileges, npm audit 0, Compose migration/repeat with 31 product tables and ready 200; PR CI pending.
+**Dependencies:** GE-006. **Flows:** F6, F12, F15, F17. **Tracking:** PR/CI; issue #7; branch `codex/feature/audit-schema-7`; PR #51; evidence: format, lint, 8 unit tests with 100% current core coverage, build, 16 PostgreSQL integration tests including migration/revert and role privileges, npm audit 0, Compose migration/repeat with 31 product tables and ready 200; PR CI pending.
 
 - [x] Migrate append-only `AUDIT_EVENT` with tenant/global scope, actor, subject, visit/location/support grouping, before/after JSON, reason, request UUID, and server event time.
 - [x] Add audit query indexes for timeline, subject history, and tenant administration; prohibit UPDATE/DELETE access for the application role.
