@@ -99,7 +99,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-008 — Implement tenant transaction context and RLS
 
-**Dependencies:** GE-007. **Flows:** all tenant flows. **Tracking:** Local QA passed; issue #8; branch `codex/feature/tenant-rls-8`; PR —; evidence: format, lint, 8 unit tests with 100% current core coverage, build, 17 PostgreSQL integration tests including forged actor, pooled context, role privilege and rollback checks, npm audit 0, Compose owner/tenant role split with 31 product tables and ready 200; PR CI pending.
+**Dependencies:** GE-007. **Flows:** all tenant flows. **Tracking:** PR/CI; issue #8; branch `codex/feature/tenant-rls-8`; PR #53; evidence: format, lint, 8 unit tests with 100% current core coverage, build, 17 PostgreSQL integration tests including forged actor, pooled context, cross-location locking, role privilege and rollback checks, npm audit 0, Compose owner/tenant role split with 31 product tables and ready 200; PR CI pending.
 
 - [x] Implement tenant-scoped transaction setup using `SET LOCAL` for tenant, actor, and request IDs; add action, reason, and server event instant on writes. Keep the tenant application DB role unable to bypass RLS.
 - [x] Apply RLS to every tenant-owned table, composite tenant FKs to tenant relationships, and a separate authorized path for global platform operations.
