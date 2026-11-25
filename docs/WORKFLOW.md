@@ -4,7 +4,7 @@ This is Go Electric's issue-based `develop`/`main` workflow for its Flutter clie
 
 ## Branches and reviews
 
-- `main` is the released line. `develop` is the integration line. Protect both: changes arrive through reviewed PRs with required checks; no direct commits or force merges.
+- `main` is the released line. `develop` is the integration line. Changes arrive through reviewed PRs; no direct commits or force merges. Configure branch protection and required checks when available. The current private-repository plan denied the branch-protection API request, so enforcement is not verified: until it is available, the integration manager must manually confirm every required check is green for the exact PR head and current base before merging.
 - Track each reviewable unit in an issue. Agent-created branches start from `develop` and use `codex/feature/<slug>-<issue>`, `codex/fix/<slug>-<issue>`, or `codex/chore/<slug>-<issue>`. Use one branch and PR for one cohesive issue; use multiple commits when useful.
 - Create the issue first, write its English Markdown scope and acceptance checks, then create its branch using the assigned issue number. Run relevant local QA before an authorized commit and push. Open a PR only after local checks pass; recheck PR CI/builds and update the branch against newer `develop` before merge. Close the issue only after its merged result is verified on `develop`.
 - Commit subjects use `#<issue>: <imperative summary>` after the user has authorized a commit. PRs for ordinary work target `develop`. The user owns review and merge decisions unless explicitly delegated for a specific run; release decisions remain with the user.
@@ -44,6 +44,57 @@ Before requesting review, run checks relevant to the change:
 | Infrastructure | One-command Docker Compose local startup and health check, versioned VPS container/Compose configuration under `infra/`, container configuration validation, non-root runtime check, private shared-media mount verification, backup and restore test when storage or database operations change |
 | Documentation | Markdown links, Mermaid syntax, terminology, and agreement among plan, flows, ERD, and release rules |
 
-CI should run the relevant gates on PRs to `develop` and `main`. Exact command names and pinned tool versions belong here once project manifests and CI exist; use only commands applicable to this repository.
+CI runs server and client gates on PRs targeting `develop` or `main` and on pushes to those branches. A push run provides evidence for the merged commit; a failed check requires investigation before advancing dependent work. Each changed API endpoint needs HTTP tests for success and applicable validation, authentication, authorization, tenant/location isolation, optimistic conflict, and OpenAPI conformance. Unimplemented endpoints are not counted as tested.
+
+## Reproducible local checks
+
+Run these commands from the indicated directory. Use Node.js 22.19.0, Flutter 3.50.1 and a compatible Docker Compose CLI (`docker compose` or standalone `docker-compose`). Set `TEST_DATABASE_URL` to an explicitly disposable PostgreSQL database: the integration suites create isolated schemas and login roles, so its test account needs schema-creation and role-creation privileges. Do not use a production database. An absent database URL is a failure, not a skipped security gate.
+
+From `server/`:
+
+```sh
+npm ci
+npm run format:check
+npm run lint
+npm test
+npm run build
+npm run test:integration
+npm audit
+docker build --tag go-electric-server:qa .
+```
+
+The integration command includes the full-chain `test/foundation-security.integration.ts` test and historical migration upgrade tests; both are required evidence, because historical suites intentionally stop at their target migration. To run that suite alone after building, use `npx jest --runInBand --config jest.integration.config.cjs --runTestsByPath test/foundation-security.integration.ts`. Record the PostgreSQL version and result; migration, RLS, permissions, audit and rollback checks must pass together before domain-write PRs merge.
+
+From `client/`:
+
+```sh
+flutter pub get --enforce-lockfile
+dart format --output=none --set-exit-if-changed lib test platform/lib
+flutter analyze --no-pub
+flutter test --no-pub
+python3 tool/check_boundaries.py
+python3 tool/test_boundaries.py
+flutter build apk --debug --no-pub
+flutter build macos --debug --no-pub
+```
+
+From `client/platform/`, run `flutter pub get --enforce-lockfile`, `flutter analyze --no-pub`, and `flutter build macos --debug --no-pub` on a supported macOS host. Run other affected target builds and Android device smoke tests on suitable hosts; record any that cannot be run. CI currently builds Android and both macOS packages; Linux, Windows, iOS, and physical-device coverage are not implied.
+
+From the repository root, run the documentation checks with the lockfile-pinned Mermaid parser:
+
+```sh
+mkdir -p .local-sdk/npm-cache .local-sdk/tmp
+npm_config_cache="$PWD/.local-sdk/npm-cache" TMPDIR="$PWD/.local-sdk/tmp" npm ci --prefix tools/docs-package --ignore-scripts
+python3 tools/test_check_docs.py
+python3 tools/check_docs.py
+```
+
+These checks validate local Markdown links, Mermaid syntax and selected cross-document consistency rules; they do not fetch external links or prove all product decisions consistent.
+
+## Three-lane integration
+
+At the start of an integration batch, the manager records the exact merged `develop` commit and assigns each issue, worktree, dependencies and non-overlapping file ownership. The GE-012 baseline is `4d1a701`. The server/data lane owns server domain, migrations and backend tests; the client lane owns Flutter code, runner files and client tests; the integration lane owns CI, cross-cutting fixtures and shared documentation. Assign any shared file to one lane explicitly before editing it, including `PLAN.md`, `ERD.md`, `FLOWS.md`, `WORKFLOW.md`, `TASKS.md`, common migrations and CI workflows. The migration integration owner reserves names and orders migrations across lanes.
+
+Each lane reports its base SHA, changed files, local QA, unresolved dependencies and PR checks. Merge only one compatible PR at a time after review and green checks for its current head and base; refresh and retest dependent branches against the newly merged `develop` before the next merge. Check the merged-commit CI results and record evidence in the task ledger and issue. The manager confirms manual review and check status where branch protection is unavailable; release, `main` merge and deployment remain separately controlled decisions.
 
 GE-003–GE-007 build the foundational schema before RLS and audit triggers exist. Their PRs must test physical tenant references and lifecycle constraints. GE-008 and GE-010 apply RLS and audit coverage to every foundation table before GE-012 allows domain-write PRs. Later table migrations include their applicable policies, audit coverage, and indexes in the same PR.

@@ -126,7 +126,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-011 — Define `/api/v1` contracts and shared client behavior
 
-**Dependencies:** GE-001, GE-002, GE-003, GE-008, GE-009. **Flows:** all. **Tracking:** PR/CI; issue #11; branch `codex/feature/api-contracts-11`; PR #56; evidence: server format/lint/build, 13 unit tests (100% current domain/use-case coverage), 34 PostgreSQL/HTTP integration tests, Flutter format/analyze/boundary checks and 13 tests, container build, and local Markdown links passed. No client minor has been deployed yet; the previous-minor health smoke test passes, while business API compatibility must be checked as those endpoints and client releases are introduced.
+**Dependencies:** GE-001, GE-002, GE-003, GE-008, GE-009. **Flows:** all. **Tracking:** Closed; issue #11; branch `codex/feature/api-contracts-11`; PR #56; merged develop `4d1a701`; evidence: server format/lint/build, 13 unit tests (100% current domain/use-case coverage), 34 PostgreSQL/HTTP integration tests, Flutter format/analyze/boundary checks and 13 tests, container build, and local Markdown links passed. No client minor has been deployed yet; the previous-minor health smoke test passes, while business API compatibility must be checked as those endpoints and client releases are introduced.
 
 - [x] Establish OpenAPI generation, request validation, error envelopes, pagination/filter conventions, version preconditions, and client compatibility for current and previous deployed client minor versions.
 - [x] Serialize all `bigint` IDs as decimal strings without passing through JavaScript `number`; send server timestamps as UTC ISO 8601 with `Z`, while appointment input requires an explicit UTC offset.
@@ -135,13 +135,13 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-012 — Establish CI and the three-agent integration gate
 
-**Dependencies:** GE-001–GE-011. **Flows:** all. **Tracking:** Planned; issue #12; branch —; PR —; evidence —.
+**Dependencies:** GE-001–GE-011. **Flows:** all. **Tracking:** PR/CI; issue #12; branch `codex/feature/ci-integration-gate-12`; PR #57; baseline `4d1a701`; evidence: server format/lint/build, 13 unit tests with 100% current domain/use-case coverage, 35 PostgreSQL/HTTP integration tests including the full-chain security gate, server Docker build and npm audit 0; documentation parser lockfile install, five negative/positive fixture tests, 16 Markdown files and 45 Mermaid diagrams, docs npm audit 0, workflow YAML and diff checks passed. Existing Android/macOS PR builds will be rechecked in CI. GitHub branch protection and rulesets are unavailable on this private repository plan (API 403); the manager must manually withhold merge on failed checks.
 
-- [ ] Add PR checks for NestJS format/lint, unit tests with at least 80% line and 70% branch coverage for domain/use-case code, PostgreSQL integration tests, production/container builds; Flutter format, analysis, architecture boundary tests, widget tests, and affected target builds; and documentation links/Mermaid/consistency.
-- [ ] Add server HTTP API tests for every changed endpoint: success, validation, authentication, authorization, tenant/location isolation, version conflict where applicable, and OpenAPI schema conformance. Make security regressions fail CI.
-- [ ] Provide reproducible two-tenant/two-location test fixtures, migration upgrade checks, and test commands in WORKFLOW once manifests exist.
-- [ ] Verify schema, RLS, permissions, and audit together before allowing domain write PRs to merge. Record shared-file ownership and the current merged `develop` baseline for all three lanes.
-- [ ] Acceptance: a failing security, build, or contract check blocks a PR; the manager can see each issue's evidence and merge readiness.
+- [x] Add PR checks for NestJS format/lint, unit tests with at least 80% line and 70% branch coverage for domain/use-case code, PostgreSQL integration tests, production/container builds; Flutter format, analysis, architecture boundary tests, widget tests, and affected target builds; and documentation links/Mermaid/consistency.
+- [x] Add server HTTP API tests for every changed endpoint: success, validation, authentication, authorization, tenant/location isolation, version conflict where applicable, and OpenAPI schema conformance. Make security regressions fail CI.
+- [x] Provide reproducible two-tenant/two-location test fixtures, migration upgrade checks, and test commands in WORKFLOW once manifests exist.
+- [x] Verify schema, RLS, permissions, and audit together before allowing domain write PRs to merge. Record shared-file ownership and the current merged `develop` baseline for all three lanes.
+- [x] Acceptance: a failing security, build, or contract check blocks a PR; the manager can see each issue's evidence and merge readiness.
 
 ## Epic A — Identity, tenant administration, and platform access
 
