@@ -2,7 +2,12 @@ import "reflect-metadata";
 import { DataSource } from "typeorm";
 import { LocationEntity } from "./location.entity";
 
-export type RuntimeRole = "tenant" | "staff" | "platform" | "worker";
+export type RuntimeRole =
+  | "tenant"
+  | "staff"
+  | "platform"
+  | "worker"
+  | "support";
 export type ScopedDataSource<R extends RuntimeRole> = {
   readonly role: R;
   readonly dataSource: DataSource;
@@ -10,7 +15,7 @@ export type ScopedDataSource<R extends RuntimeRole> = {
 
 // Runtime connections are distinct from the owner migration source. The fixed
 // PostgreSQL catalog query below rejects unsafe role capabilities at startup.
-export type ApiRole = Exclude<RuntimeRole, "worker">;
+export type ApiRole = Exclude<RuntimeRole, "worker" | "support">;
 export async function createRuntimeSources(
   urls: Record<ApiRole, string>,
   expectedRoles: Record<ApiRole, string>,
@@ -20,6 +25,17 @@ export async function createRuntimeSources(
     urls,
     expectedRoles,
   ) as Promise<{ [R in ApiRole]: ScopedDataSource<R> }>;
+}
+export async function createSupportSource(
+  url: string,
+  expectedRole: string,
+): Promise<ScopedDataSource<"support">> {
+  const sources = await createSources(
+    ["support"],
+    { support: url },
+    { support: expectedRole },
+  );
+  return sources.support as ScopedDataSource<"support">;
 }
 export async function createWorkerSource(
   url: string,
@@ -132,6 +148,7 @@ async function createSources(
           "platform_auth_rate_limit",
         ],
         worker: [],
+        support: [],
       };
       const permittedFunctions: Record<RuntimeRole, string[]> = {
         tenant: [
@@ -142,6 +159,7 @@ async function createSources(
         staff: ["staff_has_active_membership", "record_authentication_event"],
         platform: ["record_platform_authentication_event"],
         worker: ["media_key_is_referenced"],
+        support: ["support_tenant_summary"],
       };
       const [grants] = await source.dataSource.query(
         `SELECT
@@ -170,6 +188,17 @@ async function createSources(
           source.role,
         ],
       );
+      if (source.role === "support") {
+        const [capability] = await source.dataSource.query(
+          `SELECT has_function_privilege(current_user, to_regprocedure(current_schema() || '.support_tenant_summary(text,bigint,uuid,timestamptz)'), 'EXECUTE') AS allowed,
+          EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+            WHERE n.nspname=current_schema() AND p.proname='support_tenant_summary'
+            AND p.oid <> to_regprocedure(current_schema() || '.support_tenant_summary(text,bigint,uuid,timestamptz)')
+            AND has_function_privilege(current_user,p.oid,'EXECUTE')) AS extra_overload`,
+        );
+        if (!capability?.allowed || capability.extra_overload)
+          throw new Error("Support capability unavailable");
+      }
       // Migration-sensitive manifest: these capabilities mirror the four role
       // provisioners. Extend both together when a migration adds privileges.
       type ColumnRule = "*" | readonly string[];
@@ -256,6 +285,7 @@ async function createSources(
           },
         },
         worker: {},
+        support: {},
       };
       const rows: Array<{
         table_name: string;
@@ -296,6 +326,7 @@ async function createSources(
           "platform_auth_rate_limit_id_seq",
         ],
         worker: [],
+        support: [],
       };
       const sequences: Array<{
         name: string;

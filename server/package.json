@@ -12,6 +12,7 @@
     "test:integration": "jest --runInBand --config jest.integration.config.cjs",
     "tenant-role:provision": "node dist/adapters/persistence/provision-tenant-role.js",
     "staff-auth-role:provision": "node dist/adapters/persistence/staff-auth/provision-staff-role.js",
+    "support-role:provision": "node dist/adapters/persistence/provision-support-role.js",
     "media-worker-role:provision": "node dist/adapters/persistence/media/provision-media-worker-role.js",
     "media:reconcile": "node dist/adapters/media/reconcile.js"
   },

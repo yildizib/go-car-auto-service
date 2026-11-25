@@ -173,16 +173,16 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-017 — Map work, media and audit entities
 
-**Dependencies:** GE-013. **Flows:** F4–F9, F11–F13, F15, F17. **Tracking:** Local QA passed after rebase onto `c498507`; issue #66; branch `codex/feature/work-media-audit-entities-66`; PR —. Server format/lint/build, 42 unit tests with 97.08% line and 89.36% branch coverage, 96 PostgreSQL/HTTP integration tests, zero dependency-audit findings, non-root Docker image build, and 19 Markdown/45 Mermaid checks passed. PR and merged-commit CI remain pending.
+**Dependencies:** GE-013. **Flows:** F4–F9, F11–F13, F15, F17. **Tracking:** Closed; issue #66; branch `codex/feature/work-media-audit-entities-66`; PR #73 merged into `develop` (`c665569`); merged Server, Client (Android and macOS), and Documentation CI passed; issue #66 closed. Server format/lint/build, 42 unit tests with 97.08% line and 89.36% branch coverage, 96 PostgreSQL/HTTP integration tests, zero dependency-audit findings, non-root Docker image build, and 19 Markdown/45 Mermaid checks passed.
 
-- [ ] Map `checklist_template`, `template_revision`, `template_item`, `service_operation`, `operation_checklist_item`, `operation_part`, `media_asset`, `visit_media`, `intake_capture`, and `audit_event` to TypeORM entities with lossless bigint strings, exact numeric quantities, UTC instants and lifecycle metadata.
-- [ ] Preserve composite tenant foreign keys, partial uniqueness, immutable audit rules and other constraints in migrations; use safe scalar references or relations without cascades, lazy loading, automatic soft deletion, or schema synchronization. GE-015 owns shared registration.
-- [ ] Test clean and historical migration parity, scoped repository reads/writes, large values, two-tenant RLS, append-only audit, constraint/index retention, and absence of emitted schema mutation.
-- [ ] Pass server format/lint, domain/application coverage, PostgreSQL integration, production/container builds, dependency audit and documentation checks; record any justified native SQL exception.
+- [x] Map `checklist_template`, `template_revision`, `template_item`, `service_operation`, `operation_checklist_item`, `operation_part`, `media_asset`, `visit_media`, `intake_capture`, and `audit_event` to TypeORM entities with lossless bigint strings, exact numeric quantities, UTC instants and lifecycle metadata.
+- [x] Preserve composite tenant foreign keys, partial uniqueness, immutable audit rules and other constraints in migrations; use safe scalar references or relations without cascades, lazy loading, automatic soft deletion, or schema synchronization. GE-015 owns shared registration.
+- [x] Test clean and historical migration parity, scoped repository reads/writes, large values, two-tenant RLS, append-only audit, constraint/index retention, and absence of emitted schema mutation.
+- [x] Pass server format/lint, domain/application coverage, PostgreSQL integration, production/container builds, dependency audit and documentation checks; record any justified native SQL exception.
 
 ### GE-018 — Convert staff-authentication persistence to scoped TypeORM
 
-**Dependencies:** GE-013, GE-014. **Flows:** F1. **Tracking:** Planned; issue #68; branch —; PR —; evidence —.
+**Dependencies:** GE-013, GE-014. **Flows:** F1. **Tracking:** In progress; issue #68; branch `codex/feature/staff-auth-orm-68`; PR —; manager QA pending.
 
 - [ ] Implement a restricted staff-role QueryRunner/EntityManager adapter for global, preselection sign-in, sessions, password changes and their audit port; leave root wiring to GE-015.
 - [ ] Replace ordinary user/session CRUD with scoped repositories or QueryBuilder and restricted column projections. Preserve separate failed-login audit transactions, shared successful-login audit, server time and transaction cleanup.
@@ -191,7 +191,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-019 — Convert platform-authentication persistence to scoped TypeORM
 
-**Dependencies:** GE-013, GE-014. **Flows:** F16. **Tracking:** Planned; issue #69; branch —; PR —; evidence —.
+**Dependencies:** GE-013, GE-014. **Flows:** F16. **Tracking:** In progress; issue #69; branch `codex/feature/platform-auth-orm-69`; PR —; manager QA pending.
 
 - [ ] Implement a distinct restricted platform-role QueryRunner/EntityManager adapter for account, MFA challenge, session and IP limiter persistence; leave root wiring and operator provisioning to GE-015 or their owning issues.
 - [ ] Use scoped repositories or QueryBuilder for ordinary CRUD while preserving encrypted MFA bytes, lossless IDs/steps, audit context, exact locks, post-lock expiry and bounded multi-instance rate limiting. Document test-backed PostgreSQL exceptions.
@@ -200,7 +200,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-020 — Convert tenant permission and media persistence to scoped TypeORM
 
-**Dependencies:** GE-013, GE-014, GE-017. **Flows:** F4, F5, F9, F14, F17. **Tracking:** Planned; issue #70; branch —; PR —; evidence —.
+**Dependencies:** GE-013, GE-014, GE-017. **Flows:** F4, F5, F9, F14, F17. **Tracking:** In progress; issue #70; branch `codex/feature/permission-media-orm-70`; PR —; manager QA pending.
 
 - [ ] Implement tenant-scoped TypeORM adapters for grant changes and media catalog CRUD and a separate restricted worker QueryRunner adapter for reconciliation; leave root wiring and shared source registration to GE-015.
 - [ ] Preserve composite tenant keys, last-admin and immediate revocation rules, active media filtering, audit/optimistic metadata, advisory lock order, post-lock permission checks, rollback versus ambiguous commit file handling and worker no-table privileges. Keep only justified parameterized SQL exceptions.
@@ -209,10 +209,10 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-021 — Add a least-privilege audited support-read capability
 
-**Dependencies:** GE-013, GE-014, GE-105. **Flows:** F16, F15. **Tracking:** In progress; issue #72; branch `codex/feature/support-read-capability-72`; PR —; evidence pending.
+**Dependencies:** GE-013, GE-014, GE-105. **Flows:** F16, F15. **Tracking:** Local QA passed after rebase onto `c665569`; issue #72; branch `codex/feature/support-read-capability-72`; PR —. Server format/lint/build, 42 unit tests with 97.08% line and 89.36% branch coverage, 107 PostgreSQL/HTTP integration tests, zero dependency-audit findings, non-root Docker image, disposable Compose migration/role provisioning and ready health, both Compose configurations, and 19 Markdown/45 Mermaid checks passed. PR and merged-commit CI remain pending.
 
-- [ ] Add a fixed PostgreSQL `SECURITY DEFINER` support-summary capability that hashes a raw unlogged platform bearer token inside the database, binds it to an active platform admin/session and matching single-tenant support session, checks nonblank reason and post-lock expiry, and inserts exactly one audit event in the same transaction before returning minimal tenant metadata. No HTTP/UI endpoint is introduced here.
-- [ ] Provision a credential-separated support-only role with only schema USAGE and EXECUTE on this function; deny direct table/sequence access and function execution to PUBLIC, platform-auth, tenant, staff and worker roles. Preserve tenant RLS and update the exact runtime role/function manifest.
+- [ ] Add a fixed PostgreSQL `SECURITY DEFINER` support-summary capability that hashes a raw unlogged platform bearer token inside the database, binds it to an active platform admin/session and matching single-tenant support session, checks nonblank reason and post-lock expiry, validates the application-server UTC audit time within 300 seconds of the post-lock database clock, and inserts exactly one audit event in the same transaction before returning minimal tenant metadata. GE-015 owns commit-before-response. No HTTP/UI endpoint is introduced here.
+- [ ] Provision a credential-separated support-only role with only schema USAGE and EXECUTE on this function in local and VPS example Compose migration jobs; deny direct table/sequence access and function execution to PUBLIC, platform-auth, tenant, staff and worker roles. Preserve tenant RLS and update the exact runtime role/function manifest.
 - [ ] Reserve migration `1800000000011` for this security change, document its PostgreSQL exception and forward-fix behavior, and test role grants, spoofed/cross-tenant IDs, expired/revoked sessions, blank reason, lock waits, audit failure/rollback and historical upgrade. Renumber GE-102's unmerged checkpoint migration after GE-021 merges.
 - [ ] Pass format/lint, coverage, full restricted-role PostgreSQL/HTTP suite, Docker/Compose, dependency audit and documentation checks before manager-approved commit and PR.
 
@@ -221,7 +221,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 **Dependencies:** GE-013, GE-014, GE-016, GE-017, GE-018, GE-019, GE-020, GE-021. **Flows:** all. **Tracking:** Planned; issue #63; branch —; PR —; evidence —.
 
 - [ ] Register all GE-014/GE-016/GE-017 entities in role-separated DataSources with schema synchronization and automatic migrations disabled; wire GE-018/GE-019/GE-020 adapters and the GE-021 support-only source through the correct scoped EntityManager and own shared `main.ts`, modules and shutdown lifecycle.
-- [ ] Convert the remaining cross-cutting security-audit/support-read path to GE-021's fixed capability in an authorized scoped transaction. Remove or isolate legacy `pg.Pool` ordinary CRUD, preserving existing application ports, HTTP/OpenAPI contracts, support expiry, reason and same-transaction audit without broad platform or tenant table grants.
+- [ ] Convert the remaining cross-cutting security-audit/support-read path to GE-021's fixed capability in a support-only scoped transaction; buffer its result until COMMIT succeeds. Remove or isolate legacy `pg.Pool` ordinary CRUD, preserving existing application ports, HTTP/OpenAPI contracts, support expiry, reason and same-transaction audit without broad platform or tenant table grants.
 - [ ] Enforce the repository-only runtime boundary with negative fixtures rejecting global repositories/managers, second-pool tenant work, direct `pg` CRUD and transaction escape. For each retained PostgreSQL-specific statement, record its need and test in [SQL-EXCEPTIONS.md](SQL-EXCEPTIONS.md); parameterize it on the same QueryRunner.
 - [ ] Run full coverage, real PostgreSQL migration/RLS/audit and role tests, HTTP contracts, session/MFA replay and lock-wait expiry, permission revocation, media reconciliation, support-read authorization, concurrency/rollback, Docker/Compose and connection cleanup checks. GE-102 must rebase and repeat relevant QA before merge.
 
