@@ -32,7 +32,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-001 — Establish the repository and server architecture
 
-**Dependencies:** none. **Flows:** all. **Tracking:** PR/CI; issue #1; branch `codex/feature/server-foundation-1`; PR #46; evidence: format, lint, 8 unit tests, 3 HTTP tests, build, npm audit 0, Docker build/Compose, two-instance database interruption and recovery, non-root runtime, clean-checkout unit tests, PR CI passed.
+**Dependencies:** none. **Flows:** all. **Tracking:** Closed; issue #1; branch `codex/feature/server-foundation-1`; PR #46 merged into `develop` (`89821ccb`); evidence: format, lint, 8 unit tests, 3 HTTP tests, build, npm audit 0, Docker build/Compose, two-instance database interruption and recovery, non-root runtime, clean-checkout unit tests, PR CI passed.
 
 - [x] Create the server project structure as a TypeScript/NestJS clean-architecture modular monolith: domain/core, use cases, ports, HTTP adapters, and TypeORM persistence adapters; define module ownership for identity, customer/vehicle, appointment, visit, work, media, audit, and platform paths.
 - [x] Create `infra/` with one-command local Docker Compose startup for the API and PostgreSQL, development configuration examples without secrets, health checks, migration execution, and stateless-instance conventions.
@@ -53,13 +53,13 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-003 — Establish migration conventions and identity schema
 
-**Dependencies:** GE-001. **Flows:** all. **Tracking:** Planned; issue #3; branch —; PR —; evidence —.
+**Dependencies:** GE-001. **Flows:** all. **Tracking:** Local QA passed; issue #3; branch `codex/feature/identity-schema-3`; PR —; evidence: format, lint, 8 unit tests, build, npm audit 0, PostgreSQL migration/API integration 5 tests, Compose migration/repeat, 14 tables, ready 200; PR CI pending.
 
-- [ ] Establish versioned TypeORM migration naming and ordering, upgrade and rollback or forward-fix rules, and a single migration integration owner.
-- [ ] Migrate `ACTOR`, `TENANT`, `LOCATION`, `APP_USER`, `AUTH_SESSION`, `TENANT_MEMBERSHIP`, `MEMBERSHIP_LOCATION`, `TENANT_ROLE`, `MEMBERSHIP_ROLE`, `PERMISSION_DEFINITION`, `ROLE_PERMISSION`, `PLATFORM_ADMIN`, `PLATFORM_SESSION`, and `SUPPORT_SESSION`.
-- [ ] Use PostgreSQL-generated `bigint` identities/FKs, composite `(tenant_id,id)` references, creator/updater/deleter pairs, state checks, grant uniqueness, optimistic `version`, and the documented system-actor bootstrap exception.
-- [ ] Reserve a single migration naming/order owner for parallel issues; require each later feature migration to include matching tenant policies, audit coverage, and indexes in the same PR.
-- [ ] Test clean upgrade, grant/identity uniqueness, cross-tenant FK rejection, and rollback or documented forward-fix with at least two tenants and two locations.
+- [x] Establish versioned TypeORM migration naming and ordering, upgrade and rollback or forward-fix rules, and a single migration integration owner.
+- [x] Migrate `ACTOR`, `TENANT`, `LOCATION`, `APP_USER`, `AUTH_SESSION`, `TENANT_MEMBERSHIP`, `MEMBERSHIP_LOCATION`, `TENANT_ROLE`, `MEMBERSHIP_ROLE`, `PERMISSION_DEFINITION`, `ROLE_PERMISSION`, `PLATFORM_ADMIN`, `PLATFORM_SESSION`, and `SUPPORT_SESSION`.
+- [x] Use PostgreSQL-generated `bigint` identities/FKs, composite `(tenant_id,id)` references, creator/updater/deleter pairs, state checks, grant uniqueness, optimistic `version`, and the documented system-actor bootstrap exception.
+- [x] Reserve a single migration naming/order owner for parallel issues; require each later feature migration to include matching tenant policies, audit coverage, and indexes in the same PR.
+- [x] Test clean upgrade, grant/identity uniqueness, cross-tenant FK rejection, and rollback or documented forward-fix with at least two tenants and two locations.
 
 ### GE-004 — Migrate customer and vehicle records
 
