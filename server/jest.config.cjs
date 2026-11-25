@@ -1,0 +1,1 @@
+module.exports = { preset: 'ts-jest', testEnvironment: 'node', testMatch: ['**/test/*.spec.ts'], collectCoverageFrom: ['src/application/**/*.ts', 'src/domain/**/*.ts'], coverageThreshold: { global: { lines: 80, branches: 70 } } };

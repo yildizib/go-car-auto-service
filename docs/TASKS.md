@@ -32,13 +32,14 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-001 — Establish the repository and server architecture
 
-**Dependencies:** none. **Flows:** all. **Tracking:** In progress; issue #1; branch `codex/feature/server-foundation-1`; PR —; evidence pending.
+**Dependencies:** none. **Flows:** all. **Tracking:** Local QA passed; issue #1; branch `codex/feature/server-foundation-1`; PR —; evidence: format, lint, 8 unit tests, 3 HTTP tests, build, npm audit 0, Docker build/Compose, two-instance database interruption and recovery, non-root runtime; PR CI pending.
 
-- [ ] Create the server project structure as a TypeScript/NestJS clean-architecture modular monolith: domain/core, use cases, ports, HTTP adapters, and TypeORM persistence adapters; define module ownership for identity, customer/vehicle, appointment, visit, work, media, audit, and platform paths.
-- [ ] Create `infra/` with one-command local Docker Compose startup for the API and PostgreSQL, development configuration examples without secrets, health checks, migration execution, and stateless-instance conventions.
-- [ ] Add configuration validation, request correlation, centralized error mapping, health endpoints, and a versioned non-root API image suitable for the later VPS Compose deployment.
-- [ ] Document local startup, pinned tools, and production build commands; keep secrets and machine-specific paths outside tracked files.
-- [ ] Pass format/lint, unit-test harness, production build, and container build smoke checks. Acceptance: two server instances can start from the same configuration without in-process shared state.
+- [x] Create the server project structure as a TypeScript/NestJS clean-architecture modular monolith: domain/core, use cases, ports, HTTP adapters, and TypeORM persistence adapters; define module ownership for identity, customer/vehicle, appointment, visit, work, media, audit, and platform paths.
+- [x] Create `infra/` with one-command local Docker Compose startup for the API and PostgreSQL, development configuration examples without secrets, health checks, migration execution, and stateless-instance conventions.
+- [x] Add configuration validation, request correlation, centralized error mapping, health endpoints, and a versioned non-root API image suitable for the later VPS Compose deployment.
+- [x] Document local startup, pinned tools, and production build commands; keep secrets and machine-specific paths outside tracked files.
+- [ ] Add the initial PR build gate for this server foundation: frozen dependency install, format/lint, unit coverage, HTTP API tests, full dependency audit, production build, and Docker image build. GE-012 expands the gate for later Flutter and data/security work.
+- [x] Pass format/lint, unit-test harness, production build, and container build smoke checks. Acceptance: two server instances can start from the same configuration without in-process shared state.
 
 ### GE-002 — Establish the Flutter clients and screen architecture
 
