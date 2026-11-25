@@ -11,6 +11,7 @@ import {
   TwoTenantFixture,
 } from "./fixtures/two-tenant";
 import { tokenHash, hashPassword } from "../src/domain/staff-auth/password";
+import { PgStaffAuthStore } from "../src/adapters/persistence/staff-auth/store";
 import { StaffAuthService } from "../src/application/staff-auth/service";
 import { DataSource } from "typeorm";
 import { ActorEntity } from "../src/adapters/persistence/orm/actor.entity";
@@ -428,6 +429,98 @@ describe("staff auth with a dedicated nonowner database role", () => {
       (await f.owner.query("SELECT count(*)::int AS n FROM auth_session"))[0].n,
     ).toBe(count);
   });
+  it("rejects extra SECURITY DEFINER overloads even with an allowed name", async () => {
+    await f.owner.query(
+      "CREATE FUNCTION staff_has_active_membership(text) RETURNS boolean LANGUAGE sql SECURITY DEFINER AS 'SELECT true'",
+    );
+    await f.owner.query(
+      "REVOKE ALL ON FUNCTION staff_has_active_membership(text) FROM PUBLIC",
+    );
+    await f.owner.query(
+      `GRANT EXECUTE ON FUNCTION staff_has_active_membership(text) TO ${role}`,
+    );
+    try {
+      await expect(
+        new OrmStaffAuthStore(
+          { role: "staff", dataSource: orm },
+          role,
+        ).transaction(async () => 1),
+      ).rejects.toThrow("Unsafe staff database function privileges");
+    } finally {
+      await f.owner.query(
+        `REVOKE EXECUTE ON FUNCTION staff_has_active_membership(text) FROM ${role}`,
+      );
+      await f.owner.query("DROP FUNCTION staff_has_active_membership(text)");
+    }
+  });
+
+  it("rechecks membership revoked while either user or session lock is held in both stores", async () => {
+    const login = `race-${randomUUID()}`;
+    const [account] = await f.owner.query(
+      "INSERT INTO app_user(login_name,password_hash,must_change_password,status,created_at,created_by) VALUES ($1,'hash',false,'active',now(),$2) RETURNING id",
+      [login, f.system],
+    );
+    await f.owner.query(
+      "INSERT INTO actor(kind,app_user_id,created_at) VALUES ('tenant_user',$1,now())",
+      [account.id],
+    );
+    const [membership] = await f.owner.query(
+      "INSERT INTO tenant_membership(tenant_id,user_id,display_name,status,created_at,created_by) VALUES ($1,$2,'race','active',now(),$3) RETURNING id",
+      [f.a.id, account.id, f.system],
+    );
+    const hash = `refresh-${randomUUID()}`;
+    const [session] = await f.owner.query(
+      "INSERT INTO auth_session(user_id,refresh_token_hash,expires_at,created_at,created_by) VALUES ($1,$2,now()+interval '1 hour',now(),$3) RETURNING id",
+      [account.id, hash, f.system],
+    );
+    const stores = [
+      new PgStaffAuthStore(staffPool),
+      new OrmStaffAuthStore({ role: "staff", dataSource: orm }, role),
+    ];
+    for (const store of stores) {
+      for (const kind of ["user", "session"] as const) {
+        await f.owner.startTransaction();
+        try {
+          await f.owner.query(
+            kind === "user"
+              ? "SELECT id FROM app_user WHERE id=$1 FOR UPDATE"
+              : "SELECT id FROM auth_session WHERE id=$1 FOR UPDATE",
+            [kind === "user" ? account.id : session.id],
+          );
+          const pending = store.transaction(
+            async (tx) =>
+              (kind === "user"
+                ? await tx.userByLogin(login)
+                : await tx.sessionByHash("refresh", hash)) !== null,
+          );
+          let waiting = false;
+          for (let attempt = 0; attempt < 80 && !waiting; attempt++) {
+            await f.owner.query("SELECT pg_stat_clear_snapshot()");
+            const [state] = await f.owner.query(
+              "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query ILIKE '%FOR UPDATE OF%' AND pid<>pg_backend_pid()) AS waiting",
+            );
+            waiting = state.waiting;
+            if (!waiting)
+              await new Promise((resolve) => setTimeout(resolve, 25));
+          }
+          expect(waiting).toBe(true);
+          await f.owner.query(
+            "UPDATE tenant_membership SET status='inactive',updated_at=now(),updated_by=$2 WHERE id=$1",
+            [membership.id, f.system],
+          );
+          await f.owner.commitTransaction();
+          expect(await pending).toBe(false);
+        } finally {
+          if (f.owner.isTransactionActive) await f.owner.rollbackTransaction();
+          await f.owner.query(
+            "UPDATE tenant_membership SET status='active',updated_at=now(),updated_by=$2 WHERE id=$1",
+            [membership.id, f.system],
+          );
+        }
+      }
+    }
+  });
+
   it("rejects a valid password for an identity without active membership", async () => {
     const name = `unassigned-${randomUUID()}`;
     const [account] = await f.owner.query(

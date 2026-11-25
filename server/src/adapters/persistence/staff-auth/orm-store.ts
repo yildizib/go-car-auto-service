@@ -38,6 +38,14 @@ const userFields = [
 ];
 class OrmStaffTransaction implements StaffAuthTransaction {
   constructor(private readonly manager: EntityManager) {}
+  private async hasActiveMembership(userId: string): Promise<boolean> {
+    const row = await staffRepository(this.manager, AppUserEntity)
+      .createQueryBuilder("u")
+      .select("staff_has_active_membership(u.id)", "allowed")
+      .where("u.id=:userId", { userId })
+      .getRawOne<{ allowed: boolean }>();
+    return row?.allowed === true;
+  }
   async userByLogin(login: string): Promise<StaffUser | null> {
     const row = await staffRepository(this.manager, AppUserEntity)
       .createQueryBuilder("u")
@@ -51,7 +59,9 @@ class OrmStaffTransaction implements StaffAuthTransaction {
       .andWhere("staff_has_active_membership(u.id)")
       .setLock("pessimistic_write", undefined, ["u"])
       .getRawOne();
-    return row ? user(row) : null;
+    return row && (await this.hasActiveMembership(row.user_id))
+      ? user(row)
+      : null;
   }
   async sessionByHash(
     kind: "access" | "refresh",
@@ -78,7 +88,7 @@ class OrmStaffTransaction implements StaffAuthTransaction {
       .andWhere("staff_has_active_membership(u.id)")
       .setLock("pessimistic_write", undefined, ["s", "u"])
       .getRawOne();
-    return row
+    return row && (await this.hasActiveMembership(row.user_id))
       ? {
           id: row.session_id,
           user: user(row),

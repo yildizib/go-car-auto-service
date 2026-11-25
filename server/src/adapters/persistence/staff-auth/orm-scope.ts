@@ -40,7 +40,7 @@ export async function withStaffTransaction<T>(
     if (poisoned.has(source.dataSource))
       throw new Error("Staff data source is unavailable");
     await runner.query("DISCARD ALL");
-    await runner.startTransaction();
+    await runner.startTransaction("READ COMMITTED");
     const [role] =
       await runner.query(`SELECT current_user AS name, r.rolsuper,r.rolbypassrls,r.rolcreaterole,r.rolcreatedb,r.rolinherit,
       EXISTS (SELECT 1 FROM pg_auth_members m WHERE m.member=r.oid OR m.roleid=r.oid) AS memberships,
@@ -125,7 +125,8 @@ export async function withStaffTransaction<T>(
     const [functions] =
       await runner.query(`SELECT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
       WHERE n.nspname=current_schema() AND p.prosecdef AND p.prorettype <> 'pg_catalog.trigger'::regtype
-      AND p.proname NOT IN ('staff_has_active_membership','record_authentication_event')
+      AND p.oid NOT IN (to_regprocedure(current_schema() || '.staff_has_active_membership(bigint)'),
+        to_regprocedure(current_schema() || '.record_authentication_event(bigint,bigint,text,uuid)'))
       AND has_function_privilege(current_user,p.oid,'EXECUTE')) AS extra`);
     if (functions.extra)
       throw new Error("Unsafe staff database function privileges");

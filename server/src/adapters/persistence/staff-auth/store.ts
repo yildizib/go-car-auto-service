@@ -19,6 +19,13 @@ function user(row: Record<string, unknown>): StaffUser {
 }
 class PgStaffAuthTransaction implements StaffAuthTransaction {
   constructor(private readonly c: PoolClient) {}
+  private async hasActiveMembership(userId: string): Promise<boolean> {
+    const result = await this.c.query(
+      "SELECT staff_has_active_membership($1::bigint) AS allowed",
+      [userId],
+    );
+    return result.rows[0]?.allowed === true;
+  }
   async userByLogin(login: string): Promise<StaffUser | null> {
     const result = await this.c.query(
       `SELECT u.id AS user_id,a.id AS actor_id,u.login_name,u.password_hash,u.status,u.must_change_password,u.temp_password_expires_at
@@ -26,7 +33,10 @@ class PgStaffAuthTransaction implements StaffAuthTransaction {
       WHERE u.login_name=$1 AND staff_has_active_membership(u.id) FOR UPDATE OF u`,
       [login],
     );
-    return result.rowCount ? user(result.rows[0]) : null;
+    return result.rowCount &&
+      (await this.hasActiveMembership(result.rows[0].user_id))
+      ? user(result.rows[0])
+      : null;
   }
   async sessionByHash(
     kind: "access" | "refresh",
@@ -40,7 +50,11 @@ class PgStaffAuthTransaction implements StaffAuthTransaction {
       WHERE s.${column}=$1 AND staff_has_active_membership(u.id) FOR UPDATE OF s,u`,
       [hash],
     );
-    if (!result.rowCount) return null;
+    if (
+      !result.rowCount ||
+      !(await this.hasActiveMembership(result.rows[0].user_id))
+    )
+      return null;
     const row = result.rows[0];
     return {
       id: row.session_id,
@@ -137,7 +151,7 @@ export class PgStaffAuthStore implements StaffAuthStore {
   ): Promise<T> {
     const c = await this.pool.connect();
     try {
-      await c.query("BEGIN");
+      await c.query("BEGIN ISOLATION LEVEL READ COMMITTED");
       const value = await work(new PgStaffAuthTransaction(c));
       await c.query("COMMIT");
       return value;

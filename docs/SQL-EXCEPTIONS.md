@@ -56,7 +56,12 @@ business rows or insert directly into the audit table. Actor, request, action,
 and application-server event-time values are parameters; request values never
 become identifiers or SQL fragments. Ordinary user and session reads/writes in
 `orm-store.ts` use the verified transaction manager's repositories and
-QueryBuilder, including row locks.
+QueryBuilder, including row locks. The membership security function is checked
+again in a fresh READ COMMITTED statement after the user or session lock is
+acquired, so a membership revoked during a lock wait cannot authorize the
+request. Function privileges are checked by exact signature. The transitional
+`staff-auth/store.ts` retains the same parameterized post-lock function check
+on its existing transaction until GE-015 removes the legacy `pg` adapter.
 
 `server/test/staff-auth-orm.integration.ts` checks the restricted role, wrong
 grants, active membership, lock targets and waits, session replay/revocation,
