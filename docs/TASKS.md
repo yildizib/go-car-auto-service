@@ -183,12 +183,12 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-105 — Deliver separate platform identity and MFA
 
-**Dependencies:** GE-012. **Flows:** F16. **Tracking:** Local QA passed; issue #17; branch `codex/feature/platform-mfa-17`; PR —; baseline `c3ea135`. Server format/lint/build, 31 unit tests with 97.85% line and 89.8% branch coverage, 60 PostgreSQL/HTTP integration tests, dependency audit with zero findings, non-root Docker image and healthy Compose startup, Flutter format/analyze, 23 tests, layer checks, and documentation links/45 Mermaid diagrams passed. The local macOS build and physical keychain/device smoke remain unverified within the project-only cache boundary; PR CI must build Android and the platform/service desktop packages before merge.
+**Dependencies:** GE-012. **Flows:** F16. **Tracking:** Closed; issue #17; PR #59 merged at `f87a298`; merged Server, Client, and Documentation CI passed. Local physical device and secure keychain smoke remain unverified.
 
-- [ ] Use `PLATFORM_ADMIN`, `PLATFORM_SESSION`, and platform `ACTOR` through a separate authentication/authorization path; require strong MFA and revocable sessions.
-- [ ] Define platform sign-in, MFA challenge/verify, refresh, sign-out, and current-admin API operations; keep platform rights out of tenant `ROLE_PERMISSION`.
-- [ ] Build the separate platform desktop login and MFA states, including denial, retry, expired challenge, and revoked session.
-- [ ] Test tenant-admin inability to use platform APIs, MFA enforcement, session expiry, and platform security audit events.
+- [x] Use `PLATFORM_ADMIN`, `PLATFORM_SESSION`, and platform `ACTOR` through a separate authentication/authorization path; require strong MFA and revocable sessions.
+- [x] Define platform sign-in, MFA challenge/verify, refresh, sign-out, and current-admin API operations; keep platform rights out of tenant `ROLE_PERMISSION`.
+- [x] Build the separate platform desktop login and MFA states, including denial, retry, expired challenge, and revoked session.
+- [x] Test tenant-admin inability to use platform APIs, MFA enforcement, session expiry, and platform security audit events.
 
 ### GE-106 — Deliver tenant provisioning and first Tenant Admin
 
@@ -340,7 +340,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-302 — Deliver the private media storage port
 
-**Dependencies:** GE-012. **Flows:** F4, F5, F9. **Tracking:** In progress; issue #26; branch `codex/feature/private-media-port-26`; PR —; baseline `f96a392`; evidence pending.
+**Dependencies:** GE-012. **Flows:** F4, F5, F9. **Tracking:** Local QA passed on merged GE-105 `f87a298`; issue #26; branch `codex/feature/private-media-port-26`; PR —. Server format/lint/build, 41 unit tests with 97.08% line and 89.36% branch coverage, 70 PostgreSQL integration tests, zero dependency-audit findings, non-root Docker/Compose startup, restricted reconciliation, two-container shared-volume access, and 18 Markdown/45 Mermaid checks passed. HTTP upload/download integration belongs to GE-207 and GE-308; PR CI remains pending.
 
 - [ ] Define storage port and private shared externally mounted HDD adapter using opaque keys; keep an S3-compatible adapter seam without implementing the later adapter.
 - [ ] Validate MIME/size/content, checksum and metadata, access authorization, upload failure recovery, and reconciliation of orphaned file/DB state.
