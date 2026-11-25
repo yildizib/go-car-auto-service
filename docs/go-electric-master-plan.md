@@ -39,15 +39,16 @@ flowchart LR
 
 ### F2 — Randevu
 
-Ad, telefon, servis lokasyonundaki yerel tarih/saat ve geliş nedeni randevu için yeterlidir; plaka isteğe bağlıdır. Lokasyonun IANA saat dilimi formda açıkça gösterilir. İstemci yerel tarih/saat, lokasyonun saat dilimi kimliği ve seçilen randevu anında geçerli UTC ofsetini gönderir. Sunucu saat diliminin lokasyonla eşleştiğini doğrular; yaz saati geçişindeki var olmayan saatleri reddeder, iki kez yaşanan saatte seçilen ofseti kullanır ve randevuyu UTC ana olarak kaydeder. Bu belirsiz saatte kullanıcıya iki olasılık gösterilir. Müşteri ve araç ana kaydı kabul sırasında eşleştirilebilir. Liste lokasyon ve o lokasyondaki yerel güne göre filtrelenir; sunucu gün sınırlarını UTC aralığına çevirir. Randevu ekranı lokasyon saatini ve saat dilimini etiketler.
+Ad, telefon, seçilen randevu tarih/saati ve geliş nedeni yeterlidir; plaka isteğe bağlıdır. Uygulama seçilen zamanı yerel saatte gösterir ve sunucuya UTC ofseti içeren ISO 8601 değerini gönderir (örnek: `2026-11-26T11:30:00+03:00`). Sunucu bu değeri doğrular, UTC ana çevirir ve yalnız `scheduled_at` alanına kaydeder. Randevu sonradan açıldığında API bu UTC anını gönderir; uygulama cihazın yerel saatinde gösterir. Randevu zamanı, sunucunun otomatik oluşturduğu `created_at` ve `updated_at` alanlarından ayrıdır. Müşteri ve araç ana kaydı kabul sırasında eşleştirilebilir. Liste lokasyon ve tarihe göre filtrelenir.
 
 ```mermaid
 flowchart LR
-  A["Lokasyon gününe göre randevu listesi"] --> B["Yeni randevu"]
-  B --> C["İletişim ve lokasyonun yerel saati"]
-  C --> D["Saat dilimi/ofset doğrula; UTC kaydet"]
-  D --> E{"Sonraki eylem"}
-  E -->|Düzenle veya iptal| F["Değişikliği geçmişe yaz"]
+  A["Lokasyon ve tarihe göre randevu listesi"] --> B["Yeni randevu"]
+  B --> C["İletişim ve seçilen randevu saati"]
+  C --> D["Ofsetli zamanı gönder; sunucuda UTC kaydet"]
+  D --> H["Sonraki okumada API UTC döner; uygulama yerel gösterir"]
+  H --> E{"Sonraki eylem"}
+  E -->|Düzenle veya iptal| F["Değişikliği audit olayına yaz"]
   E -->|Araç geldi| G["Kabul akışına geç"]
 ```
 
@@ -96,7 +97,7 @@ flowchart LR
 
 ### F6 — Servis listesi ve ziyaret detayı
 
-Ayrı iş panosu, usta ataması ve istasyon yönetimi V1’de yoktur. Açık/kapalı/iptal servisler filtreli listede görünür. Detayda işlemler, medya ve zaman çizelgesi vardır. Başka lokasyondaki kayıt okunabilir; yazma atanmış lokasyon ve izinle sınırlıdır.
+Ayrı iş panosu, usta ataması ve istasyon yönetimi V1’de yoktur. Açık/kapalı/iptal servisler filtreli listede görünür. Detayda işlemler, medya ve audit olaylarından üretilen yerelleştirilmiş zaman çizelgesi vardır. Başka lokasyondaki kayıt okunabilir; yazma atanmış lokasyon ve izinle sınırlıdır. Ziyaret çöp kutusuna taşınmaz; kapatılır veya iptal edilir.
 
 ```mermaid
 flowchart LR
@@ -136,16 +137,18 @@ flowchart LR
 
 ### F9 — Fotoğraf ve parça ekleme veya geçersiz kılma
 
-Fotoğraf kabul veya işleme bağlanmadan önce önizlenir. Parça eklenirse adı ve sıfırdan büyük miktarı zorunlu, kodu isteğe bağlıdır; stok ve fiyat hesabı yapılmaz. Açık kayıtta fotoğraf/parça geri alma, geçmişi silmeden geçersiz kılma olarak kaydedilir.
+Fotoğraf kabul veya işleme bağlanmadan önce önizlenir. Parça eklenirse adı ve sıfırdan büyük miktarı zorunlu, kodu isteğe bağlıdır; stok ve fiyat hesabı yapılmaz. Açık ziyarette işlem, parça veya medya bağlantısını kaldırma `deleted_at`/`deleted_by` ile geri alınabilir silmedir; audit geçmişi korunur. Yetkili kullanıcı ziyaret açıkken çöp kutusundan geri yükleyebilir.
 
 ```mermaid
 flowchart LR
-  A["Ziyaret veya işlem"] --> B{"Ekle"}
+  A["Açık ziyaret veya işlem"] --> B{"Eylem"}
   B -->|Fotoğraf| C["Seç ve önizle"]
   B -->|Parça| D["Ad ve miktar; kod isteğe bağlı"]
+  B -->|Kaldır| G["deleted_at ve deleted_by yaz"]
   C --> E["Bağla ve kaydet"]
   D --> E
-  E --> F["Yapan ve zamanı kaydet"]
+  E --> F["Yapanı ve zamanı audit'e yaz"]
+  G --> F
 ```
 
 ### F10 — Teslim, kapatma ve iptal
@@ -175,19 +178,19 @@ flowchart LR
 
 ### F12 — Kapanmış kayıt düzeltmesi
 
-Tenant admin eski/yeni değeri ve zorunlu gerekçeyi görür. Önceki değer silinmez; amendment, kullanıcı timeline’ı ve audit birlikte yazılır.
+Tenant admin eski/yeni değeri ve zorunlu gerekçeyi görür. Düzeltme ve eski/yeni değerleri saklayan audit olayı aynı transaction içinde yazılır; kullanıcı timeline’ı audit’ten üretilir. Ayrı amendment veya history tablosu yoktur.
 
 ```mermaid
 flowchart LR
   A["Kilitli ziyaret veya araç"] --> B["Admin düzeltmesi"]
   B --> C["Eski değer, yeni değer, gerekçe"]
   C --> D["Onayla"]
-  D --> E["Amendment, timeline ve audit"]
+  D --> E["Kaydı ve audit'i yaz; timeline audit'ten oku"]
 ```
 
 ### F13 — Bakım şablonu yönetimi
 
-Tenant admin şablonun TR/EN/ES metinlerini ve kilometre öneri eşiğini yönetir. Yayımlanmış sürüm değişmez; yeni sürüm açılır. Eski ziyaretlerdeki kopya korunur.
+Tenant admin şablonun TR/EN/ES metinlerini ve kilometre öneri eşiğini yönetir. Sürüm `draft` veya `published` durumundadır; yayımlama audit olayı üretir ve sürümü dondurur. Ayrı `published_at` tutulmaz; yayımlanma anı audit'ten okunur. Eski ziyaretlerdeki kopya korunur.
 
 ```mermaid
 flowchart LR
@@ -200,7 +203,7 @@ flowchart LR
 
 ### F14 — Tenant yönetimi
 
-Her tenant’ın en az bir aktif, korunan Tenant Admin’i vardır. Bu admin yalnız kendi tenant’ının lokasyonlarını, kullanıcılarını, rollerini, hak eşleşmelerini, şablonlarını ve ayarlarını yönetir. Son aktif admin kaldırılamaz; korunan rol silinemez.
+Her tenant’ın en az bir aktif, korunan Tenant Admin’i vardır. Bu admin yalnız kendi tenant’ının lokasyonlarını, kullanıcılarını, rollerini, hak eşleşmelerini, şablonlarını, ayarlarını ve uygun kayıtların çöp kutusunu yönetir. Son aktif admin kaldırılamaz; korunan rol silinemez. Lokasyon pasifleştirilir; kullanıcı veya kapalı ziyaret çöp kutusuna taşınmaz.
 
 ```mermaid
 flowchart LR
@@ -208,14 +211,16 @@ flowchart LR
   B -->|Kullanıcı| C["Geçici parola, rol, lokasyon"]
   B -->|Rol| D["Sabit hak kataloğundan izin seç"]
   B -->|Lokasyon| E["Oluştur, düzenle, pasifleştir"]
+  B -->|Çöp kutusu| G["Uygun kayıtları incele ve geri yükle"]
   C --> F["Kaydet ve audit'e yaz"]
   D --> F
   E --> F
+  G --> F
 ```
 
 ### F15 — Audit
 
-Tenant admin yalnız kendi tenant’ının audit olaylarını filtreler. Başarılı yazmalar, giriş olayları, izin değişiklikleri ve platform destek okumaları kaydedilir; sıradan okumalar kaydedilmez.
+Tenant admin yalnız kendi tenant’ının tek, değiştirilemez audit olay akışını filtreler. Başarılı yazmalar, giriş olayları, izin değişiklikleri ve platform destek okumaları kaydedilir; sıradan okumalar kaydedilmez. Personel timeline'ı aynı olayların yetkiyle filtrelenmiş, yerelleştirilmiş görünümüdür.
 
 ```mermaid
 flowchart LR
@@ -238,9 +243,22 @@ flowchart LR
   F --> G["Her okuma audit'e yazılır"]
 ```
 
+### F17 — Çöp kutusu ve geri yükleme
+
+Tenant admin yalnız kendi tenant’ındaki geri alınabilir silinmiş kayıtları tür, varsa lokasyon, silen kişi ve zamanla görür. Geri yükleme, güncel tekillik, ilişki, lokasyon ve iş kurallarını yeniden doğrular. Başarılıysa `deleted_at`/`deleted_by` temizlenir, `updated_at`/`updated_by` yazılır ve audit olayı oluşur; çakışmada kayıt çöpte kalır. Geri alınmış hak eşleşmeleri, korunan kullanıcı/rol, lokasyon, kapalı ziyaret, teslim kaydı, yayımlanmış sürüm, oturum ve audit çöp kutusunda yer almaz.
+
+```mermaid
+flowchart LR
+  A["Tenant çöp kutusu"] --> B["Silinmiş kaydı filtrele ve incele"]
+  B --> C["Geri yükle"]
+  C --> D{"Güncel kurallar uygun mu?"}
+  D -->|Evet| E["Silme alanlarını temizle, güncelleyeni yaz, audit üret"]
+  D -->|Hayır| F["Çakışmayı göster; kayıt çöpte kalsın"]
+```
+
 ## 3. Tam veritabanı modeli
 
-Aşağıdaki dört Mermaid ERD bu planın parçasıdır; proje içindeki güncel şema sözleşmesi `docs/ERD.md` dosyasındadır. Tenant kapsamlı iş tabloları `tenant_id` taşır; ilişkileri bileşik `(tenant_id, id)` yabancı anahtarlarla kurulur. Diyagramlar ortak alanları kısaltır: kimlikli değiştirilebilir tablolarda `id UUID`, `created_at`, `updated_at`, `version`; ilişki tablolarında bileşik anahtar; yalnız eklenen olay tablolarında `id UUID` ve `created_at` bulunur. Otomatik zamanları (`created_at`, `updated_at`, kabul/teslim, timeline ve audit) istemci değil sunucu UTC olarak üretir; API UTC `Z` döner, uygulama cihazın yerel saatinde gösterir. Randevu tek istisnadır: lokasyonda seçilen yerel saat sunucuda UTC ana çevrilir; randevu ekranı lokasyon saatini ayrıca etiketler. Kalıcı anlar `timestamptz` alanlarıdır. Veritabanı iş kuralı olarak saat dilimi dönüşümü yapmaz.
+Aşağıdaki dört Mermaid ERD bu planın parçasıdır; proje içindeki güncel şema sözleşmesi `docs/ERD.md` dosyasındadır. Tenant kapsamlı iş tabloları `tenant_id` taşır; ilişkileri bileşik `(tenant_id, id)` yabancı anahtarlarla kurulur. Diyagramlarda kayıt yaşam döngüsü alanları açıkça gösterilir: değiştirilebilir kayıtlarda değişmez ve dolu `created_at`/`created_by`, ilk güncellemeye kadar boş `updated_at`/`updated_by`; geri alınabilir silinebilenlerde ayrıca `deleted_at`/`deleted_by` vardır. Nullable zaman/aktör çiftleri birlikte boş veya dolu olur; veritabanı bunu kontrol eder. Bu alanları sunucu UTC zamanıyla aynı transaction içinde üretir. `ACTOR` personel, platform yöneticisi veya sistem aktörünü tek referansta toplar. Tek kalıcı olay geçmişi `AUDIT_EVENT` tablosudur; timeline buradan üretilir. Randevu isteği seçilen zamanı UTC ofsetiyle gönderir; sunucu bunu UTC `scheduled_at` olarak kaydeder. API zamanları UTC `Z` ile döner, uygulama cihazın yerel saatinde gösterir. Kalıcı anlar `timestamptz` alanlarıdır; veritabanı saat dilimi dönüşümü yapmaz.
 
 ### 3.1 Tenant, kimlik, rol ve destek
 
@@ -250,6 +268,8 @@ erDiagram
   TENANT ||--o{ TENANT_MEMBERSHIP : has
   APP_USER ||--o{ TENANT_MEMBERSHIP : joins
   APP_USER ||--o{ AUTH_SESSION : opens
+  APP_USER o|--o| ACTOR : represented_by
+  PLATFORM_ADMIN o|--o| ACTOR : represented_by
   PLATFORM_ADMIN ||--o{ PLATFORM_SESSION : opens
   TENANT_MEMBERSHIP ||--o{ MEMBERSHIP_LOCATION : assigned
   LOCATION ||--o{ MEMBERSHIP_LOCATION : allows
@@ -261,18 +281,36 @@ erDiagram
   PLATFORM_ADMIN ||--o{ SUPPORT_SESSION : starts
   TENANT ||--o{ SUPPORT_SESSION : inspected
 
+  ACTOR {
+    uuid id PK
+    text kind
+    uuid app_user_id FK
+    uuid platform_admin_id FK
+    text system_key
+    timestamptz created_at
+  }
+
   TENANT {
     uuid id PK
     text name
     text status
     text default_locale
+    bigint version
+    timestamptz created_at
+    uuid created_by FK
+    timestamptz updated_at
+    uuid updated_by FK
   }
   LOCATION {
     uuid id PK
     uuid tenant_id FK
     text name
-    text time_zone
     text status
+    bigint version
+    timestamptz created_at
+    uuid created_by FK
+    timestamptz updated_at
+    uuid updated_by FK
   }
   APP_USER {
     uuid id PK
@@ -281,6 +319,11 @@ erDiagram
     boolean must_change_password
     timestamptz temp_password_expires_at
     text status
+    bigint version
+    timestamptz created_at
+    uuid created_by FK
+    timestamptz updated_at
+    uuid updated_by FK
   }
   AUTH_SESSION {
     uuid id PK
@@ -288,6 +331,11 @@ erDiagram
     text refresh_token_hash
     timestamptz expires_at
     timestamptz revoked_at
+    bigint version
+    timestamptz created_at
+    uuid created_by FK
+    timestamptz updated_at
+    uuid updated_by FK
   }
   TENANT_MEMBERSHIP {
     uuid id PK
@@ -295,11 +343,23 @@ erDiagram
     uuid user_id FK
     text display_name
     text status
+    bigint version
+    timestamptz created_at
+    uuid created_by FK
+    timestamptz updated_at
+    uuid updated_by FK
   }
   MEMBERSHIP_LOCATION {
     uuid tenant_id FK
     uuid membership_id FK
     uuid location_id FK
+    bigint version
+    timestamptz created_at
+    uuid created_by FK
+    timestamptz updated_at
+    uuid updated_by FK
+    timestamptz deleted_at
+    uuid deleted_by FK
   }
   TENANT_ROLE {
     uuid id PK
@@ -307,26 +367,54 @@ erDiagram
     text name
     boolean protected_admin
     text status
+    bigint version
+    timestamptz created_at
+    uuid created_by FK
+    timestamptz updated_at
+    uuid updated_by FK
+    timestamptz deleted_at
+    uuid deleted_by FK
   }
   MEMBERSHIP_ROLE {
     uuid tenant_id FK
     uuid membership_id FK
     uuid role_id FK
+    bigint version
+    timestamptz created_at
+    uuid created_by FK
+    timestamptz updated_at
+    uuid updated_by FK
+    timestamptz deleted_at
+    uuid deleted_by FK
   }
   PERMISSION_DEFINITION {
     text permission_key PK
     text description
+    timestamptz created_at
+    uuid created_by FK
   }
   ROLE_PERMISSION {
     uuid tenant_id FK
     uuid role_id FK
     text permission_key FK
+    bigint version
+    timestamptz created_at
+    uuid created_by FK
+    timestamptz updated_at
+    uuid updated_by FK
+    timestamptz deleted_at
+    uuid deleted_by FK
   }
   PLATFORM_ADMIN {
     uuid id PK
     text login_name UK
     text password_hash
     text status
+    bigint version
+    timestamptz created_at
+    uuid created_by FK
+    timestamptz updated_at
+    uuid updated_by FK
   }
   PLATFORM_SESSION {
     uuid id PK
@@ -334,6 +422,11 @@ erDiagram
     text refresh_token_hash
     timestamptz expires_at
     timestamptz revoked_at
+    bigint version
+    timestamptz created_at
+    uuid created_by FK
+    timestamptz updated_at
+    uuid updated_by FK
   }
   SUPPORT_SESSION {
     uuid id PK
@@ -342,6 +435,11 @@ erDiagram
     text reason
     timestamptz expires_at
     timestamptz ended_at
+    bigint version
+    timestamptz created_at
+    uuid created_by FK
+    timestamptz updated_at
+    uuid updated_by FK
   }
 ```
 
@@ -349,14 +447,15 @@ V1 izin kataloğu sabittir; tenant admin bu anahtarları kendi rollerine bağlay
 
 | Alan | İzin anahtarları |
 | --- | --- |
-| Randevu | `appointment.read`, `appointment.create`, `appointment.update`, `appointment.cancel` |
-| Müşteri | `customer.read`, `customer.create`, `customer.update` |
-| Araç | `vehicle.read`, `vehicle.create`, `vehicle.update_open`, `vehicle.amend_delivered` |
+| Randevu | `appointment.read`, `appointment.create`, `appointment.update`, `appointment.cancel`, `appointment.delete` |
+| Müşteri | `customer.read`, `customer.create`, `customer.update`, `customer.delete` |
+| Araç | `vehicle.read`, `vehicle.create`, `vehicle.update_open`, `vehicle.amend_delivered`, `vehicle.delete` |
 | Ziyaret | `visit.read`, `visit.create`, `visit.update_open`, `visit.close`, `visit.cancel`, `visit.amend_closed` |
 | İşlem | `checklist.apply`, `checklist.update`, `operation.create`, `operation.update_open`, `operation.void_open`, `media.add`, `media.void_open`, `history.read` |
 | Tenant yönetimi | `template.manage`, `user.manage`, `role.manage`, `location.manage`, `tenant.settings`, `audit.read` |
+| Çöp kutusu | `trash.read`, `trash.restore` |
 
-Platform izinleri `ROLE_PERMISSION` ile tenant rollerine verilemez. `PLATFORM_ADMIN` ve `PLATFORM_SESSION`, personel kimliği olan `APP_USER` ve `AUTH_SESSION` tablolarından ayrıdır.
+Platform izinleri `ROLE_PERMISSION` ile tenant rollerine verilemez. `PLATFORM_ADMIN` ve `PLATFORM_SESSION`, personel kimliği olan `APP_USER` ve `AUTH_SESSION` tablolarından ayrıdır. `ACTOR.kind` personel, platform yöneticisi veya sistemdir; ilgili kimlik alanlarından yalnız biri doludur. Ortak oluşturma/güncelleme/silme alanları bu sabit aktöre bağlanır; tenant yazmasında personelin o tenant üyeliği doğrulanır. İlk sistem aktörü bootstrap istisnasıdır. Üyelik, lokasyon ve izin eşleşmeleri `deleted_at`/`deleted_by` ile geri alınır; yeniden hak vermek ayrı yetkili ve audit'li işlemdir, genel çöp kutusundan yapılmaz. Geçici parolanın bitişi yalnız parolaya ait olduğundan `APP_USER.temp_password_expires_at` açık adıyla kalır; oturumların `expires_at` alanı erişim sonudur.
 
 ### 3.2 Müşteri, araç, randevu ve ziyaret
 
@@ -388,6 +487,13 @@ erDiagram
     text national_id
     text tax_id
     text status
+    bigint version
+    timestamptz created_at
+    uuid created_by FK
+    timestamptz updated_at
+    uuid updated_by FK
+    timestamptz deleted_at
+    uuid deleted_by FK
   }
   CUSTOMER_CONTACT {
     uuid id PK
@@ -397,6 +503,13 @@ erDiagram
     text phone
     text email
     boolean is_primary
+    bigint version
+    timestamptz created_at
+    uuid created_by FK
+    timestamptz updated_at
+    uuid updated_by FK
+    timestamptz deleted_at
+    uuid deleted_by FK
   }
   VEHICLE {
     uuid id PK
@@ -408,6 +521,13 @@ erDiagram
     text make
     text model
     text status
+    bigint version
+    timestamptz created_at
+    uuid created_by FK
+    timestamptz updated_at
+    uuid updated_by FK
+    timestamptz deleted_at
+    uuid deleted_by FK
   }
   VEHICLE_CUSTOMER {
     uuid id PK
@@ -416,7 +536,11 @@ erDiagram
     uuid customer_id FK
     timestamptz valid_from
     timestamptz valid_to
-    uuid changed_by FK
+    bigint version
+    timestamptz created_at
+    uuid created_by FK
+    timestamptz updated_at
+    uuid updated_by FK
   }
   APPOINTMENT {
     uuid id PK
@@ -428,9 +552,15 @@ erDiagram
     text contact_phone
     text plate_hint
     timestamptz scheduled_at
-    text scheduled_zone_id
     text reason
     text status
+    bigint version
+    timestamptz created_at
+    uuid created_by FK
+    timestamptz updated_at
+    uuid updated_by FK
+    timestamptz deleted_at
+    uuid deleted_by FK
   }
   SERVICE_VISIT {
     uuid id PK
@@ -450,8 +580,12 @@ erDiagram
     text cancellation_reason
     text transfer_reason
     text status
-    timestamptz opened_at
     timestamptz closed_at
+    bigint version
+    timestamptz created_at
+    uuid created_by FK
+    timestamptz updated_at
+    uuid updated_by FK
   }
   VISIT_HANDOVER {
     uuid id PK
@@ -463,11 +597,12 @@ erDiagram
     text national_id
     text email
     uuid staff_user_id FK
-    timestamptz occurred_at
+    timestamptz created_at
+    uuid created_by FK
   }
 ```
 
-`CUSTOMER.kind` kişi veya kurumdur. Kişi adı ve telefonu; kurum adı ile tek bir aktif birincil irtibat kişisinin adı ve telefonu zorunludur. Müşteri kimlik/vergi numaraları isteğe bağlıdır; kimlik numaraları hassas veri olarak erişim ve audit ekranlarında korunur. Araçta plaka zorunlu, VIN isteğe bağlıdır. Bir araç için yalnız bir açık `VEHICLE_CUSTOMER` ilişkisi bulunur; eski ilişkiler silinmez. `LOCATION.time_zone` zorunlu IANA kimliğidir. `APPOINTMENT.scheduled_at` UTC andır; `scheduled_zone_id` randevu açılırken lokasyonun IANA dilimini saklar, çünkü `timestamptz` giriş dilimini korumaz. Lokasyonun saat dilimi daha sonra düzeltilirse mevcut randevunun UTC anı ve saklı saat dilimi kendiliğinden değişmez. Yerel saat ayrıca saklanmaz. Randevunun müşteri ve araç bağlantıları kabulde tamamlanabilir; ikisi de doluysa aynı güncel araç-müşteri ilişkisine işaret etmelidir. Bir randevudan en fazla bir ziyaret açılır; `SERVICE_VISIT.appointment_id` dolu olduğunda tekildir ve randevu ile ziyaretin lokasyonu aynı olmalıdır. Ziyaretin lokasyonu açıldıktan sonra değişmez; başka lokasyona geçiş gerekçeyle kapatılan ziyareti `previous_visit_id` üzerinden yeni ziyarete bağlar. Bekleyen kontrol maddesiyle kapanışta `pending_items_reason`, iptalde `cancellation_reason` zorunludur. Ziyaret başına en fazla bir araç bırakma ve bir teslim kaydı olur; bırakan kişinin ad/telefonu, teslim alanın adı zorunludur. Lokasyonlar silinmek yerine pasifleştirilir.
+`CUSTOMER.kind` kişi veya kurumdur. Kişi adı ve telefonu; kurum adı ile tek bir aktif birincil irtibat kişisinin adı ve telefonu zorunludur. Müşteri kimlik/vergi numaraları isteğe bağlıdır; kimlik numaraları hassas veri olarak erişim ve audit ekranlarında korunur. Araçta plaka zorunlu, VIN isteğe bağlıdır. Bir araç için yalnız bir açık `VEHICLE_CUSTOMER` ilişkisi bulunur; eski ilişkiler silinmez. İlişkiyi açan kişi `created_by`, `valid_to` ile kapatan kişi `updated_by` alanındadır. `APPOINTMENT.scheduled_at` seçilen randevu anının UTC değeridir. İstekte UTC ofseti bulunan tarih/saat sunucuda UTC'ye çevrilir; veritabanında ayrıca yerel saat, ofset veya saat dilimi alanı tutulmaz. API `scheduled_at` alanını yalnız UTC döner; uygulama cihazın yerel saatinde gösterir. Randevunun müşteri ve araç bağlantıları kabulde tamamlanabilir; ikisi de doluysa aynı güncel araç-müşteri ilişkisine işaret etmelidir. Bir randevudan en fazla bir ziyaret açılır; `SERVICE_VISIT.appointment_id` dolu olduğunda tekildir ve randevu ile ziyaretin lokasyonu aynı olmalıdır. Ziyaret açılış zamanı `created_at`, gerçek tamamlanma zamanı değişmez `closed_at` alanıdır; sonraki düzeltmeler `updated_at` değerini değiştirebilir. İptalde `closed_at` boş kalır. Ziyaretin lokasyonu açıldıktan sonra değişmez; başka lokasyona geçiş gerekçeyle kapatılan ziyareti `previous_visit_id` üzerinden yeni ziyarete bağlar. Bekleyen kontrol maddesiyle kapanışta `pending_items_reason`, iptalde `cancellation_reason` zorunludur. Ziyaret başına en fazla bir araç bırakma ve bir teslim kaydı olur; bırakan kişinin ad/telefonu, teslim alanın adı zorunludur. Teslim kaydının `created_at` alanı sunucunun ürettiği teslim zamanıdır; ayrı `occurred_at` tutulmaz. Lokasyonlar silinmek yerine pasifleştirilir.
 
 ### 3.3 Şablon, işlem, parça, medya ve OCR onayı
 
@@ -492,6 +627,13 @@ erDiagram
     uuid tenant_id FK
     text code
     text status
+    bigint version
+    timestamptz created_at
+    uuid created_by FK
+    timestamptz updated_at
+    uuid updated_by FK
+    timestamptz deleted_at
+    uuid deleted_by FK
   }
   TEMPLATE_REVISION {
     uuid id PK
@@ -502,7 +644,14 @@ erDiagram
     text title_en
     text title_es
     int suggest_at_km
-    timestamptz published_at
+    text status
+    bigint version
+    timestamptz created_at
+    uuid created_by FK
+    timestamptz updated_at
+    uuid updated_by FK
+    timestamptz deleted_at
+    uuid deleted_by FK
   }
   TEMPLATE_ITEM {
     uuid id PK
@@ -512,6 +661,13 @@ erDiagram
     text label_tr
     text label_en
     text label_es
+    bigint version
+    timestamptz created_at
+    uuid created_by FK
+    timestamptz updated_at
+    uuid updated_by FK
+    timestamptz deleted_at
+    uuid deleted_by FK
   }
   SERVICE_OPERATION {
     uuid id PK
@@ -521,7 +677,13 @@ erDiagram
     text kind
     text title
     text note
+    bigint version
+    timestamptz created_at
     uuid created_by FK
+    timestamptz updated_at
+    uuid updated_by FK
+    timestamptz deleted_at
+    uuid deleted_by FK
   }
   OPERATION_CHECKLIST_ITEM {
     uuid id PK
@@ -534,8 +696,11 @@ erDiagram
     text label_es_snapshot
     text status
     text not_applicable_reason
-    uuid updated_by FK
+    bigint version
+    timestamptz created_at
+    uuid created_by FK
     timestamptz updated_at
+    uuid updated_by FK
   }
   OPERATION_PART {
     uuid id PK
@@ -544,8 +709,13 @@ erDiagram
     text part_name
     text part_code
     numeric quantity
-    uuid added_by FK
-    timestamptz voided_at
+    bigint version
+    timestamptz created_at
+    uuid created_by FK
+    timestamptz updated_at
+    uuid updated_by FK
+    timestamptz deleted_at
+    uuid deleted_by FK
   }
   MEDIA_ASSET {
     uuid id PK
@@ -555,7 +725,11 @@ erDiagram
     bigint size_bytes
     text sha256
     text status
-    uuid uploaded_by FK
+    bigint version
+    timestamptz created_at
+    uuid created_by FK
+    timestamptz updated_at
+    uuid updated_by FK
   }
   VISIT_MEDIA {
     uuid id PK
@@ -564,7 +738,13 @@ erDiagram
     uuid operation_id FK
     uuid asset_id FK
     text purpose
-    uuid linked_by FK
+    bigint version
+    timestamptz created_at
+    uuid created_by FK
+    timestamptz updated_at
+    uuid updated_by FK
+    timestamptz deleted_at
+    uuid deleted_by FK
   }
   INTAKE_CAPTURE {
     uuid id PK
@@ -575,60 +755,27 @@ erDiagram
     text ocr_candidate
     text confirmed_value
     text decision
-    uuid confirmed_by FK
-    timestamptz confirmed_at
+    timestamptz created_at
+    uuid created_by FK
   }
 ```
 
-Yayımlanmış şablon sürümü değişmez; seçilen madde metinleri işlem maddelerine kopyalanır. Böylece sonraki şablon düzenlemeleri geçmiş ziyaretleri değiştirmez.
+`TEMPLATE_REVISION.status` `draft` veya `published` olur. Yayımlama durum değişikliği ve audit olayı üretir; ayrı `published_at` tutulmaz. Yayımlanmış şablon sürümü değişmez; seçilen madde metinleri işlem maddelerine kopyalanır. Böylece sonraki şablon düzenlemeleri geçmiş ziyaretleri değiştirmez. `INTAKE_CAPTURE` yalnız elle giriş veya OCR onayı/düzeltmesi tamamlandığında oluşturulur; `created_at`/`created_by` onay zamanı/kişisidir. Açık ziyarette işlem, parça veya medya bağlantısı kaldırma `deleted_at`/`deleted_by` ile yapılır.
 
-### 3.4 Timeline, amendment ve audit
+### 3.4 Tek audit geçmişi ve timeline
 
 ```mermaid
 erDiagram
-  TENANT ||--o{ RECORD_HISTORY : owns
-  TENANT ||--o{ RECORD_AMENDMENT : owns
   TENANT o|--o{ AUDIT_EVENT : scopes
-  APP_USER ||--o{ RECORD_HISTORY : acts
-  APP_USER ||--o{ RECORD_AMENDMENT : amends
-  APP_USER o|--o{ AUDIT_EVENT : causes
-  PLATFORM_ADMIN o|--o{ AUDIT_EVENT : causes
-  SERVICE_VISIT o|--o{ RECORD_HISTORY : timeline
-  SERVICE_VISIT o|--o{ RECORD_AMENDMENT : amended
-  VEHICLE o|--o{ RECORD_AMENDMENT : amended
+  ACTOR ||--o{ AUDIT_EVENT : causes
+  SERVICE_VISIT o|--o{ AUDIT_EVENT : groups
   SUPPORT_SESSION o|--o{ AUDIT_EVENT : produces
 
-  RECORD_HISTORY {
-    uuid id PK
-    uuid tenant_id FK
-    uuid visit_id FK
-    uuid location_id FK
-    text subject_type
-    uuid subject_id
-    text event_code
-    jsonb event_data
-    uuid actor_user_id FK
-    text actor_name_snapshot
-    uuid request_id
-    timestamptz occurred_at
-  }
-  RECORD_AMENDMENT {
-    uuid id PK
-    uuid tenant_id FK
-    uuid visit_id FK
-    uuid vehicle_id FK
-    jsonb before_data
-    jsonb after_data
-    text reason
-    uuid actor_user_id FK
-    timestamptz occurred_at
-  }
   AUDIT_EVENT {
     uuid id PK
     uuid tenant_id FK
     uuid location_id FK
-    uuid actor_user_id FK
-    uuid actor_platform_admin_id FK
+    uuid visit_id FK
     uuid support_session_id FK
     text action
     text subject_type
@@ -636,14 +783,20 @@ erDiagram
     jsonb before_data
     jsonb after_data
     text reason
+    text actor_name_snapshot
     uuid request_id
-    timestamptz occurred_at
+    timestamptz created_at
+    uuid created_by FK
   }
 ```
 
-Her başarılı iş değişikliği, kullanıcı timeline’ı ve teknik audit aynı transaction içinde yazılır. Timeline kısa, yerelleştirilebilir açıklama ve o zamanki kişi adını taşır; audit eski/yeni değerleri, aktörü ve istek kimliğini taşır. Sunucu olay anlarını UTC üretir; audit tetikleyicileri aynı isteğin sunucu UTC zamanını transaction bağlamından alır, veritabanında yerel saat dönüşümü yapılmaz. Tenant kapsamlı olaylarda `tenant_id` zorunludur. Global giriş/güvenlik ve tenant oluşturma olaylarında `tenant_id` boş olabilir; bunlar yalnız ayrı platform yetki yolu ve RLS politikasıyla okunur. Personel eylemi `actor_user_id`, platform eylemi `actor_platform_admin_id` ile ilişkilendirilir; ikisi aynı olayda birlikte dolu olamaz. Destek okumaları hedef tenant kimliğiyle audit’e yazılır. Olay kayıtları güncellenemez veya silinemez.
+`AUDIT_EVENT` tek kalıcı olay geçmişidir. `created_at` sunucunun UTC olay zamanı, `created_by` sabit `ACTOR` referansıdır; kişi adı anlık kopyası sonradan değişse de okunabilir. `subject_type`/`subject_id` değişen satırı, `visit_id` ilişkili işlemleri ziyaret timeline’ında birleştirir. Bir isteğin birden çok satır olayı `request_id` ile gruplanır; personel timeline’ı bu olayları TR/EN/ES açıklamaya çevirir ve hassas alanları gizler. Gerekçeli kapalı ziyaret/teslim edilmiş araç düzeltmesinin eski/yeni değerleri audit’te kalır; ayrı history veya amendment tablosu yoktur.
 
-**Tenant veri bütünlüğü:** Tenant tablolarındaki ilişkiler `(tenant_id, id)` bileşik yabancı anahtarlarla kurulur. PostgreSQL RLS her sorguda tenant sınırını uygular; uygulama veritabanı rolü bu sınırı atlayamaz. Boş olmayan normalize VIN tenant içinde tekildir; plaka aranabilir fakat tekil değildir. Değiştirilebilir kayıtlarda `version` çakışma kontrolü vardır; eski sürümle yazma `409 Conflict` döner. Son aktif Tenant Admin’in kaldırılması transaction içinde engellenir.
+Tenant ve global tablolardaki INSERT/UPDATE/DELETE audit tetikleyicileri, sunucunun transaction bağlamındaki tenant, aktör, istek, eylem, gerekçe ve tek UTC işlem anını kullanır. Aynı sunucu anı o işlemin kayıt metaverisine ve audit olayına yazılır. Bağlam eksikse yazma reddedilir; iş değişikliği ve audit birlikte commit/rollback olur. Giriş ve platform destek okuması bir satır değişikliği üretmediğinde merkezi uygulama akışı audit yazar; destek okuması audit başarısızsa dönmez. Şifre özetleri, token ve sırlar audit JSON’una girmez. `AUDIT_EVENT` güncellenemez, silinemez veya çöpe taşınamaz. Tenant olaylarında `tenant_id` doludur; global giriş/güvenlik ve tenant açılışında boş olabilir ve ayrı yetki yoluyla okunur.
+
+Geri alınabilir silme `deleted_at`/`deleted_by` ile, geri yükleme bu alanları temizleyerek ve `updated_at`/`updated_by` yazarak yapılır; her iki işlem audit’e kaydedilir. Eski silen kişi/zaman audit’te kalır. Geri yüklemede güncel tekillik, ilişki, lokasyon ve son admin kuralları yeniden denetlenir. Çakışmada kayıt çöpte kalır; iş veya audit geçmişini yok eden cascade silme yoktur.
+
+**Tenant veri bütünlüğü:** Tenant tablolarındaki ilişkiler `(tenant_id, id)` bileşik yabancı anahtarlarla kurulur. PostgreSQL RLS her sorguda tenant sınırını uygular; uygulama veritabanı rolü bu sınırı atlayamaz. Boş olmayan normalize VIN tenant içinde etkin araçlarda tekildir; plaka aranabilir fakat tekil değildir. Silinebilen tablolarda tekillik `deleted_at IS NULL` için kurulur ve geri yüklemede yeniden sınanır. Değiştirilebilir kayıtlarda `version` çakışma kontrolü vardır; eski sürümle yazma `409 Conflict` döner. Son aktif Tenant Admin’in kaldırılması transaction içinde engellenir.
 
 ## 4. Mimari, izinler ve testler
 
@@ -655,7 +808,7 @@ Her başarılı iş değişikliği, kullanıcı timeline’ı ve teknik audit ay
 
 V1 dışında: konuşmayı metne çevirme, çevrimdışı çalışma, web istemcisi, müşteri portalı, stok, fiyat, ödeme, fatura, PDF servis özeti ve iş istasyonu panosu.
 
-Kabul testleri iki tenant arasında erişim engelini; tenant içi lokasyon okuma/yazma sınırlarını; ayrı platform kimliğini; son admin korumasını; rol değişikliğinin hemen etkisini; randevudan tek ziyaret açılmasını; farklı IANA dilimlerindeki iki lokasyonda randevunun doğru UTC ana çevrilmesini, lokasyon gününe göre listeyi ve yaz saati boşluk/çakışmalarını; cihaz saati yanlışken otomatik olay zamanının sunucudan gelmesini; UTC API ve cihazın yerel saatindeki gösterimi; OCR onay/düzeltme/başarısızlık yollarını; kişi/kurum müşteri ve araç ilişkisi geçmişini; işlem bazında aktör/zamanı; eksik madde gerekçeli kapanışı; amendment ve audit bütünlüğünü; eşzamanlı yazma çakışmasını; iki API instance’ından medya erişimini; yedekten geri yüklemeyi ve üç dili kapsar.
+Kabul testleri iki tenant arasında erişim engelini; tenant içi lokasyon okuma/yazma sınırlarını; ayrı platform kimliğini; son admin korumasını; rol değişikliğinin hemen etkisini; randevudan tek ziyaret açılmasını; ofsetli randevu zamanının sunucuda UTC'ye çevrilmesini; cihaz saati yanlışken otomatik kayıt/audit zamanlarının sunucudan gelmesini; API'nin UTC zaman döndürmesini ve farklı saat dilimlerindeki cihazlarda yerel gösterimi; OCR onay/düzeltme/başarısızlık yollarını; kişi/kurum müşteri ve araç ilişkisi geçmişini; işlem bazında aktör/zamanı; bekleyen madde gerekçeli kapanışı; tek audit geçmişinden timeline üretimini ve gerekçeli düzeltmeyi; geri alınabilir silme, geri yükleme çakışması ve tarihsel kayıt korumasını; eşzamanlı yazma çakışmasını; iki API instance’ından medya erişimini; yedekten geri yüklemeyi ve üç dili kapsar.
 
 ## 5. Branch, release ve AGENTS kuralları
 

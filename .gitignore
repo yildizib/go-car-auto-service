@@ -1,0 +1,25 @@
+# OS and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Local configuration and generated output
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+build/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.gradle/
+android/local.properties
+ios/Pods/
+macos/Pods/
+coverage/
+playwright-report/
+test-results/
+*.log

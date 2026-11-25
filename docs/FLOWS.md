@@ -1,6 +1,6 @@
 # Screen flows
 
-Status: V1 planning baseline. These are screen and state contracts, not implemented screens. Every action is authorized again on the server. Mobile layouts use steps; desktop layouts may show adjacent panels without changing the flow. The server creates automatic event timestamps in UTC; clients send no event time for ordinary actions. APIs return UTC instants, which apps display in the device's local time. Appointment entry is the exception: it uses the service location's local date/time and IANA zone, with a UTC offset.
+Status: V1 planning baseline. These are screen and state contracts, not implemented screens. Every action is authorized again on the server. Mobile layouts use steps; desktop layouts may show adjacent panels without changing the flow. The server creates automatic record and audit timestamps in UTC; clients send no event time for ordinary actions. For appointments, clients send the selected date/time with an explicit UTC offset; server code converts it to UTC. APIs return UTC instants, which apps display in the device's local time. A single append-only `AUDIT_EVENT` stream supplies the user-facing timeline; eligible deleted records appear in a permission-protected trash view.
 
 ## F1. Sign in and active location
 
@@ -18,16 +18,17 @@ flowchart LR
 
 ## F2. Appointment
 
-The list has location and date filters. Its date defaults to "today" at the selected service location; server code converts that local day to a half-open UTC range. A new appointment needs contact name, phone, local date/time at that location, and reason; plate is optional. The form shows the location's configured IANA zone. If a local hour occurs twice, the form asks which occurrence is intended. The app sends local date/time, zone ID, and UTC offset. Server code checks that the zone matches the location and the offset matches that local time, rejects nonexistent daylight-saving times, uses the offset to resolve ambiguous times, and stores the UTC instant plus a snapshot of the location zone. The API returns the UTC instant and zone ID. Appointment screens show the location-local time with a zone label. Customer and vehicle master records may be linked now or resolved at arrival. Editing and cancellation create server-timed history and audit events.
+The list has location and date filters. A new appointment needs contact name, phone, selected date/time, and reason; plate is optional. The app shows the selected time locally and sends it as an ISO 8601 timestamp with an explicit UTC offset. Server code validates the timestamp, converts it to UTC, and stores only `scheduled_at`. The API later returns that UTC instant; the app displays it in the device's local time. The appointment time is separate from server-generated creation and update timestamps. Customer and vehicle master records may be linked now or resolved at arrival. Editing and cancellation create server-timed audit events; deletion of an unconverted erroneous appointment is a separate, reversible action.
 
 ```mermaid
 flowchart LR
-  A["Appointment list: service-location day"] --> B["New appointment"]
-  B --> C["Contact, location-local time, reason, optional plate"]
-  C --> D["Confirm location zone; send local time, zone, offset"]
-  D --> H["Server validates and stores UTC instant plus location zone"]
-  H --> E{"Next action"}
-  E -->|Edit or cancel| F["Update with history"]
+  A["Appointment list: location and date filters"] --> B["New appointment"]
+  B --> C["Contact, chosen time, reason, optional plate"]
+  C --> D["Send ISO 8601 time with UTC offset"]
+  D --> H["Server converts and stores scheduled_at in UTC"]
+  H --> I["Later read: API UTC, app local display"]
+  I --> E{"Next action"}
+  E -->|Edit or cancel| F["Update with audit event"]
   E -->|Vehicle arrived| G["Start intake"]
 ```
 
@@ -76,7 +77,7 @@ flowchart LR
 
 ## F6. Visit list and detail
 
-There is a filtered list, not a separate work board. Show open, closed, and canceled visits, with location and date filters. Detail shows operations, photos, and timeline. Cross-location records within the tenant are readable; ordinary edits require assignment to that visit's location.
+There is a filtered list, not a separate work board. Show open, closed, and canceled visits, with location and date filters. Detail shows operations, photos, and a localized timeline projected from audit events. Cross-location records within the tenant are readable; ordinary edits require assignment to that visit's location. Visits are canceled or closed, never moved to the trash.
 
 ```mermaid
 flowchart LR
@@ -115,16 +116,18 @@ flowchart LR
 
 ## F9. Add or void image and part
 
-Preview an image before linking it to intake or an operation. A part needs name and quantity; code is optional. There is no stock, price, or invoice effect. On an open visit, voiding preserves the original record and adds history.
+Preview an image before linking it to intake or an operation. A part needs name and quantity; code is optional. There is no stock, price, or invoice effect. On an open visit, removing an operation, part, or media link sets its deletion metadata and writes an audit event; it does not erase the row. An authorized user may restore it from the trash while the visit is still open.
 
 ```mermaid
 flowchart LR
-  A["Visit or operation"] --> B{"Add"}
+  A["Open visit or operation"] --> B{"Action"}
   B -->|Image| C["Choose and preview"]
   B -->|Part| D["Name, quantity, optional code"]
+  B -->|Remove| G["Set deleted_at and deleted_by"]
   C --> E["Link and save"]
   D --> E
-  E --> F["Actor and time recorded"]
+  E --> F["Audit actor and time"]
+  G --> F
 ```
 
 ## F10. Pickup, closure, and cancellation
@@ -154,19 +157,19 @@ flowchart LR
 
 ## F12. Amend a closed visit or delivered vehicle
 
-The Tenant Admin sees old and new values and supplies a mandatory reason. Keep the old historical value. Write the amendment, human-readable timeline event, and technical audit event atomically.
+The Tenant Admin sees old and new values and supplies a mandatory reason. The record update and one or more immutable audit rows with old/new values, reason, actor, and request ID commit atomically. The timeline is rendered from those audit rows; there is no separate amendment or history table.
 
 ```mermaid
 flowchart LR
   A["Locked visit or vehicle"] --> B["Admin amendment"]
   B --> C["Old value, new value, reason"]
   C --> D["Confirm"]
-  D --> E["Amendment, timeline, audit"]
+  D --> E["Update and audit event; timeline reads audit"]
 ```
 
 ## F13. Manage maintenance templates
 
-Tenant Admin edits Turkish, English, and Spanish labels and a mileage suggestion threshold. Publishing freezes a revision; existing operation copies remain unchanged. A change creates a new revision.
+Tenant Admin edits Turkish, English, and Spanish labels and a mileage suggestion threshold. Each revision has `draft` or `published` status. Publishing changes the status and writes an audit event; the published revision then freezes. The publication time comes from that event rather than a `published_at` column. Existing operation copies remain unchanged; a change creates a new revision.
 
 ```mermaid
 flowchart LR
@@ -179,7 +182,7 @@ flowchart LR
 
 ## F14. Manage tenant users, roles, and locations
 
-Each tenant retains at least one active protected Tenant Admin. That admin can manage only their tenant's users, role-permission mapping, locations, templates, and settings. Location deletion is replaced by deactivation. Permission keys are fixed by the product; tenant roles are configurable.
+Each tenant retains at least one active protected Tenant Admin. That admin can manage only their tenant's users, role-permission mapping, locations, templates, settings, and eligible-record trash. Location deletion is replaced by deactivation; users and the protected role are never trash items. Permission keys are fixed by the product; tenant roles are configurable.
 
 ```mermaid
 flowchart LR
@@ -187,14 +190,16 @@ flowchart LR
   B -->|User| C["Temporary password, roles, locations"]
   B -->|Role| D["Choose from permission catalog"]
   B -->|Location| E["Create, edit, deactivate"]
+  B -->|Trash| G["Inspect and restore eligible records"]
   C --> F["Save and audit"]
   D --> F
   E --> F
+  G --> F
 ```
 
 ## F15. View audit
 
-Tenant Admin filters their own tenant's audit by time, actor, location, record, or action. The detail shows old/new values, reason, and request ID where relevant. Event times are returned in UTC and shown in the device's local time. Ordinary business reads are not audited; platform support reads are.
+Tenant Admin filters their own tenant's single immutable audit stream by time, actor, location, record, or action. The detail shows old/new values, reason, and request ID where relevant. A separate staff-facing timeline filters and localizes these same events without exposing raw sensitive audit data. Event times are returned in UTC and shown in the device's local time. Ordinary business reads are not audited; platform support reads are.
 
 ```mermaid
 flowchart LR
@@ -215,4 +220,17 @@ flowchart LR
   C -->|Support| E["Tenant, reason, expiry"]
   E --> F["Read-only support session"]
   F --> G["Audit every read"]
+```
+
+## F17. Trash and restore
+
+Tenant Admin sees soft-deleted, eligible records within their tenant, with entity type, location where applicable, deletion actor, and UTC deletion time displayed locally. They may inspect a record and restore it if active-record uniqueness, location permissions, and current business constraints still hold. A conflict leaves the row in the trash with an explanation. Restoration clears `deleted_at`/`deleted_by`, updates `updated_at`/`updated_by`, and writes an immutable audit event. Revoked permission assignments, protected users/roles, locations, closed visits, handovers, published revisions, identity sessions, and audit events never appear here.
+
+```mermaid
+flowchart LR
+  A["Tenant trash"] --> B["Filter and inspect deleted record"]
+  B --> C["Request restore"]
+  C --> D{"Current constraints pass?"}
+  D -->|Yes| E["Clear deletion fields, update last editor, audit restore"]
+  D -->|No| F["Show conflict; keep record in trash"]
 ```
