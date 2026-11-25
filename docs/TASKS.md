@@ -1,0 +1,469 @@
+# Go Electric V1 delivery tasks
+
+Status: planning backlog. The repository has planning documents and an in-memory HTML prototype, not a working server or Flutter application. Every task below starts incomplete. This file is also the progress ledger for implementation.
+
+The accepted product and delivery decisions live in [PLAN.md](PLAN.md), [FLOWS.md](FLOWS.md), [ERD.md](ERD.md), and [WORKFLOW.md](WORKFLOW.md). The [HTML prototype](../tools/go-electric-prototype/README.md) is a screen and state reference only. If a task exposes a decision conflict, reconcile the affected normative documents in the same review before implementing a new rule. V1 exclusions in the plan are not backlog items here.
+
+## Tracking and delivery rules
+
+- An epic groups work; each numbered task is one child GitHub issue, one cohesive issue branch, and one PR. The indented checkboxes are acceptance subtasks inside that issue, not separate branches. Keep the stable `GE-###` ID in the issue title and branch slug. Record the resulting issue, branch, PR, QA evidence, and blocker in the task's `Tracking` line. Do not mark a task complete until its PR is merged into `develop`, required checks pass on that merged state, and the issue is closed. Do not infer completion from the HTML prototype.
+- Open child issues with English Markdown descriptions. Each issue must contain context and links to normative documents; scope and exclusions; dependencies; the subtasks and observable acceptance criteria below; local validation and evidence; and delivery links. Use `gh` CLI to create them after this backlog is reviewed and validated. Parent epics need no separate implementation branch or PR.
+- Follow [WORKFLOW.md](WORKFLOW.md): branch from the current `develop` as `codex/feature/<slug>-<issue>` (or the applicable fix/chore prefix), one branch and PR per issue, commit subject `#<issue>: <imperative summary>`, and PR into `develop`. The task owner performs local QA before the manager approves commit/push/PR. The manager reviews the diff and tests, checks PR CI/builds, then may merge `develop` PRs and close their issues under the user's authorization for this run. Never bypass failing checks. Release branches, tags, deployment, and publication are outside this run.
+- Three agents may work at once only on ready issues with disjoint ownership. They start from the same merged `develop` baseline. Merge ready PRs in dependency order, one at a time; after each merge, rebase or update remaining branches on the new `develop` and rerun relevant checks. Shared manifests, root module registration, permission seed, migration ordering, CI configuration, and common API contracts have one integration owner at a time. Do not merge a domain write path before its tenant authorization, RLS, and audit coverage are verified.
+- Track each task as `Planned`, `Ready`, `In progress`, `Local QA passed`, `PR/CI`, `Merged`, `Closed`, or `Blocked: <reason>`. The checkbox and `Tracking` line are the source of progress truth. Record test commands/results and PR links there when they exist. A blocked or unverified check stays visible; `Merged` and `Closed` are distinct stages.
+- For every API subtask, publish the `/api/v1` OpenAPI operation with its HTTP method and route, request and response schema, decimal-string IDs, UTC timestamps, authorization and location rule, validation errors, `409` version conflict where applicable, and forbidden/not-found behavior. The resource/action inventory below is required work, not a frozen route spelling or wire schema.
+- For every tenant write, use the authenticated actor and server UTC clock, a transaction, optimistic version checks, composite tenant keys, RLS transaction context, and the single database audit mechanism. Reject client-supplied lifecycle actors/times. New table migrations must add applicable RLS, audit trigger, indexes, and rollback or forward-fix verification before the feature PR merges.
+
+## Parallel work plan and merge gates
+
+| Gate | Agent A | Agent B | Agent C | Merge condition |
+| --- | --- | --- | --- | --- |
+| Foundation | Shared foundation tasks GE-001–GE-012 are owned and merged in dependency order; other agents may review contracts or prepare isolated UI/test work | — | — | Schema migration order in ERD, tenant isolation, permission checks, and audit foundations pass before domain writes |
+| Wave 1 | GE-101–GE-104: staff authentication and tenant administration | GE-201–GE-203: customers, vehicles, appointments | GE-301–GE-302: templates and media storage port | All start after GE-012. Each issue has its own branch; merge A, then B, then C where dependencies allow |
+| Wave 2 | GE-105–GE-107: platform identity, provisioning, support | GE-205–GE-207, then GE-204: manual intake, visits, media, capture | GE-304: tenant audit inspection | Start only after each task's listed dependencies merge; revalidate each PR after intervening merges |
+| Wave 3 | GE-108–GE-109: shared client language/accessibility and prototype parity | GE-210, then GE-208–GE-209 and GE-211 when work dependencies merge | GE-303, GE-306–GE-309, GE-305: timeline, operations, trash | Integrate visit/work dependencies serially; no cross-branch edits to shared contracts |
+| Final | GE-401–GE-404: full QA, operations, pilot, and backlog closure | Review/support | Review/support | All feature PRs merged and checks green before pilot readiness is marked complete |
+
+Dependencies govern readiness even when a table places tasks in the same wave. A task may be prepared against agreed contracts, but it cannot be merged while a required issue is open. Reserve migration names/order in GE-003 and keep the ERD sequence: identity and tenant; customer and vehicle; appointment, visit and handover; templates, work and media; audit; then policies, triggers and indexes. If parallel work needs a new shared migration or contract, assign one integration issue rather than editing it in competing branches.
+
+## Epic 0 — Shared foundation
+
+### GE-001 — Establish the repository and server architecture
+
+**Dependencies:** none. **Flows:** all. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Create the TypeScript/NestJS modular monolith with domain/use-case boundaries separated from HTTP and TypeORM adapters; define module ownership for identity, customer/vehicle, appointment, visit, work, media, audit, and platform paths.
+- [ ] Add configuration validation, request correlation, centralized error mapping, health endpoints, and stateless-instance conventions without storing session state in a process.
+- [ ] Document local startup, pinned tools, and production build commands; keep secrets and machine-specific paths outside tracked files.
+- [ ] Pass format/lint, unit-test harness, production build, and container build smoke checks. Acceptance: two server instances can start from the same configuration without in-process shared state.
+
+### GE-002 — Establish the Flutter clients and screen architecture
+
+**Dependencies:** GE-001. **Flows:** F1–F17. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Create one Flutter source tree with service app targets for Android, iOS, macOS, Windows, and Linux; define a separate platform desktop entry point and package identity.
+- [ ] Define navigation, responsive step/panel layouts, loading/empty/error/forbidden states, active tenant/location header, API client boundary, and authenticated route handling.
+- [ ] Use the HTML prototype only for flow and state reference; add no local fake persistence as product behavior.
+- [ ] Pass formatting, analysis, widget-test harness, and build smoke checks for targets supported in the development environment; record untestable targets explicitly.
+
+### GE-003 — Build ordered PostgreSQL migrations and data invariants
+
+**Dependencies:** GE-001. **Flows:** all. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Create versioned TypeORM migrations for every ERD entity in the documented order: `ACTOR`, `TENANT`, `LOCATION`, `APP_USER`, `AUTH_SESSION`, `TENANT_MEMBERSHIP`, `MEMBERSHIP_LOCATION`, `TENANT_ROLE`, `MEMBERSHIP_ROLE`, `PERMISSION_DEFINITION`, `ROLE_PERMISSION`, `PLATFORM_ADMIN`, `PLATFORM_SESSION`, `SUPPORT_SESSION`; `CUSTOMER`, `CUSTOMER_CONTACT`, `VEHICLE`, `VEHICLE_CUSTOMER`; `APPOINTMENT`, `SERVICE_VISIT`, `VISIT_HANDOVER`; `CHECKLIST_TEMPLATE`, `TEMPLATE_REVISION`, `TEMPLATE_ITEM`, `SERVICE_OPERATION`, `OPERATION_CHECKLIST_ITEM`, `OPERATION_PART`, `MEDIA_ASSET`, `VISIT_MEDIA`, `INTAKE_CAPTURE`; and `AUDIT_EVENT`.
+- [ ] Use PostgreSQL-generated `bigint` identities/FKs, composite `(tenant_id,id)` references, required creator metadata, paired nullable updater/deleter metadata, state checks, uniqueness, optimistic `version`, and the ERD's search/trash indexes. Seed the system actor through the documented bootstrap exception.
+- [ ] Reserve a single migration naming/order owner for parallel issues; require each later feature migration to include matching tenant policies, audit coverage, and indexes in the same PR.
+- [ ] Test clean upgrade, cross-tenant FK rejection, active-record uniqueness, and rollback or documented forward-fix with at least two tenants and two locations.
+
+### GE-008 — Implement tenant transaction context and RLS
+
+**Dependencies:** GE-003. **Flows:** all tenant flows. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Implement tenant-scoped transaction setup using `SET LOCAL` for tenant, actor, and request IDs; add action, reason, and server event instant on writes. Keep the tenant application DB role unable to bypass RLS.
+- [ ] Apply RLS to every tenant-owned table, composite tenant FKs to tenant relationships, and a separate authorized path for global platform operations.
+- [ ] Deny missing context, guessed IDs, cross-tenant joins, and direct repository calls outside the tenant scope; preserve tenant-wide reads and assigned-location write checks.
+- [ ] Verify context clears between pooled connections and concurrent requests, including failure/rollback cases.
+
+### GE-009 — Implement the permission catalog and protected grants
+
+**Dependencies:** GE-003, GE-008. **Flows:** F1, F6, F14, F16, F17. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Seed the fixed, versioned ERD permission keys and default Reception, Technician, Chief, and protected Tenant Admin grants; authorize by keys and object state, never role name or client navigation.
+- [ ] Implement tenant-scoped role, membership, and location grants with stable tuple uniqueness and audited grant/revoke/regrant on the same row; keep revoked grants outside general trash.
+- [ ] Enforce immediate permission revocation and locked-transaction protection for the last active Tenant Admin and protected role rights.
+- [ ] Test every default role, customized role, inactive membership/location, wrong-location write, simultaneous admin removal, and platform-rights isolation.
+
+### GE-010 — Implement the canonical audit write path
+
+**Dependencies:** GE-003, GE-008. **Flows:** F6, F12, F15, F17 and every write flow. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Add database triggers for successful row INSERT/UPDATE/DELETE, including grant changes, publication, soft deletion, and restoration; exclude `AUDIT_EVENT` recursion and prohibit audit update/delete.
+- [ ] Populate tenant, actor snapshot, request UUID, subject, visit/location grouping, reason, before/after, and server UTC time from transaction context; redact hashes, tokens, and secrets.
+- [ ] Record sign-in/security events and platform support reads through centralized application paths because they have no matching row write; fail a support read if its audit insert fails.
+- [ ] Test one immutable event per auditable row write, atomic rollback, missing context rejection, multirow request grouping, wrong client clock, and global versus tenant event scope.
+
+### GE-011 — Define `/api/v1` contracts and shared client behavior
+
+**Dependencies:** GE-001, GE-002, GE-003, GE-008, GE-009. **Flows:** all. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Establish OpenAPI generation, request validation, error envelopes, pagination/filter conventions, version preconditions, and client compatibility for current and previous deployed client minor versions.
+- [ ] Serialize all `bigint` IDs as decimal strings without passing through JavaScript `number`; send server timestamps as UTC ISO 8601 with `Z`, while appointment input requires an explicit UTC offset.
+- [ ] Define operation groups for sessions/memberships/locations/roles/permissions; customers/contacts/vehicles/associations; appointments; visits/handovers; templates/operations/checklist/parts/media; audit/timeline/trash; and platform tenants/support. Freeze method, route, payload, errors, and authorization in each owning issue's OpenAPI change.
+- [ ] Test ID round trips beyond JavaScript's safe range, offset conversion, wrong device clocks, `409` optimistic conflict, unauthorized access, and old-client compatibility.
+
+### GE-012 — Establish CI and the three-agent integration gate
+
+**Dependencies:** GE-001–GE-011. **Flows:** all. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Add PR checks for NestJS format/lint, unit and PostgreSQL integration tests, production/container builds; Flutter format, analysis, tests, and affected target builds; and documentation links/Mermaid/consistency.
+- [ ] Provide reproducible two-tenant/two-location test fixtures, migration upgrade checks, and test commands in WORKFLOW once manifests exist.
+- [ ] Verify schema, RLS, permissions, and audit together before allowing domain write PRs to merge. Record shared-file ownership and the current merged `develop` baseline for all three lanes.
+- [ ] Acceptance: a failing security, build, or contract check blocks a PR; the manager can see each issue's evidence and merge readiness.
+
+## Epic A — Identity, tenant administration, and platform access
+
+### GE-101 — Deliver staff sign-in, sessions, and first-login password change
+
+**Dependencies:** GE-012. **Flows:** F1. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Use `APP_USER`, `AUTH_SESSION`, `TENANT_MEMBERSHIP`, and `ACTOR`; store password/refresh-token hashes, enforce temporary-password expiry and mandatory first-login change, and support session revocation.
+- [ ] Define session sign-in, password-change, refresh, sign-out, and current-user API operations in OpenAPI with validation and failure responses; audit sign-ins/security events without exposing secrets.
+- [ ] Build Flutter sign-in and forced-change screens with loading, expired password, invalid credential, revoked session, and offline/network-error states.
+- [ ] Test deactivated users, expiry, concurrent refresh/revocation, actor time metadata, and absence of secrets in logs/audit.
+
+### GE-102 — Deliver tenant and active-location selection
+
+**Dependencies:** GE-101. **Flows:** F1, F6. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Use tenant membership and active `MEMBERSHIP_LOCATION` grants to list only the caller's tenants and locations; enforce server-side location on every ordinary write.
+- [ ] Define selection/context and permitted-location read operations in OpenAPI; reject stale, inactive, or unassigned selections.
+- [ ] Build the tenant chooser, location chooser, and persistent visible location header; re-evaluate selection after grant changes.
+- [ ] Test multi-membership selection, two-location reads, wrong-location writes, location deactivation, and immediate grant revocation.
+
+### GE-103 — Deliver tenant user administration
+
+**Dependencies:** GE-101, GE-102. **Flows:** F14. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Implement tenant-scoped user/membership creation, edit, deactivate/reactivate, temporary password issue, and role/location assignment with `user.manage` and last-admin protection.
+- [ ] Define list/detail/create/update/status/credential and assignment API operations in OpenAPI; never expose hashes or another tenant's directory.
+- [ ] Build admin list, detail, create/edit, assignment, status, and validation/conflict states in Flutter.
+- [ ] Test two tenants, last-admin race, expired temporary password, role removal, and audited grant changes.
+
+### GE-104 — Deliver tenant role, location, and settings administration
+
+**Dependencies:** GE-102, GE-103. **Flows:** F14. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Implement configurable nonprotected roles and role-permission mapping; protect Tenant Admin and stable revoked grant tuples. Implement location create/edit/deactivate, and tenant settings without location trash.
+- [ ] Define role/catalog/grant, location, and settings list/detail/mutation API operations in OpenAPI, each guarded by its permission key and tenant scope.
+- [ ] Build role permission matrix, location management, settings, save/conflict/forbidden states, and immediate permission refresh in Flutter.
+- [ ] Test protected-role changes, grant/regrant history, last-admin protection, location deactivation, and denial despite hidden navigation.
+
+### GE-105 — Deliver separate platform identity and MFA
+
+**Dependencies:** GE-012. **Flows:** F16. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Use `PLATFORM_ADMIN`, `PLATFORM_SESSION`, and platform `ACTOR` through a separate authentication/authorization path; require strong MFA and revocable sessions.
+- [ ] Define platform sign-in, MFA challenge/verify, refresh, sign-out, and current-admin API operations; keep platform rights out of tenant `ROLE_PERMISSION`.
+- [ ] Build the separate platform desktop login and MFA states, including denial, retry, expired challenge, and revoked session.
+- [ ] Test tenant-admin inability to use platform APIs, MFA enforcement, session expiry, and platform security audit events.
+
+### GE-106 — Deliver tenant provisioning and first Tenant Admin
+
+**Dependencies:** GE-103, GE-104, GE-105. **Flows:** F16. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Provision `TENANT`, initial location if required by the flow, protected Admin role/grants, first user/membership, and temporary credentials atomically through the platform path.
+- [ ] Define platform tenant list/detail/create API operations and failures in OpenAPI; prohibit partial provisioning and duplicate active identities.
+- [ ] Build platform overview and tenant/first-admin provisioning screens; show success and retryable failure states without displaying secrets after handoff.
+- [ ] Test rollback, audit coverage, first-login change, last-admin invariant, and cross-tenant separation.
+
+### GE-107 — Deliver reasoned, time-limited support reads
+
+**Dependencies:** GE-105, GE-106, GE-010. **Flows:** F16, F15. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Use `SUPPORT_SESSION` bound to one tenant, reason, platform actor, and expiry; enforce read-only access and audit every support read before returning data.
+- [ ] Define support-session open/list/end and scoped read operations in OpenAPI, including expiry, forbidden write, and audit-failure responses.
+- [ ] Build platform support-session creation, expiry, read-only detail, and audited-read views.
+- [ ] Test attempted writes, expired/ended sessions, other-tenant reads, concurrent expiry, and read failure when audit persistence fails.
+
+### GE-108 — Complete shared client localization and accessibility
+
+**Dependencies:** GE-102, GE-104, GE-105. **Flows:** F1–F17. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Localize service and platform UI, validation, audit/timeline labels, and checklist template labels in Turkish, English, and Spanish; leave staff-entered text unchanged.
+- [ ] Verify responsive mobile steps and desktop panels, keyboard/focus order, semantic labels, error announcements, contrast, and permission-denied states.
+- [ ] Render API UTC instants in device local time; keep appointment input offset explicit and avoid a separate general time-zone setting.
+- [ ] Run widget/golden or equivalent visual checks and representative screen navigation in all three locales and supported sizes.
+
+### GE-109 — Align the HTML prototype with accepted contracts
+
+**Dependencies:** GE-104, GE-108. **Flows:** F1–F17. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Compare prototype navigation, states, defaults, and permissions against the normative docs and implemented Flutter flows; log discrepancies before changing the prototype.
+- [ ] In particular, reconcile the prototype's staff `appointment.delete`, `customer.delete`, and `vehicle.delete` defaults with the ERD rule that these default to protected Tenant Admin.
+- [ ] Keep prototype sample actions clearly labeled as simulation with no authentication, OCR engine, API, or persistence.
+- [ ] Test navigation for F1–F17, all three languages, responsive layouts, and prototype links/assets.
+
+## Epic B — Customer, appointment, and visit journey
+
+### GE-201 — Deliver person and organization customer records
+
+**Dependencies:** GE-012. **Flows:** F3, F11. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Implement `CUSTOMER` and `CUSTOMER_CONTACT` constraints: person name/phone; organization name and exactly one active primary contact with name/phone; optional email, national ID, and tax ID.
+- [ ] Define tenant-wide customer search/list/detail/create/update and contact operations in OpenAPI with `customer.*` permissions, duplicate suggestions, and soft-deleted exclusion.
+- [ ] Build search, possible-match, person/organization forms, contact selection, detail, and validation/forbidden states.
+- [ ] Test two tenants, cross-location reads, optional fields, duplicate warnings without automatic merge, sensitive-field filtering, and concurrent updates.
+
+### GE-202 — Deliver vehicles and effective-dated customer association
+
+**Dependencies:** GE-201. **Flows:** F3, F11. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Implement `VEHICLE` and `VEHICLE_CUSTOMER`: required free-text plate, optional unique active VIN, one current primary customer, retained prior associations, and post-delivery amendment lock.
+- [ ] Define vehicle search/list/detail/create/pre-delivery update and customer-link operations in OpenAPI; enforce tenant scope and `vehicle.*` keys.
+- [ ] Build vehicle matching, foreign-plate entry, absent-VIN warning, potential duplicates, association confirmation, and history states.
+- [ ] Test active VIN conflicts, nonunique plates, association transition, prior history, soft-deleted exclusion, and update denial after first delivery.
+
+### GE-203 — Deliver minimal appointments and UTC scheduling
+
+**Dependencies:** GE-201, GE-202. **Flows:** F2. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Implement `APPOINTMENT` with contact name/phone, required reason, optional plate/customer/vehicle, location, `scheduled_at`, and scheduled/canceled/converted states.
+- [ ] Define list/detail/create/update/cancel API operations and location/date filters in OpenAPI; parse only offset-bearing ISO 8601 appointment input in server code and return UTC `Z` timestamps.
+- [ ] Build list, filter, form, edit/cancel, optional matching, and local-time display states without requiring master records at booking.
+- [ ] Test missing/invalid offset, two device zones, wrong device clock, cancellation versus deletion, location permissions, version conflict, and UTC round trip.
+
+### GE-204 — Deliver plate, VIN, and odometer capture
+
+**Dependencies:** GE-202, GE-207. **Flows:** F4. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Implement mobile camera OCR as a candidate only for plate/VIN/odometer, with explicit confirm/correct action; use manual fallback on failure. Desktop uses manual entry and optional attachment.
+- [ ] Define intake image upload/confirmation and `INTAKE_CAPTURE` provenance contract in OpenAPI; persist candidate, confirmed value, decision, actor, and source asset only after confirmation.
+- [ ] Build camera permission, preview, candidate, correction, failed-read, manual, and desktop attachment states.
+- [ ] Test success/correction/failure, invalid odometer, absent VIN, foreign plate, and source image attached to the eventual intake.
+
+### GE-205 — Deliver appointment arrival and walk-in intake
+
+**Dependencies:** GE-202, GE-203. **Flows:** F5. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Implement transactional `SERVICE_VISIT` and drop-off `VISIT_HANDOVER` creation with resolved current customer/vehicle, fixed active location, complaint, odometer or unavailable reason, drop-off name/phone, and server actor/time.
+- [ ] Define appointment-to-intake and walk-in preview/create API operations in OpenAPI; enforce unique non-null appointment-to-visit conversion and no repeated appointment data entry.
+- [ ] Build guided manual intake, match/create continuation, contact, odometer, complaint, and confirmation screens for mobile and desktop; media and OCR integration arrive in GE-207 and GE-204.
+- [ ] Test concurrent arrival creates exactly one visit, missing contact/odometer reason, mismatched vehicle owner, failed transaction rollback, and cross-location write denial.
+
+### GE-206 — Deliver filtered visit list and detail
+
+**Dependencies:** GE-205. **Flows:** F6. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Define tenant-wide visit list/detail operations with location/date/status filters and related operation/media/timeline slots; retain immutable visit location and open/closed/canceled states.
+- [ ] Enforce `visit.read` for tenant-wide reading and assignment plus permission/state for writes; a visit has no owner or work-board assignment.
+- [ ] Build filtered list, open/historical detail, empty/loading/forbidden/conflict states, visible location, and entry points to work/history.
+- [ ] Test two locations, guessed IDs, canceled/closed visibility, stale writes, and response redaction.
+
+### GE-207 — Deliver visit intake media and storage linkage
+
+**Dependencies:** GE-205, GE-302. **Flows:** F4, F5, F6. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Link private `MEDIA_ASSET` metadata through `VISIT_MEDIA` to intake and `INTAKE_CAPTURE` source images; validate same tenant/visit and opaque storage keys.
+- [ ] Define authorized upload/preview/download/link operations in OpenAPI with media validation, size/type errors, and no public file paths.
+- [ ] Build intake image preview, attachment progress/retry, and authorized detail viewing.
+- [ ] Test rollback/orphan reconciliation, two-instance retrieval, cross-tenant denial, closed-visit lock, and missing-file handling.
+
+### GE-208 — Deliver pickup, close, and cancel
+
+**Dependencies:** GE-206, GE-306, GE-307. **Flows:** F10. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Close with result summary, pickup name, authenticated delivering staff, server time, and a reason for pending checklist items; set immutable `closed_at` and lock ordinary writes.
+- [ ] Cancel with mandatory reason and no pickup event; authorize close/cancel by permission keys, not role names.
+- [ ] Define close/cancel API actions and `VISIT_HANDOVER` pickup response in OpenAPI; build review, pending-item warning, pickup, cancellation, success/conflict states.
+- [ ] Test Chief/custom grants, missing reason, concurrent closure, no duplicate pickup, cancellation without `closed_at`, and audit timeline.
+
+### GE-209 — Deliver linked visits across locations
+
+**Dependencies:** GE-208. **Flows:** F5, F6, F10, F11. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Close the source visit at location A with transfer reason and open a new `SERVICE_VISIT` at B using `previous_visit_id`; never move the original visit's location.
+- [ ] Define transfer/linked-create API actions and authorization for both locations in OpenAPI; reject inactive/unassigned destination or incomplete source state.
+- [ ] Build linked-visit navigation and actual-location labels in lists, detail, and history.
+- [ ] Test chain integrity, concurrent transfer, immutable source `closed_at`, tenant boundary, and missing B assignment.
+
+### GE-210 — Deliver customer, vehicle, and service history
+
+**Dependencies:** GE-202, GE-206, GE-303. **Flows:** F11. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Query current and prior vehicle-customer links, visits at actual locations, operations, and permission-filtered audit timeline without a second history table.
+- [ ] Define customer/vehicle/visit history read operations and filters in OpenAPI; limit sensitive audit fields by viewer permission.
+- [ ] Build customer card, vehicle association history, location-labeled visit history, and operation/timeline drill-down.
+- [ ] Test person/company journeys, cross-location read, deleted master references, actor names, and no cross-tenant leakage.
+
+### GE-211 — Deliver reasoned locked-record amendments
+
+**Dependencies:** GE-208, GE-210, GE-303. **Flows:** F12. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Allow only `visit.amend_closed` or `vehicle.amend_delivered` for the respective record, with mandatory reason, version check, and atomic guarded update plus trigger audit before/after.
+- [ ] Define amendment preview/submit operations in OpenAPI; prohibit ordinary edits to closed visits and delivered vehicle master data.
+- [ ] Build old/new comparison, reason, confirmation, conflict, and audit-result states.
+- [ ] Test absent reason, wrong permission, stale version, immutable original `closed_at`, and complete audit old/new/actor/request data.
+
+## Epic C — Templates, media, operations, and record history
+
+### GE-301 — Deliver draft and published maintenance templates
+
+**Dependencies:** GE-012. **Flows:** F13, F7. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Implement `CHECKLIST_TEMPLATE`, `TEMPLATE_REVISION`, and `TEMPLATE_ITEM`, three-language labels, revision numbers, optional mileage suggestion threshold, draft/published status, and published freeze.
+- [ ] Define template list/detail/create/draft-edit/publish operations in OpenAPI under `template.manage`; expose published revisions for operation selection.
+- [ ] Build template list, three-language editor, item ordering, publish confirmation, locked revision, and conflict states.
+- [ ] Test publication immutability, existing operation snapshot stability, draft deletion eligibility, revision uniqueness, and audit publication time.
+
+### GE-302 — Deliver the private media storage port
+
+**Dependencies:** GE-012. **Flows:** F4, F5, F9. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Define storage port and private shared externally mounted HDD adapter using opaque keys; keep an S3-compatible adapter seam without implementing the later adapter.
+- [ ] Validate MIME/size/content, checksum and metadata, access authorization, upload failure recovery, and reconciliation of orphaned file/DB state.
+- [ ] Define the common media upload/download contract for owning feature APIs; no public path or machine-specific mount location appears in responses or logs.
+- [ ] Test two stateless API instances sharing media, failed DB commit cleanup, forbidden download, missing file, and non-root mount access.
+
+### GE-303 — Deliver permission-filtered audit timeline
+
+**Dependencies:** GE-010, GE-206. **Flows:** F6, F11, F15. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Project `AUDIT_EVENT` by visit and request ID into localized, actor/time-stamped timeline entries; redact sensitive before/after fields for ordinary staff.
+- [ ] Define timeline list/detail operations and filters in OpenAPI under visit/history permissions; preserve UTC output for device-local display.
+- [ ] Build visit timeline states, grouped multirow action detail, and empty/forbidden states in Flutter.
+- [ ] Test source-of-truth equality, actor rename/deactivation snapshot, grouped requests, location scope, and no raw secret/sensitive leak.
+
+### GE-304 — Deliver tenant Admin audit inspection
+
+**Dependencies:** GE-010, GE-104. **Flows:** F15. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Define tenant-scoped audit list/detail with actor, time, location, subject, action, reason, old/new, and request ID filters in OpenAPI under `audit.read`.
+- [ ] Build filterable audit list and detail with sensitive-field controls, pagination, and local-time display.
+- [ ] Test tenant isolation, immutable audit rows, sign-in/security events, support reads, and authorized versus ordinary timeline views.
+
+### GE-305 — Deliver tenant trash and restoration
+
+**Dependencies:** GE-104, GE-203, GE-301, GE-306, GE-307, GE-308. **Flows:** F9, F13, F17. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Soft-delete only eligible customer, vehicle, unconverted erroneous appointment, nonprotected role, draft template, and open-visit operation/part/media-link rows. Keep assignment revocation in administration, not trash.
+- [ ] Define tenant trash list/detail/delete/restore API operations in OpenAPI under entity permission plus `trash.read`/`trash.restore`; expose deletion actor/time and location where applicable.
+- [ ] Build filter, inspection, restore, conflict, and forbidden states; show UTC deletion time locally.
+- [ ] Recheck active uniqueness, references, visit state, location, and protected/history constraints atomically; test conflict leaves row deleted and successful restore clears deletion pair, updates editor pair, and audits both actions.
+
+### GE-306 — Deliver maintenance operation and checklist
+
+**Dependencies:** GE-206, GE-301. **Flows:** F7. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Implement maintenance `SERVICE_OPERATION` and `OPERATION_CHECKLIST_ITEM` snapshot from a worker-confirmed published revision; mileage only suggests a template.
+- [ ] Define create/read/update and checklist item state operations in OpenAPI with `checklist.apply`, `checklist.update`, and open-visit/location authorization.
+- [ ] Build template choice, checklist item pending/done/not-applicable states, required reason, general notes, actor/time, and stale-edit feedback.
+- [ ] Test published-only selection, frozen labels after template change, per-item actors, invalid not-applicable reason, and closed/wrong-location denial.
+
+### GE-307 — Deliver free operations and open-visit updates
+
+**Dependencies:** GE-206. **Flows:** F8. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Implement free `SERVICE_OPERATION` with short title, a required note at this stage, no operation owner, and actual actor/time on every contribution; GE-308 adds image-only and optional part paths to complete the final note-or-image rule.
+- [ ] Define create/read/update operations in OpenAPI under `operation.create`/`operation.update_open`; keep the contract compatible with GE-308's image alternative and validate the current note requirement in the transaction.
+- [ ] Build title, note, review, save, edit, and validation states for mobile and desktop.
+- [ ] Test note-only, empty-content rejection, concurrent update, open/location permissions, and timeline event; GE-308 tests image-only.
+
+### GE-308 — Deliver replaced parts and operation media links
+
+**Dependencies:** GE-207, GE-306, GE-307. **Flows:** F7, F8, F9. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Implement `OPERATION_PART` and operation `VISIT_MEDIA` links with same-visit constraints, name, positive quantity, optional code, private preview, and no inventory/price/invoice effect.
+- [ ] Define part create/update/remove and operation media upload/link/void operations in OpenAPI under work/media permissions; represent removal as audited soft deletion.
+- [ ] Complete the free-operation note-or-image invariant and build image preview/progress, part form, operation attachments, void confirmation, and recoverable failure states.
+- [ ] Test image-only free operation, invalid quantity, cross-visit/cross-tenant asset link, shared-file retrieval, closed-visit denial, and deleted-link exclusion.
+
+### GE-309 — Complete service-work actor, audit, and restore integration
+
+**Dependencies:** GE-303, GE-305, GE-306, GE-307, GE-308. **Flows:** F7–F9, F15, F17. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Verify operation/checklist/part/media writes and soft deletions produce the single audit stream, grouped timeline, actual actor/time, and correct trash entries without duplicate manual events.
+- [ ] Check restore of open-visit child records and rejection after closure or changed location/constraints.
+- [ ] Run multi-actor, concurrent edit, cross-location, and two-tenant end-to-end service-work scenarios.
+- [ ] Acceptance: every F7–F9 action has matching server authorization, OpenAPI contract, UI state, audit event, and regression test.
+
+## Epic 4 — Integration, operations, and pilot readiness
+
+### GE-401 — Run complete security and data acceptance suite
+
+**Dependencies:** GE-107, GE-211, GE-309. **Flows:** F1–F17. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Run two-tenant/two-location isolation, guessed-ID/direct-repository denial, immediate revocation, last-admin race, version conflicts, and decimal-string `bigint` round trips across concurrent instances.
+- [ ] Verify server UTC metadata with wrong device clock, offset appointment conversion, UTC API output/local display in different device zones, and paired lifecycle actor/time invariants.
+- [ ] Verify all auditable row writes, rollback, redaction, support reads, published freeze, protected deletion denial, restoration conflicts, and one-visit-per-appointment uniqueness.
+- [ ] Record commands, environment, failures, fixes, and final passing evidence in this task and the issue.
+
+### GE-402 — Package clients and validate end-to-end screens
+
+**Dependencies:** GE-108, GE-109, GE-401. **Flows:** F1–F17. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Build and validate the private Android APK and macOS/Windows/Linux service desktop packages plus separate platform desktop package; plan registered-device iOS pilot after the primary pilot.
+- [ ] Run actual Android camera/OCR success/correction/failure, intake-to-delivery, staff/admin permissions, three locales, desktop manual intake, platform MFA/support, and responsive/accessibility smoke tests.
+- [ ] Keep signing credentials out of the repository and record target-specific limitations rather than claiming unsupported builds passed.
+- [ ] Acceptance: each affected target's format/analyze/test/build gate and device/desktop smoke result is recorded.
+
+### GE-403 — Prepare VPS operations, backups, and restore
+
+**Dependencies:** GE-302, GE-401. **Flows:** all server-backed flows. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Validate versioned container, non-root runtime, shared external HDD mount, health checks, synchronized server clocks, secret injection, and two stateless API instances.
+- [ ] Configure encrypted off-site PostgreSQL and media backups, retention and restore runbook; perform and record a database-plus-media restore test.
+- [ ] Document migration compatibility, rollback/forward-fix, incident checks, and observability without personal paths, usernames, or secrets in remote artifacts.
+- [ ] Acceptance: restored data and media support the key tenant workflows and two-instance file access.
+
+### GE-404 — Verify pilot and close the V1 implementation backlog
+
+**Dependencies:** GE-401, GE-402, GE-403. **Flows:** F1–F17. **Tracking:** Planned; issue —; branch —; PR —; evidence —.
+
+- [ ] Run the accepted one-tenant/one-location pilot without hard-coding those limits; verify core journey from appointment through history and separate platform administration.
+- [ ] Recheck all issue/PR links, merged `develop` state, CI, open blockers, screen-flow matrix, API inventory, ERD coverage, and documentation consistency.
+- [ ] Record the later registered-device iOS pilot as a client distribution check only when its build and device evidence exist; do not mark it complete early.
+- [ ] Leave release branch, tag, production deployment, publication, and `main` merge for a separately authorized release decision.
+
+## Coverage index
+
+| Flow | Primary tasks | Tables or persistent source |
+| --- | --- | --- |
+| F1 sign-in/location | GE-101, GE-102 | `APP_USER`, `AUTH_SESSION`, `TENANT_MEMBERSHIP`, `MEMBERSHIP_LOCATION` |
+| F2 appointment | GE-203 | `APPOINTMENT` |
+| F3 customer/vehicle matching | GE-201, GE-202 | `CUSTOMER`, `CUSTOMER_CONTACT`, `VEHICLE`, `VEHICLE_CUSTOMER` |
+| F4 capture | GE-204, GE-207 | `INTAKE_CAPTURE`, `MEDIA_ASSET` |
+| F5 intake | GE-205, GE-207 | `SERVICE_VISIT`, `VISIT_HANDOVER`, `VISIT_MEDIA` |
+| F6 visit list/detail | GE-206, GE-303 | `SERVICE_VISIT`, `AUDIT_EVENT` |
+| F7 maintenance | GE-301, GE-306 | `TEMPLATE_REVISION`, `TEMPLATE_ITEM`, `SERVICE_OPERATION`, `OPERATION_CHECKLIST_ITEM` |
+| F8 free operation | GE-307 | `SERVICE_OPERATION` |
+| F9 media/parts | GE-302, GE-308, GE-309 | `MEDIA_ASSET`, `VISIT_MEDIA`, `OPERATION_PART` |
+| F10 closure/cancel | GE-208 | `SERVICE_VISIT`, `VISIT_HANDOVER` |
+| F11 histories | GE-202, GE-210 | `VEHICLE_CUSTOMER`, `SERVICE_VISIT`, `AUDIT_EVENT` |
+| F12 amendment | GE-211 | guarded record update plus `AUDIT_EVENT` |
+| F13 templates | GE-301 | `CHECKLIST_TEMPLATE`, `TEMPLATE_REVISION`, `TEMPLATE_ITEM` |
+| F14 tenant administration | GE-103, GE-104 | membership, role, permission, location, and tenant tables |
+| F15 audit | GE-010, GE-303, GE-304 | `AUDIT_EVENT` |
+| F16 platform | GE-105, GE-106, GE-107 | `PLATFORM_ADMIN`, `PLATFORM_SESSION`, `SUPPORT_SESSION`, `TENANT` |
+| F17 trash/restore | GE-305, GE-309 | eligible rows' deletion metadata plus `AUDIT_EVENT` |
+
+## API operation inventory
+
+Each owning issue must add the HTTP method, final route, schemas, permission/location matrix, and error cases to OpenAPI. This inventory names required capabilities, not final wire shapes.
+
+| Group | Required operations | Owning tasks |
+| --- | --- | --- |
+| Staff identity and context | sign in, password change, refresh, sign out, current user, tenant/location choices | GE-101, GE-102 |
+| Tenant administration | users/memberships, roles and grants, locations, settings, permission catalog | GE-103, GE-104 |
+| Customer and vehicle | customer/contact search and CRUD, vehicle search and pre-delivery changes, association history/change | GE-201, GE-202, GE-210 |
+| Appointment | list/filter, detail, create, update, cancel, arrival conversion | GE-203, GE-205 |
+| Visit and handover | intake/walk-in, list/filter/detail, pickup/close/cancel, linked transfer, history | GE-205, GE-206, GE-208–GE-210 |
+| Capture and media | upload, confirmation, authorized preview/download, intake/operation links, void | GE-204, GE-207, GE-302, GE-308 |
+| Template and work | template revisions/publish, maintenance/free operations, checklist item changes, parts | GE-301, GE-306–GE-308 |
+| Audit and lifecycle | visit timeline, Admin audit filters/detail, amendment, trash list/detail/delete/restore | GE-303–GE-305, GE-211 |
+| Platform | MFA session, tenant provisioning, support-session lifecycle and audited read | GE-105–GE-107 |
+
+## Issue body template
+
+Use this English Markdown structure when creating each child issue; fill it from the matching task rather than referring only to the backlog.
+
+```md
+## Context
+GE-### — <task title>. Planning references: docs/PLAN.md, docs/FLOWS.md (F#), docs/ERD.md, docs/WORKFLOW.md, docs/TASKS.md.
+
+## Scope and acceptance
+- [ ] <copy every task subcheck, including DB/API/server/UI/test obligations>
+
+## Dependencies
+- GE-### / GitHub issue #... must be merged before this PR can merge.
+
+## Validation
+- Local commands and results: pending.
+- Required device, database, container, and documentation checks: pending or not applicable with reason.
+
+## Delivery
+- Branch: pending.
+- PR and CI/build evidence: pending.
+- Manager review, develop merge, and issue closure: pending.
+```
+
+The manager updates this file when an issue changes stage. A checkbox is checked only after the stated acceptance is verified; the issue's closure follows the merged PR and final `develop` checks. Do not create a release or claim a pilot is complete from a passing prototype or local-only test.
