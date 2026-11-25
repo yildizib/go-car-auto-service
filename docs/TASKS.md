@@ -63,7 +63,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-004 — Migrate customer and vehicle records
 
-**Dependencies:** GE-003. **Flows:** F3, F11. **Tracking:** Local QA passed; issue #4; branch `codex/feature/customer-vehicle-schema-4`; PR —; evidence: format, lint, 8 unit tests, build, npm audit 0, PostgreSQL migration/API integration 10 tests, Compose migration/repeat, 18 tables, ready 200; PR CI pending.
+**Dependencies:** GE-003. **Flows:** F3, F11. **Tracking:** PR/CI; issue #4; branch `codex/feature/customer-vehicle-schema-4`; PR #48; evidence: format, lint, 8 unit tests, build, npm audit 0, PostgreSQL migration/API integration 10 tests, Compose migration/repeat, 18 tables, ready 200; PR CI pending.
 
 - [x] Migrate `CUSTOMER`, `CUSTOMER_CONTACT`, `VEHICLE`, and `VEHICLE_CUSTOMER` with tenant FKs, lifecycle pairs, status checks, version, and current-association constraints.
 - [x] Add active VIN uniqueness, plate/name/phone search indexes, and history-safe references without enforcing plate uniqueness.
