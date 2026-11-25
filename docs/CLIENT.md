@@ -41,8 +41,9 @@ widgets as described in the [Material UI migration guide](https://docs.flutter.d
 ## Verification limits
 
 Both packages pass analysis; nine widget tests and five boundary regression
-tests pass. A local macOS build was attempted, but Xcode tried to write build
+tests pass. The hosted PR CI built an Android debug APK and both macOS desktop
+packages. A local macOS build was attempted, but Xcode tried to write build
 logs outside the project-only sandbox. Android, iOS, Linux, and Windows local
-builds and physical-device smoke tests have not been verified. Hosted Android
-and macOS CI results are pending. Side-by-side installation of the service and
-platform desktop packages also remains unverified.
+builds and physical-device smoke tests have not been verified. Side-by-side
+installation of the service and platform desktop packages also remains
+unverified.
