@@ -4,7 +4,7 @@ Status: V1 planning baseline. These are screen and state contracts, not implemen
 
 ## F1. Sign in and active location
 
-The Tenant Admin creates staff with a temporary password. First login forces a password change. A user with several tenant memberships chooses one; a user assigned to several locations chooses an active location. The active location stays visible in the app header.
+The Tenant Admin creates staff with a temporary password. First login forces a password change before tenant selection. Sign-in verifies the global user identity and records a globally scoped security event with the verified actor; an unknown identity failure uses the system actor. No tenant is guessed from a login name. A user with several tenant memberships then chooses one; a user assigned to several locations chooses an active location. Tenant-scoped actions require membership and location authorization again on the server. The active location stays visible in the app header.
 
 ```mermaid
 flowchart LR

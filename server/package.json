@@ -10,7 +10,8 @@
     "lint": "eslint src test",
     "test": "jest --coverage --runInBand",
     "test:integration": "jest --runInBand --config jest.integration.config.cjs",
-    "tenant-role:provision": "node dist/adapters/persistence/provision-tenant-role.js"
+    "tenant-role:provision": "node dist/adapters/persistence/provision-tenant-role.js",
+    "staff-auth-role:provision": "node dist/adapters/persistence/staff-auth/provision-staff-role.js"
   },
   "dependencies": {
     "@nestjs/common": "11.2.11",

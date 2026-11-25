@@ -8,6 +8,10 @@ export function configureOpenApi(app: INestApplication): void {
     .setDescription(
       "Only implemented operations are listed. Business operations are added by their owning issues.",
     )
+    .addBearerAuth(
+      { type: "http", scheme: "bearer", bearerFormat: "opaque" },
+      "staffAccess",
+    )
     .build();
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup("api/v1/openapi", app, document, {

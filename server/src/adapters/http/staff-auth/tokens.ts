@@ -1,0 +1,1 @@
+export const STAFF_AUTH_SERVICE = Symbol("STAFF_AUTH_SERVICE");

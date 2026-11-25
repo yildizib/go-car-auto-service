@@ -40,7 +40,8 @@ export class SecurityAudit {
       const identityRow = row.rows[0];
       if (
         (identityRow.kind === "tenant_user" &&
-          (tenantId === null || !identityRow.membership_id)) ||
+          tenantId !== null &&
+          !identityRow.membership_id) ||
         (identityRow.kind === "platform_admin" && tenantId !== null) ||
         (identityRow.kind === "system" && action !== "auth.failure")
       )

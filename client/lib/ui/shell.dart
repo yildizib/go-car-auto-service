@@ -2,9 +2,14 @@ import 'package:material_ui/material_ui.dart';
 import '../ui_service/shell_controller.dart';
 
 class Shell extends StatelessWidget {
-  const Shell({super.key, required this.controller, this.content});
+  const Shell(
+      {super.key,
+      required this.controller,
+      this.content,
+      this.signedOutContent});
   final ShellController controller;
   final Widget? content;
+  final Widget? signedOutContent;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -36,8 +41,8 @@ class Shell extends StatelessWidget {
             body: switch (controller.state) {
               ShellState.loading =>
                 const Center(child: CircularProgressIndicator()),
-              ShellState.signedOut =>
-                const Center(child: Text('Sign in is not available yet.')),
+              ShellState.signedOut => signedOutContent ??
+                  const Center(child: Text('Sign in is not available yet.')),
               ShellState.error =>
                 const Center(child: Text('Unable to load the session.')),
               ShellState.forbidden =>

@@ -1,5 +1,6 @@
 export interface AuthenticationAuditIdentity {
-  // Resolved by the trusted authentication flow, never supplied by a client.
+  // Resolved after credential verification by the trusted authentication flow,
+  // never supplied by a client. Null tenant means preselection/global identity.
   actorId: string;
   tenantId: string | null;
 }
