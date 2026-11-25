@@ -1,6 +1,6 @@
 # Screen flows
 
-Status: V1 planning baseline. These are screen and state contracts, not implemented screens. Every action is authorized again on the server. Mobile layouts use steps; desktop layouts may show adjacent panels without changing the flow. The server creates automatic event timestamps in UTC; clients send no local time for ordinary actions. APIs return UTC instants. The app displays them in its device-only time-zone setting, or the device zone when unset. Appointment entry sends a selected local date/time, IANA zone, and UTC offset; the service-location equivalent is shown prominently.
+Status: V1 planning baseline. These are screen and state contracts, not implemented screens. Every action is authorized again on the server. Mobile layouts use steps; desktop layouts may show adjacent panels without changing the flow. The server creates automatic event timestamps in UTC; clients send no event time for ordinary actions. APIs return UTC instants, which apps display in the device's local time. Appointment entry is the exception: it uses the service location's local date/time and IANA zone, with a UTC offset.
 
 ## F1. Sign in and active location
 
@@ -18,14 +18,14 @@ flowchart LR
 
 ## F2. Appointment
 
-The list has date, time-zone, and location filters. Its date defaults to "today" in the effective app zone, with a zone override for this list; server code converts the selected local day to a half-open UTC range. A new appointment needs contact name, phone, local date/time, selected IANA zone, and reason; plate is optional. The form defaults to the effective app zone and allows an override for this appointment. The app sends local date/time, zone ID, and selected UTC offset. Server code checks that the offset matches the zone at that local time, rejects nonexistent daylight-saving times, uses the chosen offset to resolve ambiguous times, and stores the calculated UTC instant plus selected zone ID. The API returns the UTC instant and zone ID, without a separate local timestamp. Show the service-location equivalent prominently, plus the effective app-zone equivalent and, when available, the customer's or primary contact's preferred-zone equivalent. Do not guess a customer zone from phone or language. Customer and vehicle master records may be linked now or resolved at arrival. Editing and cancellation create server-timed history and audit events.
+The list has location and date filters. Its date defaults to "today" at the selected service location; server code converts that local day to a half-open UTC range. A new appointment needs contact name, phone, local date/time at that location, and reason; plate is optional. The form shows the location's configured IANA zone. If a local hour occurs twice, the form asks which occurrence is intended. The app sends local date/time, zone ID, and UTC offset. Server code checks that the zone matches the location and the offset matches that local time, rejects nonexistent daylight-saving times, uses the offset to resolve ambiguous times, and stores the UTC instant plus a snapshot of the location zone. The API returns the UTC instant and zone ID. Appointment screens show the location-local time with a zone label. Customer and vehicle master records may be linked now or resolved at arrival. Editing and cancellation create server-timed history and audit events.
 
 ```mermaid
 flowchart LR
-  A["Appointment list: effective-zone day, optional zone override"] --> B["New appointment"]
-  B --> C["Contact, local time, booking zone, reason, optional plate"]
-  C --> D["Preview service-location time; send local time, zone, offset"]
-  D --> H["Server validates and stores UTC instant plus selected zone"]
+  A["Appointment list: service-location day"] --> B["New appointment"]
+  B --> C["Contact, location-local time, reason, optional plate"]
+  C --> D["Confirm location zone; send local time, zone, offset"]
+  D --> H["Server validates and stores UTC instant plus location zone"]
   H --> E{"Next action"}
   E -->|Edit or cancel| F["Update with history"]
   E -->|Vehicle arrived| G["Start intake"]
@@ -33,7 +33,7 @@ flowchart LR
 
 ## F3. Find or create customer and vehicle
 
-Search covers the current tenant across locations. Show possible duplicate customers/vehicles, but do not auto-merge them. A customer is an individual or organization. An organization requires a primary contact. Customer and contact time-zone preferences are optional and explicit. A vehicle has one current primary customer, with earlier associations retained.
+Search covers the current tenant across locations. Show possible duplicate customers/vehicles, but do not auto-merge them. A customer is an individual or organization. An organization requires a primary contact. A vehicle has one current primary customer, with earlier associations retained.
 
 ```mermaid
 flowchart LR
@@ -129,7 +129,7 @@ flowchart LR
 
 ## F10. Pickup, closure, and cancellation
 
-The default Chief and Tenant Admin roles can close/cancel. Closure needs a result summary, reasons for pending checklist items, and the pickup person's name. The delivering staff member and UTC instant come from the authenticated server operation and server application clock; the client sends no event time. The client shows the returned UTC instant in its effective zone. Cancellation needs a reason and has no pickup event. A closed visit is read-only.
+The default Chief and Tenant Admin roles can close/cancel. Closure needs a result summary, reasons for pending checklist items, and the pickup person's name. The delivering staff member and UTC instant come from the authenticated server operation and server application clock; the client sends no event time. The client shows the returned UTC instant in the device's local time. Cancellation needs a reason and has no pickup event. A closed visit is read-only.
 
 ```mermaid
 flowchart LR
@@ -194,7 +194,7 @@ flowchart LR
 
 ## F15. View audit
 
-Tenant Admin filters their own tenant's audit by time, actor, location, record, or action. The detail shows old/new values, reason, and request ID where relevant. Filtering uses UTC ranges derived from dates in the effective app zone; displayed event times use that zone. Appointment day lists also default to the effective app zone but allow a list-specific zone override. Ordinary business reads are not audited; platform support reads are.
+Tenant Admin filters their own tenant's audit by time, actor, location, record, or action. The detail shows old/new values, reason, and request ID where relevant. Event times are returned in UTC and shown in the device's local time. Ordinary business reads are not audited; platform support reads are.
 
 ```mermaid
 flowchart LR
@@ -215,19 +215,4 @@ flowchart LR
   C -->|Support| E["Tenant, reason, expiry"]
   E --> F["Read-only support session"]
   F --> G["Audit every read"]
-```
-
-## F17. App time-zone setting
-
-The time-zone setting belongs to this app installation, not the user account or tenant. By default the app follows the device zone. A user may select an IANA zone and preview a sample UTC instant before saving. Changing or resetting this setting immediately re-renders UTC event times and recalculates the default "today" filter; it does not change stored appointments or the zone selected for an existing booking. The appointment form and list can still override their zones for a single booking or list view.
-
-```mermaid
-flowchart LR
-  A["App settings"] --> B["Time zone"]
-  B --> C{"Display choice"}
-  C -->|Follow device| D["Use current device zone"]
-  C -->|Choose zone| E["Select IANA zone and preview time"]
-  D --> F["Save on this device"]
-  E --> F
-  F --> G["Re-render times and recalculate today"]
 ```
