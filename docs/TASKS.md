@@ -63,7 +63,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-004 — Migrate customer and vehicle records
 
-**Dependencies:** GE-003. **Flows:** F3, F11. **Tracking:** PR/CI; issue #4; branch `codex/feature/customer-vehicle-schema-4`; PR #48; evidence: format, lint, 8 unit tests, build, npm audit 0, PostgreSQL migration/API integration 10 tests, Compose migration/repeat, 18 tables, ready 200; PR CI pending.
+**Dependencies:** GE-003. **Flows:** F3, F11. **Tracking:** Closed; issue #4; branch `codex/feature/customer-vehicle-schema-4`; PR #48 merged into `develop` (`4a342e6`); evidence: format, lint, 8 unit tests, build, npm audit 0, PostgreSQL migration/API integration 10 tests, Compose migration/repeat, 18 tables, ready 200, PR CI passed.
 
 - [x] Migrate `CUSTOMER`, `CUSTOMER_CONTACT`, `VEHICLE`, and `VEHICLE_CUSTOMER` with tenant FKs, lifecycle pairs, status checks, version, and current-association constraints.
 - [x] Add active VIN uniqueness, plate/name/phone search indexes, and history-safe references without enforcing plate uniqueness.
@@ -72,12 +72,12 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-005 — Migrate appointments, visits, and handovers
 
-**Dependencies:** GE-004. **Flows:** F2, F5, F6, F10. **Tracking:** Planned; issue #5; branch —; PR —; evidence —.
+**Dependencies:** GE-004. **Flows:** F2, F5, F6, F10. **Tracking:** PR/CI; issue #5; branch `codex/feature/visit-schema-5`; PR #49; evidence: format, lint, 8 unit tests, build, npm audit 0, PostgreSQL migration/API integration 12 tests, Compose migration/repeat, 21 tables, ready 200; PR CI pending.
 
-- [ ] Migrate `APPOINTMENT`, `SERVICE_VISIT`, and `VISIT_HANDOVER` with tenant/location/customer/vehicle references and server-owned lifecycle fields.
-- [ ] Add unique non-null appointment-to-visit and visit/kind handover constraints; preserve immutable visit location and `closed_at` rules.
-- [ ] Add appointment/visit filtering indexes and version/state checks, including transfer and conditional reason fields from the ERD.
-- [ ] Test duplicate conversion/handovers, cross-tenant links, closed/canceled states, and migration recovery.
+- [x] Migrate `APPOINTMENT`, `SERVICE_VISIT`, and `VISIT_HANDOVER` with tenant/location/customer/vehicle references and server-owned lifecycle fields.
+- [x] Add unique non-null appointment-to-visit and visit/kind handover constraints; preserve immutable visit location and `closed_at` rules.
+- [x] Add appointment/visit filtering indexes and version/state checks, including transfer and conditional reason fields from the ERD.
+- [x] Test duplicate conversion/handovers, cross-tenant links, closed/canceled states, and migration recovery.
 
 ### GE-006 — Migrate templates, service work, and media metadata
 
