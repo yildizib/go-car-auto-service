@@ -147,7 +147,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-101 — Deliver staff sign-in, sessions, and first-login password change
 
-**Dependencies:** GE-012. **Flows:** F1. **Tracking:** PR/CI; issue #13; branch `codex/feature/staff-auth-13`; PR #58; baseline `f96a392`; evidence: server format/lint/build, 22 unit tests with 99.2% line and 96.82% branch coverage, 43 PostgreSQL/HTTP integration tests, npm audit 0, non-root Docker image and Compose startup/health/unknown-account 401, Flutter format/analyze, 17 tests, six layer-boundary tests, both macOS debug builds, and documentation links/Mermaid. Local Android build and physical-device/OS secure-store smoke remain unverified; Android/macOS PR CI must pass before merge.
+**Dependencies:** GE-012. **Flows:** F1. **Tracking:** Closed; issue #13; branch `codex/feature/staff-auth-13`; PR #58 merged; develop `c3ea135` verified by Server, Client (Android/macOS), and Documentation CI. Local server, PostgreSQL/HTTP, client, container, and documentation checks passed; physical-device and OS secure-store smoke remain unverified.
 
 - [x] Use `APP_USER`, `AUTH_SESSION`, `TENANT_MEMBERSHIP`, and `ACTOR`; store password/refresh-token hashes, enforce temporary-password expiry and mandatory first-login change, and support session revocation.
 - [x] Define session sign-in, password-change, refresh, sign-out, and current-user API operations in OpenAPI with validation and failure responses; audit sign-ins/security events without exposing secrets.
@@ -183,7 +183,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-105 — Deliver separate platform identity and MFA
 
-**Dependencies:** GE-012. **Flows:** F16. **Tracking:** In progress; issue #17; branch `codex/feature/platform-mfa-17`; PR —; baseline `f96a392`; evidence pending.
+**Dependencies:** GE-012. **Flows:** F16. **Tracking:** Local QA passed; issue #17; branch `codex/feature/platform-mfa-17`; PR —; baseline `c3ea135`. Server format/lint/build, 31 unit tests with 97.85% line and 89.8% branch coverage, 60 PostgreSQL/HTTP integration tests, dependency audit with zero findings, non-root Docker image and healthy Compose startup, Flutter format/analyze, 23 tests, layer checks, and documentation links/45 Mermaid diagrams passed. The local macOS build and physical keychain/device smoke remain unverified within the project-only cache boundary; PR CI must build Android and the platform/service desktop packages before merge.
 
 - [ ] Use `PLATFORM_ADMIN`, `PLATFORM_SESSION`, and platform `ACTOR` through a separate authentication/authorization path; require strong MFA and revocable sessions.
 - [ ] Define platform sign-in, MFA challenge/verify, refresh, sign-out, and current-admin API operations; keep platform rights out of tenant `ROLE_PERMISSION`.
@@ -466,7 +466,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 | F13 templates | GE-301 | `CHECKLIST_TEMPLATE`, `TEMPLATE_REVISION`, `TEMPLATE_ITEM` |
 | F14 tenant administration | GE-103, GE-104 | membership, role, permission, location, and tenant tables |
 | F15 audit | GE-010, GE-303, GE-304 | `AUDIT_EVENT` |
-| F16 platform | GE-105, GE-106, GE-107 | `PLATFORM_ADMIN`, `PLATFORM_SESSION`, `SUPPORT_SESSION`, `TENANT` |
+| F16 platform | GE-105, GE-106, GE-107 | `PLATFORM_ADMIN`, `PLATFORM_SESSION`, `PLATFORM_MFA_CHALLENGE`, `PLATFORM_AUTH_RATE_LIMIT`, `SUPPORT_SESSION`, `TENANT` |
 | F17 trash/restore | GE-305, GE-309 | eligible rows' deletion metadata plus `AUDIT_EVENT` |
 
 ## API operation inventory

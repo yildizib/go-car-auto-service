@@ -6,10 +6,12 @@ class Shell extends StatelessWidget {
       {super.key,
       required this.controller,
       this.content,
-      this.signedOutContent});
+      this.signedOutContent,
+      this.onPlatformSignOut});
   final ShellController controller;
   final Widget? content;
   final Widget? signedOutContent;
+  final VoidCallback? onPlatformSignOut;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -20,6 +22,16 @@ class Shell extends StatelessWidget {
           return Scaffold(
             appBar: AppBar(
               title: Text(title),
+              actions: controller.isPlatform &&
+                      controller.hasSession &&
+                      onPlatformSignOut != null
+                  ? [
+                      IconButton(
+                          onPressed: onPlatformSignOut,
+                          tooltip: 'Sign out',
+                          icon: const Icon(Icons.logout))
+                    ]
+                  : null,
               bottom: controller.hasSession && !controller.isPlatform
                   ? PreferredSize(
                       preferredSize: Size.fromHeight(

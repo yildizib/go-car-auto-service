@@ -1,6 +1,7 @@
 import { DynamicModule, Module, OnApplicationShutdown } from "@nestjs/common";
 import { Pool } from "pg";
 import { HealthController } from "./adapters/http/health.controller";
+import { PlatformAuthModule } from "./adapters/http/platform-auth/platform-auth.module";
 import { StaffAuthModule } from "./adapters/http/staff-auth/module";
 import { createPool } from "./adapters/persistence/create-pool";
 import { PostgresHealth } from "./adapters/persistence/postgres-health";
@@ -33,11 +34,33 @@ export class AppModule {
   static withStaffAuth(
     service: StaffAuthService,
     authPool: Pool,
+    platform: {
+      pool: Pool;
+      role: string;
+      mfaKey: Buffer;
+      rateKey: Buffer;
+      trustedProxies: string;
+    },
   ): DynamicModule {
     return {
       module: AppModule,
-      imports: [StaffAuthModule.register(service)],
+      imports: [
+        StaffAuthModule.register(service),
+        PlatformAuthModule.register(
+          platform.pool,
+          platform.role,
+          platform.mfaKey,
+          platform.rateKey,
+          platform.trustedProxies,
+        ),
+      ],
       providers: [
+        {
+          provide: "PLATFORM_AUTH_POOL_SHUTDOWN",
+          useValue: {
+            onApplicationShutdown: () => platform.pool.end(),
+          } satisfies OnApplicationShutdown,
+        },
         {
           provide: "STAFF_AUTH_POOL_SHUTDOWN",
           useValue: {

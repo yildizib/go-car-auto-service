@@ -2,16 +2,21 @@ import 'package:flutter/widgets.dart';
 import 'core/context.dart';
 import 'core/platform_context.dart';
 import 'facade/platform_session_facade.dart';
+import 'facade/platform_auth_facade.dart';
+import 'facade/platform_auth_transport.dart';
+import 'facade/platform_secure_store.dart';
 import 'facade/session_facade.dart';
 import 'facade/staff_auth_facade.dart';
 import 'facade/staff_auth_transport.dart';
 import 'facade/staff_secure_store.dart';
 import 'service/platform_session_service.dart';
+import 'service/platform_auth_service.dart';
 import 'service/session_service.dart';
 import 'service/staff_auth_service.dart';
 import 'ui/app.dart';
 import 'ui_service/shell_controller.dart';
 import 'ui_service/staff_auth_controller.dart';
+import 'ui_service/platform_auth_controller.dart';
 
 // There is no identity integration yet; never invent an authenticated session.
 class UnavailableSession implements SessionFacade {
@@ -26,11 +31,27 @@ class UnavailablePlatformSession implements PlatformSessionFacade {
 
 void startApp({required bool platform}) {
   WidgetsFlutterBinding.ensureInitialized();
+  const platformBase =
+      String.fromEnvironment('GO_ELECTRIC_PLATFORM_API_BASE_URL');
+  const platformLoopback =
+      bool.fromEnvironment('GO_ELECTRIC_ALLOW_HTTP_LOOPBACK');
+  PlatformAuthFacade? platformFacade;
+  if (platform && platformBase.isNotEmpty) {
+    platformFacade = PlatformAuthFacade(
+        PlatformHttpTransport(Uri.parse(platformBase),
+            allowInsecureLoopback: platformLoopback),
+        const SecurePlatformCredentialStore(
+            OsPlatformSecureBackend.production()));
+  }
   final controller = platform
-      ? ShellController.platform(
-          PlatformSessionService(UnavailablePlatformSession()))
+      ? ShellController.platform(PlatformSessionService(
+          platformFacade ?? UnavailablePlatformSession()))
       : ShellController.service(SessionService(UnavailableSession()));
   controller.load();
+  final platformAuth = platformFacade == null
+      ? null
+      : PlatformAuthController(PlatformAuthService(platformFacade),
+          onSessionChanged: controller.load);
   StaffAuthController? staffAuth;
   if (!platform) {
     const apiBase = String.fromEnvironment('GO_ELECTRIC_API_BASE_URL');
@@ -46,5 +67,8 @@ void startApp({required bool platform}) {
       staffAuth.resume();
     }
   }
-  runApp(FoundationApp(controller: controller, staffAuth: staffAuth));
+  runApp(FoundationApp(
+      controller: controller,
+      staffAuth: staffAuth,
+      platformAuth: platformAuth));
 }
