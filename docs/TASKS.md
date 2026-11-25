@@ -14,14 +14,15 @@ The repository structure is `server/` for NestJS modules (domain, use cases/port
 - Three agents may work at once only on ready issues with disjoint ownership. They start from the same merged `develop` baseline. Merge ready PRs in dependency order, one at a time; after each merge, rebase or update remaining branches on the new `develop` and rerun relevant checks. Shared manifests, root module registration, permission seed, migration ordering, CI configuration, and common API contracts have one integration owner at a time. Do not merge a domain write path before its tenant authorization, RLS, and audit coverage are verified.
 - Track each task as `Planned`, `Ready`, `In progress`, `Local QA passed`, `PR/CI`, `Merged`, `Closed`, or `Blocked: <reason>`. The checkbox and `Tracking` line are the source of progress truth. Record test commands/results and PR links there when they exist. A blocked or unverified check stays visible; `Merged` and `Closed` are distinct stages.
 - For every API subtask, publish the `/api/v1` OpenAPI operation with its HTTP method and route, request and response schema, decimal-string IDs, UTC timestamps, authorization and location rule, validation errors, `409` version conflict where applicable, and forbidden/not-found behavior. The resource/action inventory below is required work, not a frozen route spelling or wire schema.
+- Every future server task must use TypeORM entities and transaction-bound repositories or QueryBuilder for ordinary data access. Every tenant query uses the same role-scoped QueryRunner transaction and EntityManager after context is set once; global managers/repositories are forbidden. PostgreSQL RLS remains mandatory. Each server PR runs architecture and relevant isolation, concurrency, rollback and pooled-context tests and updates the minimal parameterized SQL exception register in [SQL-EXCEPTIONS.md](SQL-EXCEPTIONS.md).
 - For every tenant write, use the authenticated actor and server UTC clock, a transaction, optimistic version checks, composite tenant keys, RLS transaction context, and the single database audit mechanism. Reject client-supplied lifecycle actors/times. New table migrations must add applicable RLS, audit trigger, indexes, and rollback or forward-fix verification before the feature PR merges.
 
 ## Parallel work plan and merge gates
 
 | Gate | Agent A | Agent B | Agent C | Merge condition |
 | --- | --- | --- | --- | --- |
-| Foundation | Shared foundation tasks GE-001–GE-012 are owned and merged in dependency order; other agents may review contracts or prepare isolated UI/test work | — | — | Schema migration order in ERD, tenant isolation, permission checks, and audit foundations pass before domain writes |
-| Wave 1 | GE-101 then GE-102: staff identity and active tenant/location | GE-105: separate platform identity and MFA | GE-302: private media storage port | Start after GE-012 from the same merged baseline; each issue has its own branch, shared files have one integration owner, and merges are serial |
+| Foundation | Shared foundation tasks GE-001–GE-015 are owned and merged in dependency order; other agents may review contracts or prepare isolated UI/test work | — | — | Schema migration order in ERD, tenant isolation, permission checks, and audit foundations pass before domain writes |
+| Wave 1 | GE-101, then GE-013–GE-015, then GE-102: staff identity, TypeORM transition, and active tenant/location | GE-105: separate platform identity and MFA | GE-302: private media storage port | GE-105 and GE-302 are merged; GE-102 waits for GE-015. Each issue has its own branch, shared files have one integration owner, and merges are serial |
 | Wave 2 | GE-103–GE-104, then GE-106–GE-107 when ready: tenant and platform administration | GE-201–GE-203: customers, vehicles, appointments | GE-301, then GE-304 when ready: templates and audit inspection | Customer and template endpoints wait for GE-102's authenticated tenant context; revalidate each PR after intervening merges |
 | Wave 3 | GE-108–GE-109: shared client language/accessibility and prototype parity | GE-210, then GE-208–GE-209 and GE-211 when work dependencies merge | GE-303, GE-306–GE-309, GE-305: timeline, operations, trash | Integrate visit/work dependencies serially; no cross-branch edits to shared contracts |
 | Final | GE-401–GE-404: full QA, operations, pilot, and backlog closure | Review/support | Review/support | All feature PRs merged and checks green before pilot readiness is marked complete |
@@ -143,6 +144,31 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 - [x] Verify schema, RLS, permissions, and audit together before allowing domain write PRs to merge. Record shared-file ownership and the current merged `develop` baseline for all three lanes.
 - [x] Acceptance: a failing security, build, or contract check blocks a PR; the manager can see each issue's evidence and merge readiness.
 
+### GE-013 — Establish role-scoped TypeORM transaction context
+
+**Dependencies:** GE-012, GE-101, GE-105, GE-302. **Flows:** all tenant flows. **Tracking:** Local QA passed; issue #61; branch `codex/feature/typeorm-rls-61`; PR —; baseline `c22bbbf`. Server format/lint/build, 42 unit tests with 97.08% line and 89.36% branch coverage, 80 PostgreSQL/HTTP integration tests, dependency audit with zero findings, non-root Docker/Compose startup, actual provisioned API and worker TypeORM role checks, and 19 Markdown/45 Mermaid checks passed. Existing `pg` runtime adapters remain transitional for GE-015; PR and merged-commit CI are pending.
+
+- [ ] Establish role-scoped TypeORM DataSources and a QueryRunner transaction that sets authenticated tenant, actor, request and write context once before data access, and supplies the same EntityManager to all operations. Keep tenant and privileged roles separate and preserve database RLS.
+- [ ] Use a representative TypeORM entity and transaction-bound repository to prove normal reads/writes pass through the scoped EntityManager; keep existing runtime adapters as explicit transitional work for GE-015.
+- [ ] Reject global manager/repository use for tenant work; guarantee commit, rollback and release without leaking context between pooled requests. Verify cleanup or eviction of connections poisoned by session-level settings after success and failure; fail closed if cleanup cannot be proven, without relying on private TypeORM driver internals. Keep PostgreSQL-specific native SQL minimal, parameterized and documented.
+- [ ] Test non-owner roles, two-tenant concurrent reads and writes, missing and forged context, direct repository isolation, audit/rollback, and pooled-connection reuse after success and failure. Run existing security, migration and HTTP regression gates.
+
+### GE-014 — Map the existing schema to TypeORM entities
+
+**Dependencies:** GE-013. **Flows:** all. **Tracking:** Planned; issue #62; branch —; PR —; evidence —.
+
+- [ ] Map all existing database structures to TypeORM entities, preserving schema names, composite keys, lossless bigint strings, constraints and lifecycle metadata; keep schema synchronization disabled and migrations authoritative.
+- [ ] Register the entities with GE-013's role-separated DataSources and expose repository factories only through the scoped EntityManager; avoid unsafe cascades, lazy transaction escape, and global repositories.
+- [ ] Test mapping fidelity against the complete migrated schema, large-ID round trips, representative repository access under RLS and audit, historical upgrades, and absence of automatic schema mutation. Runtime adapter conversion remains GE-015.
+
+### GE-015 — Convert existing persistence adapters to scoped repositories
+
+**Dependencies:** GE-013, GE-014. **Flows:** all. **Tracking:** Planned; issue #63; branch —; PR —; evidence —.
+
+- [ ] Convert ordinary staff-authentication, platform-authentication, permission, audit, and media catalog/worker reads and writes to GE-014 entities and role-scoped TypeORM repositories or QueryBuilder; keep domain/application rules behind ports and preserve public API contracts.
+- [ ] Enforce the architecture boundary so runtime adapters use the GE-013 transaction EntityManager, with no global repository or second connection. For each retained PostgreSQL-specific operation, record why ORM cannot safely express it in [SQL-EXCEPTIONS.md](SQL-EXCEPTIONS.md), parameterize it, and test its security or concurrency invariant.
+- [ ] Run full server coverage, PostgreSQL migration/RLS/audit and role tests, HTTP contract, session/MFA replay and lock-wait expiry, permission revocation, media reconciliation, concurrency/rollback, and container/Compose checks; prove no pooled tenant context leak or global repository bypass. GE-102 must rebase and repeat relevant QA before merge.
+
 ## Epic A — Identity, tenant administration, and platform access
 
 ### GE-101 — Deliver staff sign-in, sessions, and first-login password change
@@ -156,8 +182,9 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-102 — Deliver tenant and active-location selection
 
-**Dependencies:** GE-101. **Flows:** F1, F6. **Tracking:** Planned; issue #14; branch —; PR —; evidence —.
+**Dependencies:** GE-101, GE-015. **Flows:** F1, F6. **Tracking:** In progress; issue #14; branch `codex/feature/tenant-location-selection-14`; PR —. A checkpoint exists; rebase and repeat local QA after GE-015 merges before opening a PR.
 
+- [ ] Adapt the checkpoint to the GE-015 TypeORM transaction and repository boundary, preserving authenticated context proof, role separation, RLS and revocation checks; rerun its integration and client QA after rebasing.
 - [ ] Use tenant membership and active `MEMBERSHIP_LOCATION` grants to list only the caller's tenants and locations; enforce server-side location on every ordinary write.
 - [ ] Define selection/context and permitted-location read operations in OpenAPI; reject stale, inactive, or unassigned selections.
 - [ ] Build the tenant chooser, location chooser, and persistent visible location header; re-evaluate selection after grant changes.
@@ -340,12 +367,12 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-302 — Deliver the private media storage port
 
-**Dependencies:** GE-012. **Flows:** F4, F5, F9. **Tracking:** Local QA passed on merged GE-105 `f87a298`; issue #26; branch `codex/feature/private-media-port-26`; PR —. Server format/lint/build, 41 unit tests with 97.08% line and 89.36% branch coverage, 70 PostgreSQL integration tests, zero dependency-audit findings, non-root Docker/Compose startup, restricted reconciliation, two-container shared-volume access, and 18 Markdown/45 Mermaid checks passed. HTTP upload/download integration belongs to GE-207 and GE-308; PR CI remains pending.
+**Dependencies:** GE-012. **Flows:** F4, F5, F9. **Tracking:** Closed; issue #26; branch `codex/feature/private-media-port-26`; PR #60 merged into `develop` (`c22bbbf`); CI passed. Server format/lint/build, 41 unit tests with 97.08% line and 89.36% branch coverage, 70 PostgreSQL integration tests, zero dependency-audit findings, non-root Docker/Compose startup, restricted reconciliation, two-container shared-volume access, and 18 Markdown/45 Mermaid checks passed. HTTP upload/download integration belongs to GE-207 and GE-308.
 
-- [ ] Define storage port and private shared externally mounted HDD adapter using opaque keys; keep an S3-compatible adapter seam without implementing the later adapter.
-- [ ] Validate MIME/size/content, checksum and metadata, access authorization, upload failure recovery, and reconciliation of orphaned file/DB state.
-- [ ] Define the common media upload/download contract for owning feature APIs; no public path or machine-specific mount location appears in responses or logs.
-- [ ] Test two stateless API instances sharing media, failed DB commit cleanup, forbidden download, missing file, and non-root mount access.
+- [x] Define storage port and private shared externally mounted HDD adapter using opaque keys; keep an S3-compatible adapter seam without implementing the later adapter.
+- [x] Validate MIME/size/content, checksum and metadata, access authorization, upload failure recovery, and reconciliation of orphaned file/DB state.
+- [x] Define the common media upload/download contract for owning feature APIs; no public path or machine-specific mount location appears in responses or logs.
+- [x] Test two stateless API instances sharing media, failed DB commit cleanup, forbidden download, missing file, and non-root mount access.
 
 ### GE-303 — Deliver permission-filtered audit timeline
 
