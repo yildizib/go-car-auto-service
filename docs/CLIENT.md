@@ -48,7 +48,7 @@ widgets as described in the [Material UI migration guide](https://docs.flutter.d
 ## Verification limits
 
 The staff sign-in change passes local Flutter analysis, 17 tests, six boundary
-regression tests, and a macOS service debug build. Android, iOS, Linux, and
+regression tests, and both macOS debug builds. Android, iOS, Linux, and
 Windows local builds and physical-device smoke tests remain unverified; the
 Android and macOS CI builds are required on the PR. Linux secure storage needs
 libsecret and a running Secret Service; real operating-system Keychain/Secret
