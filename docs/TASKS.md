@@ -53,7 +53,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-003 — Establish migration conventions and identity schema
 
-**Dependencies:** GE-001. **Flows:** all. **Tracking:** Local QA passed; issue #3; branch `codex/feature/identity-schema-3`; PR —; evidence: format, lint, 8 unit tests, build, npm audit 0, PostgreSQL migration/API integration 5 tests, Compose migration/repeat, 14 tables, ready 200; PR CI pending.
+**Dependencies:** GE-001. **Flows:** all. **Tracking:** PR/CI; issue #3; branch `codex/feature/identity-schema-3`; PR #47; evidence: format, lint, 8 unit tests, build, npm audit 0, PostgreSQL migration/API integration 5 tests, Compose migration/repeat, 14 tables, ready 200; PR CI pending.
 
 - [x] Establish versioned TypeORM migration naming and ordering, upgrade and rollback or forward-fix rules, and a single migration integration owner.
 - [x] Migrate `ACTOR`, `TENANT`, `LOCATION`, `APP_USER`, `AUTH_SESSION`, `TENANT_MEMBERSHIP`, `MEMBERSHIP_LOCATION`, `TENANT_ROLE`, `MEMBERSHIP_ROLE`, `PERMISSION_DEFINITION`, `ROLE_PERMISSION`, `PLATFORM_ADMIN`, `PLATFORM_SESSION`, and `SUPPORT_SESSION`.
