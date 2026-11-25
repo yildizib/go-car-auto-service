@@ -108,7 +108,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-009 — Implement the permission catalog and protected grants
 
-**Dependencies:** GE-003, GE-008, GE-010. **Flows:** F1, F6, F14, F16, F17. **Tracking:** Local QA passed; issue #9; branch `codex/feature/permission-catalog-9`; PR —; evidence: format, lint, 10 unit tests with 100% current domain/use-case coverage, clean build, 29 PostgreSQL/HTTP integration tests including nonowner two-tenant grants, existing-tenant default-role upgrade, active protected-admin invariant, concurrency and audit actions, npm audit 0, Compose migration/repeat with 36 catalog keys, narrow role function grant and ready 200; PR CI pending.
+**Dependencies:** GE-003, GE-008, GE-010. **Flows:** F1, F6, F14, F16, F17. **Tracking:** PR/CI; issue #9; branch `codex/feature/permission-catalog-9`; PR #55; evidence: format, lint, 10 unit tests with 100% current domain/use-case coverage, clean build, 29 PostgreSQL/HTTP integration tests including nonowner two-tenant grants, existing-tenant default-role upgrade, active protected-admin invariant, concurrency and audit actions, npm audit 0, Compose migration/repeat with 36 catalog keys, narrow role function grant and ready 200; PR CI pending.
 
 - [x] Seed the fixed, versioned ERD permission keys and default Reception, Technician, Chief, and protected Tenant Admin grants; authorize by keys and object state, never role name or client navigation. Platform provisioning wires the internal seeding helper in GE-105.
 - [x] Implement tenant-scoped role, membership, and location grants with stable tuple uniqueness and audited grant/revoke/regrant on the same row; keep revoked grants outside general trash.
