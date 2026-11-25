@@ -117,7 +117,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-010 — Implement the canonical audit write path
 
-**Dependencies:** GE-007, GE-008. **Flows:** F6, F12, F15, F17 and every write flow. **Tracking:** Local QA passed; issue #10; branch `codex/feature/audit-write-path-10`; PR —; evidence: format, CJS Prettier, lint, 8 unit tests with 100% current core coverage, build, 21 PostgreSQL/HTTP integration tests including real tenant role writes, auth scope, support expiry under lock, redaction, and server time, npm audit 0, Compose migration/repeat with 30 audit triggers, restricted tenant role and ready 200; PR CI pending.
+**Dependencies:** GE-007, GE-008. **Flows:** F6, F12, F15, F17 and every write flow. **Tracking:** PR/CI; issue #10; branch `codex/feature/audit-write-path-10`; PR #54; evidence: format, CJS Prettier, lint, 8 unit tests with 100% current core coverage, build, 21 PostgreSQL/HTTP integration tests including real tenant role writes, auth scope, support expiry under lock, redaction, and server time, npm audit 0, Compose migration/repeat with 30 audit triggers, restricted tenant role and ready 200; PR CI pending.
 
 - [x] Add database triggers for successful row INSERT/UPDATE/DELETE, including grant changes, publication, soft deletion, and restoration; exclude `AUDIT_EVENT` recursion and prohibit audit update/delete.
 - [x] Populate tenant, actor snapshot, request UUID, subject, visit/location grouping, reason, before/after, and server UTC time from transaction context; redact hashes, tokens, and secrets.
