@@ -21,8 +21,8 @@ The repository structure is `server/` for NestJS modules (domain, use cases/port
 
 | Gate | Agent A | Agent B | Agent C | Merge condition |
 | --- | --- | --- | --- | --- |
-| Foundation | Shared foundation tasks GE-001–GE-020 are owned and merged in dependency order; other agents may review contracts or prepare isolated UI/test work | — | — | Schema migration order in ERD, tenant isolation, permission checks, and audit foundations pass before domain writes |
-| Wave 1 | GE-101, then GE-013, parallel GE-014/GE-016/GE-017, parallel GE-018/GE-019/GE-020, GE-015, and GE-102: staff identity, TypeORM transition, and active tenant/location | GE-105: separate platform identity and MFA | GE-302: private media storage port | GE-105 and GE-302 are merged; GE-102 waits for GE-015. Each issue has its own branch, shared files have one integration owner, and merges are serial |
+| Foundation | Shared foundation tasks GE-001–GE-021 are owned and merged in dependency order; other agents may review contracts or prepare isolated UI/test work | — | — | Schema migration order in ERD, tenant isolation, permission checks, and audit foundations pass before domain writes |
+| Wave 1 | GE-101, then GE-013, parallel GE-014/GE-016/GE-017, parallel GE-018/GE-019/GE-020 and GE-021, GE-015, and GE-102: staff identity, TypeORM transition, and active tenant/location | GE-105: separate platform identity and MFA | GE-302: private media storage port | GE-105 and GE-302 are merged; GE-102 waits for GE-015. Each issue has its own branch, shared files have one integration owner, and merges are serial |
 | Wave 2 | GE-103–GE-104, then GE-106–GE-107 when ready: tenant and platform administration | GE-201–GE-203: customers, vehicles, appointments | GE-301, then GE-304 when ready: templates and audit inspection | Customer and template endpoints wait for GE-102's authenticated tenant context; revalidate each PR after intervening merges |
 | Wave 3 | GE-108–GE-109: shared client language/accessibility and prototype parity | GE-210, then GE-208–GE-209 and GE-211 when work dependencies merge | GE-303, GE-306–GE-309, GE-305: timeline, operations, trash | Integrate visit/work dependencies serially; no cross-branch edits to shared contracts |
 | Final | GE-401–GE-404: full QA, operations, pilot, and backlog closure | Review/support | Review/support | All feature PRs merged and checks green before pilot readiness is marked complete |
@@ -164,16 +164,16 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-016 — Map customer, vehicle, appointment and visit entities
 
-**Dependencies:** GE-013. **Flows:** F2–F6, F10–F12. **Tracking:** Local QA passed after rebase onto `c4f48ca`; issue #65; branch `codex/feature/customer-visit-entities-65`; PR —. Server format/lint/build, 42 unit tests with 97.08% line and 89.36% branch coverage, 90 PostgreSQL/HTTP integration tests, zero dependency-audit findings, non-root Docker image build, and 19 Markdown/45 Mermaid checks passed. PR and merged-commit CI remain pending.
+**Dependencies:** GE-013. **Flows:** F2–F6, F10–F12. **Tracking:** Closed; issue #65; branch `codex/feature/customer-visit-entities-65`; PR #71 merged into `develop` (`c498507`); merged Server, Client (Android and macOS), and Documentation CI passed; issue #65 closed. Server format/lint/build, 42 unit tests with 97.08% line and 89.36% branch coverage, 90 PostgreSQL/HTTP integration tests, zero dependency-audit findings, non-root Docker image build, and 19 Markdown/45 Mermaid checks passed.
 
-- [ ] Map `customer`, `customer_contact`, `vehicle`, `vehicle_customer`, `appointment`, `service_visit`, and `visit_handover` to TypeORM entities with lossless bigint strings, UTC instants, lifecycle metadata and exact migrated column/default/nullability types.
-- [ ] Preserve composite tenant foreign keys, partial uniqueness and history rules in migrations; use safe scalar references or relations without cascades, lazy loading, automatic soft deletion, or schema synchronization. GE-015 owns shared registration.
-- [ ] Test clean and historical migration parity, large-ID scoped repository writes/reads, two-tenant RLS, audit rollback, constraint/index retention, and absence of automatic schema mutation.
-- [ ] Pass server format/lint, domain/application coverage, PostgreSQL integration, production/container builds, dependency audit and documentation checks; record any justified native SQL exception.
+- [x] Map `customer`, `customer_contact`, `vehicle`, `vehicle_customer`, `appointment`, `service_visit`, and `visit_handover` to TypeORM entities with lossless bigint strings, UTC instants, lifecycle metadata and exact migrated column/default/nullability types.
+- [x] Preserve composite tenant foreign keys, partial uniqueness and history rules in migrations; use safe scalar references or relations without cascades, lazy loading, automatic soft deletion, or schema synchronization. GE-015 owns shared registration.
+- [x] Test clean and historical migration parity, large-ID scoped repository writes/reads, two-tenant RLS, audit rollback, constraint/index retention, and absence of automatic schema mutation.
+- [x] Pass server format/lint, domain/application coverage, PostgreSQL integration, production/container builds, dependency audit and documentation checks; record any justified native SQL exception.
 
 ### GE-017 — Map work, media and audit entities
 
-**Dependencies:** GE-013. **Flows:** F4–F9, F11–F13, F15, F17. **Tracking:** In progress; issue #66; branch `codex/feature/work-media-audit-entities-66`; PR —; evidence pending.
+**Dependencies:** GE-013. **Flows:** F4–F9, F11–F13, F15, F17. **Tracking:** Local QA passed after rebase onto `c498507`; issue #66; branch `codex/feature/work-media-audit-entities-66`; PR —. Server format/lint/build, 42 unit tests with 97.08% line and 89.36% branch coverage, 96 PostgreSQL/HTTP integration tests, zero dependency-audit findings, non-root Docker image build, and 19 Markdown/45 Mermaid checks passed. PR and merged-commit CI remain pending.
 
 - [ ] Map `checklist_template`, `template_revision`, `template_item`, `service_operation`, `operation_checklist_item`, `operation_part`, `media_asset`, `visit_media`, `intake_capture`, and `audit_event` to TypeORM entities with lossless bigint strings, exact numeric quantities, UTC instants and lifecycle metadata.
 - [ ] Preserve composite tenant foreign keys, partial uniqueness, immutable audit rules and other constraints in migrations; use safe scalar references or relations without cascades, lazy loading, automatic soft deletion, or schema synchronization. GE-015 owns shared registration.
@@ -207,12 +207,21 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 - [ ] Test two-tenant denial, revocation during upload, last-admin race, worker privilege drift, referenced-file retention, orphan cleanup, lost COMMIT response and pooled connection cleanup; keep current permission/media regressions green.
 - [ ] Pass format/lint, coverage, full PostgreSQL/HTTP suite, non-root Docker/Compose, dependency audit and documentation checks before manager-approved commit and PR.
 
+### GE-021 — Add a least-privilege audited support-read capability
+
+**Dependencies:** GE-013, GE-014, GE-105. **Flows:** F16, F15. **Tracking:** In progress; issue #72; branch `codex/feature/support-read-capability-72`; PR —; evidence pending.
+
+- [ ] Add a fixed PostgreSQL `SECURITY DEFINER` support-summary capability that hashes a raw unlogged platform bearer token inside the database, binds it to an active platform admin/session and matching single-tenant support session, checks nonblank reason and post-lock expiry, and inserts exactly one audit event in the same transaction before returning minimal tenant metadata. No HTTP/UI endpoint is introduced here.
+- [ ] Provision a credential-separated support-only role with only schema USAGE and EXECUTE on this function; deny direct table/sequence access and function execution to PUBLIC, platform-auth, tenant, staff and worker roles. Preserve tenant RLS and update the exact runtime role/function manifest.
+- [ ] Reserve migration `1800000000011` for this security change, document its PostgreSQL exception and forward-fix behavior, and test role grants, spoofed/cross-tenant IDs, expired/revoked sessions, blank reason, lock waits, audit failure/rollback and historical upgrade. Renumber GE-102's unmerged checkpoint migration after GE-021 merges.
+- [ ] Pass format/lint, coverage, full restricted-role PostgreSQL/HTTP suite, Docker/Compose, dependency audit and documentation checks before manager-approved commit and PR.
+
 ### GE-015 — Integrate scoped TypeORM adapters and remove legacy CRUD
 
-**Dependencies:** GE-013, GE-014, GE-016, GE-017, GE-018, GE-019, GE-020. **Flows:** all. **Tracking:** Planned; issue #63; branch —; PR —; evidence —.
+**Dependencies:** GE-013, GE-014, GE-016, GE-017, GE-018, GE-019, GE-020, GE-021. **Flows:** all. **Tracking:** Planned; issue #63; branch —; PR —; evidence —.
 
-- [ ] Register all GE-014/GE-016/GE-017 entities in role-separated DataSources with schema synchronization and automatic migrations disabled; wire the GE-018/GE-019/GE-020 adapters through the correct scoped EntityManager and own shared `main.ts`, modules and shutdown lifecycle.
-- [ ] Convert the remaining cross-cutting security-audit/support-read path to authorized scoped TypeORM access. Remove or isolate legacy `pg.Pool` ordinary CRUD, preserving existing application ports, HTTP/OpenAPI contracts, support expiry, reason and same-transaction audit.
+- [ ] Register all GE-014/GE-016/GE-017 entities in role-separated DataSources with schema synchronization and automatic migrations disabled; wire GE-018/GE-019/GE-020 adapters and the GE-021 support-only source through the correct scoped EntityManager and own shared `main.ts`, modules and shutdown lifecycle.
+- [ ] Convert the remaining cross-cutting security-audit/support-read path to GE-021's fixed capability in an authorized scoped transaction. Remove or isolate legacy `pg.Pool` ordinary CRUD, preserving existing application ports, HTTP/OpenAPI contracts, support expiry, reason and same-transaction audit without broad platform or tenant table grants.
 - [ ] Enforce the repository-only runtime boundary with negative fixtures rejecting global repositories/managers, second-pool tenant work, direct `pg` CRUD and transaction escape. For each retained PostgreSQL-specific statement, record its need and test in [SQL-EXCEPTIONS.md](SQL-EXCEPTIONS.md); parameterize it on the same QueryRunner.
 - [ ] Run full coverage, real PostgreSQL migration/RLS/audit and role tests, HTTP contracts, session/MFA replay and lock-wait expiry, permission revocation, media reconciliation, support-read authorization, concurrency/rollback, Docker/Compose and connection cleanup checks. GE-102 must rebase and repeat relevant QA before merge.
 
@@ -232,6 +241,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 **Dependencies:** GE-101, GE-015. **Flows:** F1, F6. **Tracking:** In progress; issue #14; branch `codex/feature/tenant-location-selection-14`; PR —. A checkpoint exists; rebase and repeat local QA after GE-015 merges before opening a PR.
 
 - [ ] Adapt the checkpoint to the GE-015 TypeORM transaction and repository boundary, preserving authenticated context proof, role separation, RLS and revocation checks; rerun its integration and client QA after rebasing.
+- [ ] Renumber the checkpointed staff-context migration after GE-021's reserved `1800000000011` security migration before the GE-102 PR; verify historical upgrade order and rollback or forward-fix.
 - [ ] Use tenant membership and active `MEMBERSHIP_LOCATION` grants to list only the caller's tenants and locations; enforce server-side location on every ordinary write.
 - [ ] Define selection/context and permitted-location read operations in OpenAPI; reject stale, inactive, or unassigned selections.
 - [ ] Build the tenant chooser, location chooser, and persistent visible location header; re-evaluate selection after grant changes.
