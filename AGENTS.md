@@ -9,4 +9,4 @@ This repository currently contains planning documents, not application code. Do 
 5. Do not access files outside this project without the user's explicit authorization. Do not put secrets, personal machine paths, or usernames in remote artifacts.
 6. Before handing over changes, run the checks relevant to the changed files and report what passed and what could not be verified.
 
-The current task is documentation only. Do not add application code as part of it.
+Add application code only for an explicitly requested implementation issue, following the issue-first workflow in `docs/WORKFLOW.md`.

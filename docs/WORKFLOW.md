@@ -1,12 +1,13 @@
 # Branching, quality, and releases
 
-This is Go Electric's issue-based `develop`/`main` workflow for its Flutter clients and NestJS server. It is a policy for future implementation; this documentation task does not create branches, commits, tags, or releases.
+This is Go Electric's issue-based `develop`/`main` workflow for its Flutter clients and NestJS server. Describing the workflow does not itself authorize branches, commits, tags, or releases.
 
 ## Branches and reviews
 
 - `main` is the released line. `develop` is the integration line. Protect both: changes arrive through reviewed PRs with required checks; no direct commits or force merges.
 - Track each reviewable unit in an issue. Agent-created branches start from `develop` and use `codex/feature/<slug>-<issue>`, `codex/fix/<slug>-<issue>`, or `codex/chore/<slug>-<issue>`. Use one branch and PR for one cohesive issue; use multiple commits when useful.
-- Commit subjects use `#<issue>: <imperative summary>` after the user has authorized a commit. PRs for ordinary work target `develop`. The user owns review and merge decisions.
+- Create the issue first, write its English Markdown scope and acceptance checks, then create its branch using the assigned issue number. Run relevant local QA before an authorized commit and push. Open a PR only after local checks pass; recheck PR CI/builds and update the branch against newer `develop` before merge. Close the issue only after its merged result is verified on `develop`.
+- Commit subjects use `#<issue>: <imperative summary>` after the user has authorized a commit. PRs for ordinary work target `develop`. The user owns review and merge decisions unless explicitly delegated for a specific run; release decisions remain with the user.
 - Urgent production fixes branch from `main` as `codex/hotfix/<slug>-<issue>`, target `main`, and are then brought back into `develop`.
 - Do not create a branch, commit, push, PR, merge, tag, deploy, or publish merely because this document describes the workflow. The user's explicit request controls those actions.
 
@@ -37,10 +38,10 @@ Before requesting review, run checks relevant to the change:
 
 | Area | Required evidence |
 | --- | --- |
-| Flutter | Formatting check, static analysis, unit/widget tests, and a build for each affected target; Android device smoke test for mobile workflow changes |
-| NestJS | Formatting/lint, unit tests, PostgreSQL integration tests including RLS and migrations, production build, and container build |
+| Flutter | Formatting check, static analysis, unit/widget tests, and a build for each affected target; architecture check that UI imports only UI services and does not access services/facades directly; Android device smoke test for mobile workflow changes |
+| NestJS | Formatting/lint, unit tests with a recorded coverage report (at least 80% line and 70% branch coverage for domain/use-case code, excluding generated code), HTTP API contract/integration tests for every changed endpoint, PostgreSQL integration tests including RLS and migrations, production build, and container build; verify domain/use-case boundaries against HTTP and TypeORM adapters |
 | Data/security | Two-tenant isolation, location boundaries, permission changes, last-admin protection, database-generated `bigint` IDs across instances, lossless decimal-string ID serialization, single append-only audit coverage and rollback, timeline projection and redaction, actor/time metadata, eligible-record soft deletion and restore conflicts, published-revision immutability, concurrency, server-clock UTC automatic timestamps, offset-bearing appointment input converted to UTC, UTC API output, device-local display, and wrong-device-clock handling |
-| Infrastructure | Container configuration validation, non-root runtime check, backup and restore test when storage or database operations change |
+| Infrastructure | One-command Docker Compose local startup and health check, versioned VPS container/Compose configuration under `infra/`, container configuration validation, non-root runtime check, private shared-media mount verification, backup and restore test when storage or database operations change |
 | Documentation | Markdown links, Mermaid syntax, terminology, and agreement among plan, flows, ERD, and release rules |
 
 CI should run the relevant gates on PRs to `develop` and `main`. Exact command names and pinned tool versions belong here once project manifests and CI exist; use only commands applicable to this repository.

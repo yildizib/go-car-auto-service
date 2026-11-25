@@ -804,6 +804,8 @@ Geri alınabilir silme `deleted_at`/`deleted_by` ile, geri yükleme bu alanları
 
 ## 4. Mimari, izinler ve testler
 
+Implementation structure update: the Flutter client uses `core -> facade -> service -> UI service -> UI` from inner to outer. UI widgets access UI services only, never a service or facade directly. The NestJS modular monolith follows clean architecture: domain and use cases depend on ports; HTTP and TypeORM persistence are adapters. The `infra/` directory holds one-command local Docker Compose startup and versioned VPS container/Compose deployment configuration, with health checks, migrations, private shared media storage, and backup/restore operations. Server domain/use-case coverage and changed-endpoint API/security tests are required by [WORKFLOW.md](WORKFLOW.md).
+
 - **Sunucu:** TypeScript, NestJS, TypeORM ve PostgreSQL modüler monoliti. Kimlik/tenant, müşteri–araç, randevu, servis, şablon, medya ve denetim modülleri; domain ve kullanım senaryoları HTTP/ORM’den ayrılır. Migration’lar sürümlüdür.
 - **API:** `/api/v1` REST ve OpenAPI sözleşmesi. Flutter istemcileri aynı sözleşmeyi kullanır. Sunucu instance’ları durumsuzdur ve saatleri senkron tutulur. İlk VPS kurulumunda medya ortak harici HDD mount’unda tutulur; depolama portu ileride S3 uyumlu adaptöre geçebilir.
 - **İzin kataloğu:** Resepsiyon ve usta başlangıçta aynı randevu, müşteri, araç kabulü, açık ziyaret, işlem, kontrol listesi, medya ve geçmiş izinlerine sahiptir. Şef ayrıca ziyaret kapatır/iptal eder. Korunan Tenant Admin bütün tenant izinlerine, kapalı kayıt düzeltmesine, kullanıcı/rol/lokasyon/şablon/ayar ve audit yönetimine sahiptir. Tenant admin diğer rolleri değiştirebilir. Platform admin bu rollerin dışındadır.
