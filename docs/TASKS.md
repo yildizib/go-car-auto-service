@@ -108,16 +108,16 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-009 — Implement the permission catalog and protected grants
 
-**Dependencies:** GE-003, GE-008, GE-010. **Flows:** F1, F6, F14, F16, F17. **Tracking:** In progress; issue #9; branch `codex/feature/permission-catalog-9`; PR —; evidence: implementation pending integration and QA against GE-010.
+**Dependencies:** GE-003, GE-008, GE-010. **Flows:** F1, F6, F14, F16, F17. **Tracking:** Local QA passed; issue #9; branch `codex/feature/permission-catalog-9`; PR —; evidence: format, lint, 10 unit tests with 100% current domain/use-case coverage, clean build, 29 PostgreSQL/HTTP integration tests including nonowner two-tenant grants, existing-tenant default-role upgrade, active protected-admin invariant, concurrency and audit actions, npm audit 0, Compose migration/repeat with 36 catalog keys, narrow role function grant and ready 200; PR CI pending.
 
-- [ ] Seed the fixed, versioned ERD permission keys and default Reception, Technician, Chief, and protected Tenant Admin grants; authorize by keys and object state, never role name or client navigation.
-- [ ] Implement tenant-scoped role, membership, and location grants with stable tuple uniqueness and audited grant/revoke/regrant on the same row; keep revoked grants outside general trash.
-- [ ] Enforce immediate permission revocation and locked-transaction protection for the last active Tenant Admin and protected role rights.
-- [ ] Test every default role, customized role, inactive membership/location, wrong-location write, simultaneous admin removal, and platform-rights isolation.
+- [x] Seed the fixed, versioned ERD permission keys and default Reception, Technician, Chief, and protected Tenant Admin grants; authorize by keys and object state, never role name or client navigation. Platform provisioning wires the internal seeding helper in GE-105.
+- [x] Implement tenant-scoped role, membership, and location grants with stable tuple uniqueness and audited grant/revoke/regrant on the same row; keep revoked grants outside general trash.
+- [x] Enforce immediate permission revocation and locked-transaction protection for the last active Tenant Admin and protected role rights.
+- [x] Test every default role, customized role, inactive membership/location, wrong-location write, simultaneous admin removal, and platform-rights isolation.
 
 ### GE-010 — Implement the canonical audit write path
 
-**Dependencies:** GE-007, GE-008. **Flows:** F6, F12, F15, F17 and every write flow. **Tracking:** PR/CI; issue #10; branch `codex/feature/audit-write-path-10`; PR #54; evidence: format, CJS Prettier, lint, 8 unit tests with 100% current core coverage, build, 21 PostgreSQL/HTTP integration tests including real tenant role writes, auth scope, support expiry under lock, redaction, and server time, npm audit 0, Compose migration/repeat with 30 audit triggers, restricted tenant role and ready 200; PR CI pending.
+**Dependencies:** GE-007, GE-008. **Flows:** F6, F12, F15, F17 and every write flow. **Tracking:** Closed; issue #10; branch `codex/feature/audit-write-path-10`; PR #54 merged into `develop` (`5c10655`); evidence: format, CJS Prettier, lint, 8 unit tests with 100% current core coverage, build, 21 PostgreSQL/HTTP integration tests including real tenant role writes, auth scope, support expiry under lock, redaction, server time and grant-specific actions, npm audit 0, Compose migration/repeat with 30 audit triggers, restricted tenant role and ready 200, server/Android/macOS PR CI passed.
 
 - [x] Add database triggers for successful row INSERT/UPDATE/DELETE, including grant changes, publication, soft deletion, and restoration; exclude `AUDIT_EVENT` recursion and prohibit audit update/delete.
 - [x] Populate tenant, actor snapshot, request UUID, subject, visit/location grouping, reason, before/after, and server UTC time from transaction context; redact hashes, tokens, and secrets.

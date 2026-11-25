@@ -93,6 +93,15 @@ async function provision(): Promise<void> {
     await db.query(
       `GRANT EXECUTE ON FUNCTION ${schema}.tenant_context_member(), ${schema}.tenant_context_location() TO ${role}`,
     );
+    const permissionFunction = await db.query(
+      "SELECT to_regprocedure($1) IS NOT NULL AS present",
+      [`${schema}.tenant_has_permission(text,bigint)`],
+    );
+    if (permissionFunction.rows[0].present) {
+      await db.query(
+        `GRANT EXECUTE ON FUNCTION ${schema}.tenant_has_permission(text,bigint) TO ${role}`,
+      );
+    }
     await db.query("COMMIT");
   } catch (error) {
     await db.query("ROLLBACK");
