@@ -14,11 +14,12 @@ describe("identity migration on PostgreSQL", () => {
         "node_modules/typeorm/cli.js",
         `migration:${action}`,
         "-d",
-        "dist/adapters/persistence/data-source.js",
+        "test/historical-data-source.cjs",
       ],
       {
         env: {
           ...process.env,
+          TEST_MIGRATION_TARGET: "1800000000000",
           DATABASE_URL: databaseUrl,
           PGOPTIONS: `-c search_path=${schema}`,
         },
