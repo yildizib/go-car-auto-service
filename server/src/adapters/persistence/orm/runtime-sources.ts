@@ -31,11 +31,13 @@ export type ApiRole = Exclude<RuntimeRole, "worker" | "support">;
 export async function createRuntimeSources(
   urls: Record<ApiRole, string>,
   expectedRoles: Record<ApiRole, string>,
+  requireStaffContext = false,
 ): Promise<{ [R in ApiRole]: ScopedDataSource<R> }> {
   return createSources(
     ["tenant", "staff", "platform"],
     urls,
     expectedRoles,
+    requireStaffContext,
   ) as Promise<{ [R in ApiRole]: ScopedDataSource<R> }>;
 }
 export async function createSupportSource(
@@ -65,6 +67,7 @@ async function createSources(
   roles: RuntimeRole[],
   urls: Partial<Record<RuntimeRole, string>>,
   expectedRoles: Partial<Record<RuntimeRole, string>>,
+  requireStaffContext = false,
 ): Promise<Partial<Record<RuntimeRole, ScopedDataSource<RuntimeRole>>>> {
   const names: string[] = [];
   const secrets: string[] = [];
@@ -169,8 +172,15 @@ async function createSources(
           "tenant_context_member",
           "tenant_context_location",
           "tenant_has_permission",
+          "tenant_assert_staff_session",
         ],
-        staff: ["staff_has_active_membership", "record_authentication_event"],
+        staff: [
+          "staff_has_active_membership",
+          "record_authentication_event",
+          "staff_context_tenants",
+          "staff_context_locations",
+          "staff_context_selection",
+        ],
         platform: ["record_platform_authentication_event"],
         worker: ["media_key_is_referenced"],
         support: ["support_tenant_summary"],
@@ -212,6 +222,31 @@ async function createSources(
         );
         if (!capability?.allowed || capability.extra_overload)
           throw new Error("Support capability unavailable");
+      }
+      if (source.role === "staff" || source.role === "tenant") {
+        const signatures =
+          source.role === "staff"
+            ? [
+                "staff_context_tenants(text)",
+                "staff_context_locations(text,bigint)",
+                "staff_context_selection(text,bigint,bigint)",
+              ]
+            : ["tenant_assert_staff_session(text)"];
+        const [capability] = await source.dataSource.query(
+          `SELECT
+            EXISTS (SELECT 1 FROM unnest($1::text[]) AS s(signature)
+              WHERE to_regprocedure(current_schema() || '.' || s.signature) IS NULL
+                OR NOT has_function_privilege(current_user, to_regprocedure(current_schema() || '.' || s.signature), 'EXECUTE')) AS missing,
+            EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+              WHERE n.nspname=current_schema()
+                AND p.proname = ANY($2::text[])
+                AND NOT EXISTS (SELECT 1 FROM unnest($1::text[]) AS s(signature)
+                  WHERE p.oid = to_regprocedure(current_schema() || '.' || s.signature)::oid)
+                AND has_function_privilege(current_user,p.oid,'EXECUTE')) AS extra`,
+          [signatures, signatures.map((signature) => signature.split("(")[0])],
+        );
+        if (capability.extra || (requireStaffContext && capability.missing))
+          throw new Error("Staff context capability unavailable");
       }
       // Migration-sensitive manifest: these capabilities mirror the four role
       // provisioners. Extend both together when a migration adds privileges.

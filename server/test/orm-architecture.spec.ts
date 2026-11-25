@@ -42,6 +42,12 @@ function violations(name: string, source: string): string[] {
   const mediaWorker = normalized.endsWith(
     "/src/adapters/persistence/media/orm-media-worker.ts",
   );
+  const contextStore = normalized.endsWith(
+    "/src/adapters/persistence/staff-context/store.ts",
+  );
+  const contextWrite = normalized.endsWith(
+    "/src/adapters/persistence/staff-context/write.ts",
+  );
   const migration =
     normalized.endsWith("/src/adapters/persistence/data-source.ts") ||
     /\/src\/adapters\/persistence\/migrations\/[^/]+\.ts$/.test(normalized);
@@ -201,11 +207,13 @@ function violations(name: string, source: string): string[] {
           ? ["assertVerifiedManager"]
           : mediaScope
             ? ["assertVerifiedManager", "withOrmTenantTransactionOutcome"]
-            : permissionRepository || mediaCatalog
-              ? ["getVerifiedRepository"]
-              : name.endsWith(".repository.ts")
-                ? ["getVerifiedRepository", "assertVerifiedManager"]
-                : [];
+            : contextWrite
+              ? ["assertStaffSession", "withOrmTenantTransaction"]
+              : permissionRepository || mediaCatalog
+                ? ["getVerifiedRepository"]
+                : name.endsWith(".repository.ts")
+                  ? ["getVerifiedRepository", "assertVerifiedManager"]
+                  : [];
         if (
           !bindings ||
           !ts.isNamedImports(bindings) ||
@@ -225,10 +233,30 @@ function violations(name: string, source: string): string[] {
             "/src/adapters/persistence/staff-auth/orm-scope",
           ))) &&
       !staffStore &&
+      !contextStore &&
       !staffBootstrap &&
       !infra
     )
       errors.push("staff capability import");
+    if (
+      contextStore &&
+      ts.isImportDeclaration(node) &&
+      ts.isStringLiteral(node.moduleSpecifier) &&
+      node.moduleSpecifier.text.endsWith("staff-auth/orm-scope")
+    ) {
+      const bindings = node.importClause?.namedBindings;
+      if (
+        !bindings ||
+        !ts.isNamedImports(bindings) ||
+        bindings.elements.some(
+          (item) =>
+            !["staffContextStatement", "withStaffTransaction"].includes(
+              (item.propertyName ?? item.name).text,
+            ),
+        )
+      )
+        errors.push("staff capability import");
+    }
     if (
       ts.isImportDeclaration(node) &&
       ts.isStringLiteral(node.moduleSpecifier) &&
@@ -510,6 +538,30 @@ it("enforces recursive ORM boundaries and rejects global-manager and alias bypas
     violations(
       "/src/adapters/persistence/staff-auth/evil.ts",
       "import {staffRepository} from './orm-scope'; staffRepository(manager, X).createQueryBuilder() ",
+    ).length,
+  ).toBeGreaterThan(0);
+  expect(
+    violations(
+      "/src/adapters/persistence/staff-context/store.ts",
+      "import {staffContextStatement, withStaffTransaction} from '../staff-auth/orm-scope'",
+    ),
+  ).toEqual([]);
+  expect(
+    violations(
+      "/src/adapters/persistence/staff-context/store.ts",
+      "import {staffRepository} from '../staff-auth/orm-scope'",
+    ).length,
+  ).toBeGreaterThan(0);
+  expect(
+    violations(
+      "/src/adapters/persistence/staff-context/write.ts",
+      "import {assertStaffSession, withOrmTenantTransaction} from '../orm/tenant-scope'",
+    ),
+  ).toEqual([]);
+  expect(
+    violations(
+      "/src/adapters/persistence/staff-context/write.ts",
+      "manager.query(userSql)",
     ).length,
   ).toBeGreaterThan(0);
   for (const path of [

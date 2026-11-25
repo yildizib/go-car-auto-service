@@ -18,11 +18,14 @@ class StaffAuthController extends ChangeNotifier {
   final StaffAuthService _service;
   StaffAuthView state = StaffAuthView.signedOut;
   bool requiresChange = false;
+  int _generation = 0;
   Future<void> _run(Future<bool?> Function() action) async {
+    final generation = _generation;
     state = StaffAuthView.loading;
     notifyListeners();
     try {
       final needsChange = await action();
+      if (generation != _generation) return;
       requiresChange = needsChange ?? false;
       state = needsChange == null
           ? StaffAuthView.signedOut
@@ -30,6 +33,7 @@ class StaffAuthController extends ChangeNotifier {
               ? StaffAuthView.changePassword
               : StaffAuthView.ready;
     } on StaffAuthServiceException catch (e) {
+      if (generation != _generation) return;
       state = switch (e.problem) {
         StaffAuthProblem.invalid => StaffAuthView.invalid,
         StaffAuthProblem.expired => StaffAuthView.expired,
@@ -50,15 +54,14 @@ class StaffAuthController extends ChangeNotifier {
   Future<void> changePassword(String password) =>
       _run(() => _service.changePassword(password));
   Future<void> signOut() async {
+    _generation++;
     requiresChange = false;
+    state = StaffAuthView.signedOut;
+    notifyListeners();
     try {
       await _service.signOut();
-      state = StaffAuthView.signedOut;
-    } on StaffAuthServiceException catch (e) {
-      state = e.problem == StaffAuthProblem.network
-          ? StaffAuthView.network
-          : StaffAuthView.signedOut;
+    } on StaffAuthServiceException {
+      // The UI remains signed out even if server revocation could not complete.
     }
-    notifyListeners();
   }
 }

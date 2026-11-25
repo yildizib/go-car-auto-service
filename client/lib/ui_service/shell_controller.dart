@@ -20,6 +20,24 @@ class ShellController extends ChangeNotifier {
   String? tenant;
   String? location;
 
+  void applyStaffSelection(String tenantName, String locationName) {
+    if (isPlatform) return;
+    tenant = tenantName;
+    location = locationName;
+    hasSession = true;
+    state = ShellState.ready;
+    notifyListeners();
+  }
+
+  void clearStaffSelection() {
+    if (isPlatform) return;
+    tenant = null;
+    location = null;
+    hasSession = false;
+    state = ShellState.signedOut;
+    notifyListeners();
+  }
+
   Future<void> load() async {
     state = ShellState.loading;
     notifyListeners();

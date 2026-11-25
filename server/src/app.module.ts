@@ -1,6 +1,8 @@
 import { DynamicModule, Module, OnApplicationShutdown } from "@nestjs/common";
 import { HealthController } from "./adapters/http/health.controller";
 import { PlatformAuthModule } from "./adapters/http/platform-auth/platform-auth.module";
+import { StaffContextModule } from "./adapters/http/staff-context/module";
+import { StaffContextService } from "./application/staff-context/service";
 import { StaffAuthModule } from "./adapters/http/staff-auth/module";
 import { PostgresHealth } from "./adapters/persistence/postgres-health";
 import { CheckReadiness } from "./application/check-readiness";
@@ -32,6 +34,7 @@ export class AppModule {
       trustedProxies: string;
     },
     support: SupportReadPort,
+    contextService: StaffContextService,
   ): DynamicModule {
     return {
       module: AppModule,
@@ -42,6 +45,7 @@ export class AppModule {
           platform.limiter,
           platform.trustedProxies,
         ),
+        StaffContextModule.register(contextService),
       ],
       providers: [
         {

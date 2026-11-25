@@ -125,8 +125,11 @@ export async function withStaffTransaction<T>(
     const [functions] =
       await runner.query(`SELECT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
       WHERE n.nspname=current_schema() AND p.prosecdef AND p.prorettype <> 'pg_catalog.trigger'::regtype
-      AND p.oid NOT IN (to_regprocedure(current_schema() || '.staff_has_active_membership(bigint)'),
-        to_regprocedure(current_schema() || '.record_authentication_event(bigint,bigint,text,uuid)'))
+      AND p.oid <> ALL (array_remove(ARRAY[to_regprocedure(current_schema() || '.staff_has_active_membership(bigint)'),
+        to_regprocedure(current_schema() || '.record_authentication_event(bigint,bigint,text,uuid)'),
+        to_regprocedure(current_schema() || '.staff_context_tenants(text)'),
+        to_regprocedure(current_schema() || '.staff_context_locations(text,bigint)'),
+        to_regprocedure(current_schema() || '.staff_context_selection(text,bigint,bigint)')], NULL))
       AND has_function_privilege(current_user,p.oid,'EXECUTE')) AS extra`);
     if (functions.extra)
       throw new Error("Unsafe staff database function privileges");
@@ -188,6 +191,33 @@ export async function withStaffTransaction<T>(
   }
   if (failed) throw failure;
   return result;
+}
+
+type ContextRow = {
+  id: string;
+  name: string;
+  tenant_id: string;
+  tenant_name: string;
+  location_id: string;
+  location_name: string;
+  actor_id: string;
+};
+
+// Only these fixed security-definer functions are exposed to the context adapter.
+export async function staffContextStatement(
+  manager: EntityManager,
+  operation: "tenants" | "locations" | "selection",
+  parameters: string[],
+): Promise<ContextRow[]> {
+  if (!active.has(manager) || !manager.queryRunner?.isTransactionActive)
+    throw new Error("An active staff transaction is required");
+  const statements = {
+    tenants: "SELECT id::text AS id,name FROM staff_context_tenants($1)",
+    locations: "SELECT id::text AS id,name FROM staff_context_locations($1,$2)",
+    selection:
+      "SELECT tenant_id::text,tenant_name,location_id::text,location_name,actor_id::text FROM staff_context_selection($1,$2,$3)",
+  } as const;
+  return manager.query(statements[operation], parameters);
 }
 
 export async function staffStatement(
