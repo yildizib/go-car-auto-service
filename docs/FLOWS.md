@@ -210,7 +210,7 @@ flowchart LR
 
 ## F16. Platform administration
 
-The separate desktop package requires strong MFA. Platform Admin creates tenants and their first Tenant Admin. A support session requires tenant, reason, and expiry; it is read-only and every support read is audited. Platform identity is never a tenant role.
+The separate desktop package signs in with a password and a time-limited, single-use TOTP challenge; failures and revocation return to sign-in. TOTP is not phishing-resistant. Platform Admin creates tenants and their first Tenant Admin. A support session requires tenant, reason, and expiry; it is read-only and every support read is audited. Platform identity is never a tenant role.
 
 ```mermaid
 flowchart LR

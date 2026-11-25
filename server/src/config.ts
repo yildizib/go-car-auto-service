@@ -24,3 +24,54 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
     );
   return { port, databaseUrl: env.DATABASE_URL };
 }
+
+export interface PlatformConfig {
+  databaseUrl: string;
+  role: string;
+  mfaKey: Buffer;
+  rateKey: Buffer;
+  trustedProxies: string;
+}
+export function readPlatformConfig(
+  env: NodeJS.ProcessEnv,
+  tenantUrl: string,
+  staffUrl: string,
+): PlatformConfig {
+  const url = env.PLATFORM_AUTH_DATABASE_URL;
+  if (!url) throw new Error("PLATFORM_AUTH_DATABASE_URL is required");
+  readConfig({ DATABASE_URL: url });
+  const parsed = new URL(url);
+  const role = decodeURIComponent(parsed.username);
+  const password = decodeURIComponent(parsed.password);
+  if (
+    !password ||
+    password === decodeURIComponent(new URL(tenantUrl).password) ||
+    password === decodeURIComponent(new URL(staffUrl).password)
+  )
+    throw new Error("Platform auth requires distinct database credentials");
+  if (
+    !role ||
+    role === decodeURIComponent(new URL(tenantUrl).username) ||
+    role === decodeURIComponent(new URL(staffUrl).username)
+  )
+    throw new Error("Platform auth requires a distinct database role");
+  function key(value: string | undefined): Buffer {
+    if (!value || !/^[A-Za-z0-9+/]{43}=$/.test(value))
+      throw new Error("Invalid platform auth key");
+    const result = Buffer.from(value, "base64");
+    if (result.length !== 32 || result.toString("base64") !== value)
+      throw new Error("Invalid platform auth key");
+    return result;
+  }
+  const mfaKey = key(env.PLATFORM_MFA_KEY),
+    rateKey = key(env.PLATFORM_RATE_HMAC_KEY);
+  if (mfaKey.equals(rateKey))
+    throw new Error("Platform auth keys must be distinct");
+  return {
+    databaseUrl: url,
+    role,
+    mfaKey,
+    rateKey,
+    trustedProxies: env.PLATFORM_TRUSTED_PROXIES ?? "",
+  };
+}

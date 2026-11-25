@@ -22,6 +22,7 @@ erDiagram
   APP_USER o|--o| ACTOR : represented_by
   PLATFORM_ADMIN o|--o| ACTOR : represented_by
   PLATFORM_ADMIN ||--o{ PLATFORM_SESSION : opens
+  PLATFORM_ADMIN ||--o{ PLATFORM_MFA_CHALLENGE : starts
   TENANT_MEMBERSHIP ||--o{ MEMBERSHIP_LOCATION : assigned
   LOCATION ||--o{ MEMBERSHIP_LOCATION : allows
   TENANT ||--o{ TENANT_ROLE : defines
@@ -80,6 +81,8 @@ erDiagram
     bigint id PK
     bigint user_id FK
     text refresh_token_hash
+    text access_token_hash
+    timestamptz access_expires_at
     timestamptz expires_at
     timestamptz revoked_at
     bigint version
@@ -165,6 +168,14 @@ erDiagram
     text login_name UK
     text password_hash
     text status
+    bytea mfa_secret_ciphertext
+    bytea mfa_secret_nonce
+    bytea mfa_secret_tag
+    bigint mfa_last_step
+    integer mfa_failures
+    timestamptz mfa_locked_until
+    integer password_failures
+    timestamptz password_locked_until
     bigint version
     timestamptz created_at
     bigint created_by FK
@@ -175,8 +186,34 @@ erDiagram
     bigint id PK
     bigint platform_admin_id FK
     text refresh_token_hash
+    text access_token_hash
+    timestamptz access_expires_at
     timestamptz expires_at
     timestamptz revoked_at
+    bigint version
+    timestamptz created_at
+    bigint created_by FK
+    timestamptz updated_at
+    bigint updated_by FK
+  }
+  PLATFORM_MFA_CHALLENGE {
+    bigint id PK
+    bigint platform_admin_id FK
+    text challenge_token_hash UK
+    timestamptz expires_at
+    integer failed_attempts
+    timestamptz consumed_at
+    bigint version
+    timestamptz created_at
+    bigint created_by FK
+    timestamptz updated_at
+    bigint updated_by FK
+  }
+  PLATFORM_AUTH_RATE_LIMIT {
+    bigint id PK
+    text source_secret_hash UK
+    timestamptz window_started_at
+    integer attempts
     bigint version
     timestamptz created_at
     bigint created_by FK
@@ -211,6 +248,8 @@ The fixed V1 permission catalog is:
 | Trash | `trash.read`, `trash.restore` |
 
 Reception and Technician initially receive the same operational keys: appointment, customer, pre-delivery vehicle, open visit, checklist, operation, media, and history. Their existing `operation.void_open` and `media.void_open` permissions perform soft deletion on eligible open-visit rows. Chief adds visit close/cancel. Customer/vehicle/appointment deletion and trash read/restore default to the protected Tenant Admin, which gets every tenant key. Tenant Admin may edit other roles; authorization uses permission keys and object/location policies, never a role name. Platform rights are not grantable through `ROLE_PERMISSION`.
+
+Platform authentication stores encrypted TOTP factors and replay counters, hashed one-use challenges, hashed separate rotating refresh and short-lived access tokens, and HMAC-derived rate-limit keys; sensitive fields are redacted from audit payloads. The challenge and rate-limit tables use global platform authentication, never tenant identity. See [platform authentication](PLATFORM-AUTH.md) for operator and ingress rules.
 
 Constraints: unique `APP_USER.login_name`, `PLATFORM_ADMIN.login_name`, and `PERMISSION_DEFINITION.permission_key`; unique `(tenant_id, user_id)` membership; unique `(tenant_id, membership_id, role_id)`, `(tenant_id, membership_id, location_id)`, and `(tenant_id, role_id, permission_key)` grant tuples, including revoked rows; only one protected Admin role per tenant. Regrant updates the existing revoked row instead of creating a duplicate. Deactivating the last active membership with the protected Admin role, soft-deleting that role, or removing its required permissions is rejected within a locked transaction. Temporary passwords expire and force a password change; refresh tokens are stored as hashes and can be revoked. `APP_USER.temp_password_expires_at` remains explicit because a generic `expires_at` on a user would imply that the whole account expires; `AUTH_SESSION.expires_at`, `PLATFORM_SESSION.expires_at`, and `SUPPORT_SESSION.expires_at` are the actual session deadlines.
 
@@ -618,6 +657,11 @@ erDiagram
   PLATFORM_ADMIN ||--o{ PLATFORM_SESSION : platform_admin_id
   ACTOR ||--o{ PLATFORM_SESSION : created_by
   ACTOR o|--o{ PLATFORM_SESSION : updated_by
+  PLATFORM_ADMIN ||--o{ PLATFORM_MFA_CHALLENGE : platform_admin_id
+  ACTOR ||--o{ PLATFORM_MFA_CHALLENGE : created_by
+  ACTOR o|--o{ PLATFORM_MFA_CHALLENGE : updated_by
+  ACTOR ||--o{ PLATFORM_AUTH_RATE_LIMIT : created_by
+  ACTOR o|--o{ PLATFORM_AUTH_RATE_LIMIT : updated_by
   TENANT ||--o{ SUPPORT_SESSION : tenant_id
   PLATFORM_ADMIN ||--o{ SUPPORT_SESSION : platform_admin_id
   ACTOR ||--o{ SUPPORT_SESSION : created_by
@@ -756,6 +800,8 @@ erDiagram
     bigint id PK
     bigint user_id FK
     text refresh_token_hash
+    text access_token_hash
+    timestamptz access_expires_at
     timestamptz expires_at
     timestamptz revoked_at
     bigint version
@@ -841,6 +887,14 @@ erDiagram
     text login_name UK
     text password_hash
     text status
+    bytea mfa_secret_ciphertext
+    bytea mfa_secret_nonce
+    bytea mfa_secret_tag
+    bigint mfa_last_step
+    integer mfa_failures
+    timestamptz mfa_locked_until
+    integer password_failures
+    timestamptz password_locked_until
     bigint version
     timestamptz created_at
     bigint created_by FK
@@ -851,8 +905,34 @@ erDiagram
     bigint id PK
     bigint platform_admin_id FK
     text refresh_token_hash
+    text access_token_hash
+    timestamptz access_expires_at
     timestamptz expires_at
     timestamptz revoked_at
+    bigint version
+    timestamptz created_at
+    bigint created_by FK
+    timestamptz updated_at
+    bigint updated_by FK
+  }
+  PLATFORM_MFA_CHALLENGE {
+    bigint id PK
+    bigint platform_admin_id FK
+    text challenge_token_hash UK
+    timestamptz expires_at
+    integer failed_attempts
+    timestamptz consumed_at
+    bigint version
+    timestamptz created_at
+    bigint created_by FK
+    timestamptz updated_at
+    bigint updated_by FK
+  }
+  PLATFORM_AUTH_RATE_LIMIT {
+    bigint id PK
+    text source_secret_hash UK
+    timestamptz window_started_at
+    integer attempts
     bigint version
     timestamptz created_at
     bigint created_by FK
