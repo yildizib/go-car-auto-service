@@ -72,7 +72,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-005 — Migrate appointments, visits, and handovers
 
-**Dependencies:** GE-004. **Flows:** F2, F5, F6, F10. **Tracking:** PR/CI; issue #5; branch `codex/feature/visit-schema-5`; PR #49; evidence: format, lint, 8 unit tests, build, npm audit 0, PostgreSQL migration/API integration 12 tests, Compose migration/repeat, 21 tables, ready 200; PR CI pending.
+**Dependencies:** GE-004. **Flows:** F2, F5, F6, F10. **Tracking:** Closed; issue #5; branch `codex/feature/visit-schema-5`; PR #49 merged into `develop` (`a127636`); evidence: format, lint, 8 unit tests, build, npm audit 0, PostgreSQL migration/API integration 12 tests, Compose migration/repeat, 21 tables, ready 200, PR CI passed.
 
 - [x] Migrate `APPOINTMENT`, `SERVICE_VISIT`, and `VISIT_HANDOVER` with tenant/location/customer/vehicle references and server-owned lifecycle fields.
 - [x] Add unique non-null appointment-to-visit and visit/kind handover constraints; preserve immutable visit location and `closed_at` rules.
@@ -81,12 +81,12 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-006 — Migrate templates, service work, and media metadata
 
-**Dependencies:** GE-005. **Flows:** F4, F7–F9, F13. **Tracking:** Planned; issue #6; branch —; PR —; evidence —.
+**Dependencies:** GE-005. **Flows:** F4, F7–F9, F13. **Tracking:** Local QA passed; issue #6; branch `codex/feature/work-media-schema-6`; PR —; evidence: format, lint, 8 unit tests with 100% current core coverage, build, PostgreSQL integration 14 tests including migration/revert, npm audit 0, Compose migration/repeat with 30 product tables and ready 200; PR CI pending.
 
-- [ ] Migrate `CHECKLIST_TEMPLATE`, `TEMPLATE_REVISION`, `TEMPLATE_ITEM`, `SERVICE_OPERATION`, `OPERATION_CHECKLIST_ITEM`, `OPERATION_PART`, `MEDIA_ASSET`, `VISIT_MEDIA`, and `INTAKE_CAPTURE`.
-- [ ] Add revision/item ordering and status constraints, positive part quantity, same-visit media links, eligible deletion metadata, version, and search indexes.
-- [ ] Keep media storage keys private and published revision history referentially stable.
-- [ ] Test invalid associations, status/quantity checks, active uniqueness, and migration recovery.
+- [x] Migrate `CHECKLIST_TEMPLATE`, `TEMPLATE_REVISION`, `TEMPLATE_ITEM`, `SERVICE_OPERATION`, `OPERATION_CHECKLIST_ITEM`, `OPERATION_PART`, `MEDIA_ASSET`, `VISIT_MEDIA`, and `INTAKE_CAPTURE`.
+- [x] Add revision/item ordering and status constraints, positive part quantity, same-visit media links, eligible deletion metadata, version, and search indexes.
+- [x] Keep media storage keys private and published revision history referentially stable.
+- [x] Test invalid associations, status/quantity checks, active uniqueness, and migration recovery.
 
 ### GE-007 — Migrate the canonical audit event table
 
