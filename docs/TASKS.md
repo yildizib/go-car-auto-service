@@ -182,20 +182,20 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-018 — Convert staff-authentication persistence to scoped TypeORM
 
-**Dependencies:** GE-013, GE-014. **Flows:** F1. **Tracking:** Local QA passed after rebase onto `89404fb`; issue #68; branch `codex/feature/staff-auth-orm-68`; PR —. Server format/lint/build, 42 unit tests with 97.08% line and 89.36% branch coverage, 119 PostgreSQL/HTTP integration tests, zero dependency-audit findings, non-root Docker image, and 19 Markdown/45 Mermaid checks passed. PR and merged-commit CI remain pending.
+**Dependencies:** GE-013, GE-014. **Flows:** F1. **Tracking:** Closed; issue #68; branch `codex/feature/staff-auth-orm-68`; PR #75 merged into `develop` (`eaa5c13`); merged Server, Client and Documentation CI passed; issue #68 closed. Server format/lint/build, 42 unit tests with 97.08% line and 89.36% branch coverage, 119 PostgreSQL/HTTP integration tests, zero dependency-audit findings, non-root Docker image, and 19 Markdown/45 Mermaid checks passed.
 
-- [ ] Implement a restricted staff-role QueryRunner/EntityManager adapter for global, preselection sign-in, sessions, password changes and their audit port; leave root wiring to GE-015.
-- [ ] Replace ordinary user/session CRUD with scoped repositories or QueryBuilder and restricted column projections. Preserve separate failed-login audit transactions, shared successful-login audit, server time and transaction cleanup.
-- [ ] Prove lock targets, lock-wait expiry, refresh replay/revocation, inactive membership and membership revoked during a lock wait in both the ORM and transitional adapters, wrong-role and overloaded-function denial, actor/audit scope, rollback and pooled-session cleanup with real PostgreSQL and HTTP regressions. Record only necessary parameterized PostgreSQL exceptions.
-- [ ] Pass format/lint, coverage, full PostgreSQL/HTTP suite, build, Docker, dependency audit and documentation checks before manager-approved commit and PR.
+- [x] Implement a restricted staff-role QueryRunner/EntityManager adapter for global, preselection sign-in, sessions, password changes and their audit port; leave root wiring to GE-015.
+- [x] Replace ordinary user/session CRUD with scoped repositories or QueryBuilder and restricted column projections. Preserve separate failed-login audit transactions, shared successful-login audit, server time and transaction cleanup.
+- [x] Prove lock targets, lock-wait expiry, refresh replay/revocation, inactive membership and membership revoked during a lock wait in both the ORM and transitional adapters, wrong-role and overloaded-function denial, actor/audit scope, rollback and pooled-session cleanup with real PostgreSQL and HTTP regressions. Record only necessary parameterized PostgreSQL exceptions.
+- [x] Pass format/lint, coverage, full PostgreSQL/HTTP suite, build, Docker, dependency audit and documentation checks before manager-approved commit and PR.
 
 ### GE-019 — Convert platform-authentication persistence to scoped TypeORM
 
-**Dependencies:** GE-013, GE-014. **Flows:** F16. **Tracking:** In progress; issue #69; branch `codex/feature/platform-auth-orm-69`; PR —; manager QA pending.
+**Dependencies:** GE-013, GE-014. **Flows:** F16. **Tracking:** Local QA passed after rebase onto `eaa5c13`; issue #69; branch `codex/feature/platform-auth-orm-69`; PR —; manager review pending. Server format/lint/build, 42 unit tests with 97.08% line and 89.36% branch coverage, 144 PostgreSQL/HTTP integration tests, zero dependency-audit findings, and a non-root Docker image build passed. GE-015 owns the separate GE-021 support lock-order migration.
 
-- [ ] Implement a distinct restricted platform-role QueryRunner/EntityManager adapter for account, MFA challenge, session and IP limiter persistence; leave root wiring and operator provisioning to GE-015 or their owning issues.
-- [ ] Use scoped repositories or QueryBuilder for ordinary CRUD while preserving encrypted MFA bytes, lossless IDs/steps, audit context, exact locks, post-lock expiry and bounded multi-instance rate limiting. Document test-backed PostgreSQL exceptions.
-- [ ] Test wrong-role and extra-grant denial, MFA replay/races, lockouts, redacted audit and rollback, token races, limiter rollover, failed release and pooled-context cleanup with real PostgreSQL and existing HTTP contracts.
+- [x] Implement a distinct restricted platform-role QueryRunner/EntityManager adapter for account, MFA challenge, session and IP limiter persistence; leave root wiring and operator provisioning to GE-015 or their owning issues.
+- [x] Use scoped repositories or QueryBuilder for ordinary CRUD while preserving encrypted MFA bytes, lossless IDs/steps, audit context, exact locks, post-lock expiry and bounded multi-instance rate limiting. Document test-backed PostgreSQL exceptions.
+- [x] Test wrong-role and extra-grant denial, MFA replay and factor-rotation lock races, lockouts, redacted audit and rollback, token races, limiter rollover, concurrent poisoned-source handling and pooled-context cleanup with real PostgreSQL and existing HTTP contracts.
 - [ ] Pass format/lint, coverage, full PostgreSQL/HTTP suite, build, Docker, dependency audit and documentation checks before manager-approved commit and PR.
 
 ### GE-020 — Convert tenant permission and media persistence to scoped TypeORM
