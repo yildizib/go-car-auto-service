@@ -13,3 +13,33 @@ For each retained runtime statement, record its source file, purpose, why the eq
 | Advisory locks, security-definer calls, atomic rate limits, and specialized row locks | Provisional only. GE-015 must first try TypeORM's transaction-bound APIs and retain a native statement only with a specific concurrency/security reason and test. | GE-015 per-statement review and PostgreSQL race tests. |
 
 Do not interpret this table as approval for broad raw SQL in future features. After GE-015, replace the transitional and provisional rows with specific source locations and test references for each surviving exception.
+
+## Audited support summary capability
+
+Migration `1800000000011-SupportReadCapability.ts` adds the fixed
+`support_tenant_summary(text,bigint,uuid,timestamptz)` security-definer function. The
+separately provisioned support role has schema usage and this function's
+execute privilege only; it has no business-table or sequence access. The
+function validates a raw platform access token by hashing it inside PostgreSQL,
+derives the administrator and tenant from the matching rows, and locks platform
+session, administrator, then support session before checking expiry using the
+wall clock. The application supplies the audit event time; the function rejects
+non-finite times or times more than five minutes from the post-lock database
+clock. This bounds untrusted timestamp skew and fails closed after an excessive
+lock wait. It returns only the tenant summary and inserts one support-read
+audit event in the same transaction. Callers must bind parameters, keep the
+bearer token out of application and PostgreSQL statement/parameter logs, and
+return the summary only after a successful commit. The separate support role
+prevents its database credential from reading or changing stored token hashes;
+the platform-auth role retains its existing session-update privileges and is a
+separate trust boundary.
+
+The fixed function is a PostgreSQL-specific exception: an ordinary RLS-scoped
+repository cannot read the support session or append the privileged audit event
+as the support role. `server/test/support-read.integration.ts` exercises role
+separation, principal proof, transactional audit and expiry after a lock wait.
+There is no HTTP support endpoint in this change. Migration rollback is unsafe;
+revoke function execution and apply a reviewed forward fix. Provision the
+support role after migrations with `provision-support-role.js` using a distinct
+role, secret and the other four role names and secrets; API source wiring belongs
+to GE-015.
