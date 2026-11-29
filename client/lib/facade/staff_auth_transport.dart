@@ -78,6 +78,39 @@ class StaffHttpTransport implements StaffAuthTransport {
     );
   }
 
+  Future<Map<String, Object?>> sendCustomer(
+    String method,
+    String path, {
+    Map<String, Object?>? body,
+    required String bearer,
+    required String tenantId,
+    required String locationId,
+  }) {
+    DecimalId(tenantId);
+    DecimalId(locationId);
+    final uri = Uri.parse(path);
+    final list = uri.path == '/api/v1/customers' ||
+        uri.path == '/api/v1/customers/suggestions';
+    final detail =
+        RegExp(r'^/api/v1/customers/[1-9][0-9]*$').hasMatch(uri.path);
+    final contacts =
+        RegExp(r'^/api/v1/customers/[1-9][0-9]*/contacts$').hasMatch(uri.path);
+    final contact =
+        RegExp(r'^/api/v1/customers/[1-9][0-9]*/contacts/[1-9][0-9]*$')
+            .hasMatch(uri.path);
+    final allowed = !uri.hasAuthority &&
+        !uri.hasScheme &&
+        !uri.hasFragment &&
+        ((method == 'GET' && (list || detail) && (!detail || !uri.hasQuery)) ||
+            (method == 'POST' &&
+                !uri.hasQuery &&
+                (uri.path == '/api/v1/customers' || contacts)) ||
+            (method == 'PATCH' && !uri.hasQuery && (detail || contact)));
+    if (!allowed) throw ArgumentError('Invalid API operation');
+    return _send(method, path,
+        body: body, bearer: bearer, tenantId: tenantId, locationId: locationId);
+  }
+
   Future<Map<String, Object?>> _send(
     String method,
     String path, {

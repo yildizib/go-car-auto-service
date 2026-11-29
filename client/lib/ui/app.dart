@@ -12,6 +12,8 @@ import 'staff_context_screen.dart';
 import 'workflow.dart';
 import '../ui_service/tenant_users_controller.dart';
 import 'tenant_users_screen.dart';
+import '../ui_service/customer_controller.dart';
+import 'customer_screen.dart';
 
 /// A presentation route contract; the server remains the authorization boundary.
 class AppDestination {
@@ -28,6 +30,7 @@ class FoundationApp extends StatelessWidget {
     this.platformAuth,
     this.staffContext,
     this.tenantUsers,
+    this.customers,
     this.destinations = const {},
   });
   final ShellController controller;
@@ -35,6 +38,7 @@ class FoundationApp extends StatelessWidget {
   final PlatformAuthController? platformAuth;
   final StaffContextController? staffContext;
   final TenantUsersControllerFactory? tenantUsers;
+  final CustomerController? customers;
 
   /// Additional product routes must declare whether they require a session.
   final Map<String, AppDestination> destinations;
@@ -57,6 +61,11 @@ class FoundationApp extends StatelessWidget {
           '/users': AppDestination(
             requiresSession: true,
             builder: (_) => _TenantUsersEntry(factory: tenantUsers!),
+          ),
+        if (customers != null)
+          '/customers': AppDestination(
+            requiresSession: true,
+            builder: (_) => CustomerScreen(controller: customers!),
           ),
         '/appointments/new': AppDestination(
           requiresSession: true,

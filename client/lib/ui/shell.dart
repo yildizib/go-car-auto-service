@@ -110,6 +110,11 @@ class Shell extends StatelessWidget {
                               child: const Text('Tenant users'),
                             ),
                             TextButton(
+                              onPressed: () =>
+                                  Navigator.pushNamed(context, '/customers'),
+                              child: const Text('Customers'),
+                            ),
+                            TextButton(
                               onPressed: () => Navigator.pushNamed(
                                 context,
                                 '/appointments/new',

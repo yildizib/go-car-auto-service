@@ -24,6 +24,9 @@ import 'ui_service/platform_auth_controller.dart';
 import 'facade/tenant_users_facade.dart';
 import 'service/tenant_users_service.dart';
 import 'ui_service/tenant_users_controller.dart';
+import 'facade/customer_facade.dart';
+import 'service/customer_service.dart';
+import 'ui_service/customer_controller.dart';
 
 // There is no identity integration yet; never invent an authenticated session.
 class UnavailableSession implements SessionFacade {
@@ -71,6 +74,7 @@ void startApp({required bool platform}) {
   StaffAuthController? staffAuth;
   StaffContextController? staffContext;
   TenantUsersControllerFactory? tenantUsers;
+  CustomerController? customers;
   if (!platform) {
     const apiBase = String.fromEnvironment('GO_ELECTRIC_API_BASE_URL');
     const allowLoopback = bool.fromEnvironment(
@@ -94,6 +98,10 @@ void startApp({required bool platform}) {
         staffContext,
         staffAuth,
       );
+      customers = CustomerController(
+        CustomerService(CustomerFacade(facade, transport)),
+        staffContext,
+      );
       staffAuth.resume();
     }
   }
@@ -104,6 +112,7 @@ void startApp({required bool platform}) {
       platformAuth: platformAuth,
       staffContext: staffContext,
       tenantUsers: tenantUsers,
+      customers: customers,
     ),
   );
 }
