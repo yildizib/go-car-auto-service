@@ -59,8 +59,15 @@ function violations(name: string, source: string): string[] {
   const mediaScope = normalized.endsWith(
     "/src/adapters/persistence/media/orm-media-scope.ts",
   );
-  const mediaCatalog = normalized.endsWith(
+  const mediaCatalog = [
     "/src/adapters/persistence/media/orm-media-catalog.ts",
+    "/src/adapters/persistence/media/orm-visit-media-upload-catalog.ts",
+  ].some((path) => normalized.endsWith(path));
+  const visitMediaCatalog = normalized.endsWith(
+    "/src/adapters/persistence/media/orm-visit-media-upload-catalog.ts",
+  );
+  const visitMediaScope = normalized.endsWith(
+    "/src/adapters/persistence/media/scoped-visit-media.ts",
   );
   const mediaWorker = normalized.endsWith(
     "/src/adapters/persistence/media/orm-media-worker.ts",
@@ -259,11 +266,13 @@ function violations(name: string, source: string): string[] {
                         "updateTenantSettings",
                         "TenantSettingsRow",
                       ]
-                    : permissionRepository || mediaCatalog
-                      ? ["getVerifiedRepository"]
-                      : name.endsWith(".repository.ts")
-                        ? ["getVerifiedRepository", "assertVerifiedManager"]
-                        : [];
+                    : visitMediaCatalog || visitMediaScope
+                      ? ["getVerifiedRepository", "assertStaffSession"]
+                      : permissionRepository || mediaCatalog
+                        ? ["getVerifiedRepository"]
+                        : name.endsWith(".repository.ts")
+                          ? ["getVerifiedRepository", "assertVerifiedManager"]
+                          : [];
         if (
           !bindings ||
           !ts.isNamedImports(bindings) ||
@@ -335,6 +344,8 @@ function violations(name: string, source: string): string[] {
         !visitRepository &&
         !templateRepository &&
         !auditRepository &&
+        !mediaCatalog &&
+        !visitMediaScope &&
         !permissionSecurity
       )
         errors.push("permission capability import");

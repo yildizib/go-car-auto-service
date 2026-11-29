@@ -1,8 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { join } from "node:path";
 import { NestFactory } from "@nestjs/core";
 import { DataSource, Repository } from "typeorm";
 import request from "supertest";
+import sharp from "sharp";
 import { bootstrap } from "../src/main";
 import {
   createRuntimeSources,
@@ -447,7 +450,7 @@ describe("scoped ORM runtime bootstrap", () => {
     }
   });
 
-  it("serves staff appointment intake and visit detail through the production module", async () => {
+  it("serves staff appointment intake, visit detail and shared private media through the production module", async () => {
     await fixture.owner.query("BEGIN");
     let customerId: string, vehicleId: string;
     try {
@@ -478,9 +481,11 @@ describe("scoped ORM runtime bootstrap", () => {
       await fixture.owner.query("ROLLBACK");
       throw error;
     }
-    const app = await bootstrap(runtimeEnv, false);
+    const mediaRoot = await mkdtemp(join(process.cwd(), ".runtime-media-"));
+    const mediaEnv = { ...runtimeEnv, MEDIA_ROOT: mediaRoot };
+    const app = await bootstrap(mediaEnv, false);
     try {
-      await app.init();
+      await app.listen(0, "127.0.0.1");
       const session = await request(app.getHttpServer())
         .post("/api/v1/staff/sessions/sign-in")
         .send({ loginName: "fixture-A", password: "ExamplePassword123!" })
@@ -568,8 +573,46 @@ describe("scoped ORM runtime bootstrap", () => {
             version: "2",
           }),
         );
+      const png = await sharp({
+        create: { width: 2, height: 2, channels: 3, background: "#345678" },
+      })
+        .png()
+        .toBuffer();
+      const mediaPath = `/api/v1/visits/${visit.body.id}/media`;
+      const media = await call("post", mediaPath)
+        .set("Content-Type", "image/png")
+        .set("Idempotency-Key", randomUUID())
+        .send(png)
+        .expect(201);
+      expect(media.body).toMatchObject({
+        visitId: visit.body.id,
+        mimeType: "image/png",
+        sizeBytes: png.length,
+      });
+      const second = await bootstrap(mediaEnv, false);
+      try {
+        await second.listen(0, "127.0.0.1");
+        const gallery = await request(second.getHttpServer())
+          .get(mediaPath)
+          .set("authorization", `Bearer ${session.body.accessToken}`)
+          .set("X-Tenant-Id", fixture.a.id)
+          .set("X-Location-Id", fixture.a.location)
+          .expect(200);
+        expect(gallery.body.items).toEqual([media.body]);
+        const content = await request(second.getHttpServer())
+          .get(`${mediaPath}/${media.body.id}/content`)
+          .set("authorization", `Bearer ${session.body.accessToken}`)
+          .set("X-Tenant-Id", fixture.a.id)
+          .set("X-Location-Id", fixture.a.location)
+          .expect(200);
+        expect(content.body).toEqual(png);
+        expect(content.headers["cache-control"]).toBe("private, no-store");
+      } finally {
+        await second.close();
+      }
     } finally {
       await app.close();
+      await rm(mediaRoot, { recursive: true, force: true });
     }
   });
 });

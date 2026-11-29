@@ -169,8 +169,9 @@ export async function bootstrap(
         ),
         config.directory.role,
         config.supportLifecycle.role,
+        env,
       ),
-      { abortOnError: false },
+      { abortOnError: false, bodyParser: false },
     );
     configureApp(app);
     if (listen) await app.listen(config.port, "0.0.0.0");

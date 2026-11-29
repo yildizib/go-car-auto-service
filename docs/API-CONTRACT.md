@@ -136,6 +136,22 @@ Detail adds nullable `appointmentId`, `previousVisitId`, `odometerKm`, `odometer
 
 Editing accepts `version`, nonblank `complaint`, and either nonnegative integer `odometerKm` or nonblank `odometerUnavailableReason`. The verified transaction checks both permissions, locks the vehicle before the visit, rechecks actual location, open state and version, and commits the new version, server update metadata and audit event together. Visit location, associations, snapshots and handovers remain unchanged. Invalid input returns `400`, missing authentication `401`, permission or selected-location denial `403`, unavailable or cross-tenant IDs `404`, and stale or non-open edits `409`. Clients must reload after conflicts or uncertain mutation outcomes before deciding whether to edit again. Closure, cancellation, transfer and reasoned historical amendments belong to separate issues.
 
+## Visit intake media
+
+The `/api/v1/visits/{visitId}/media` routes use staff bearer authentication and verified `X-Tenant-Id` and `X-Location-Id` headers. Reads require `visit.read` and apply tenant-wide visit visibility. Upload additionally requires `media.add`, an open visit and selection of its actual assigned location.
+
+| Method and relative path | Operation |
+| --- | --- |
+| `POST /` | Upload raw `image/jpeg` or `image/png` content up to 10 MiB with a canonical lowercase UUID `Idempotency-Key`; create the asset and intake link atomically. |
+| `GET /` | List active, nondeleted intake media links in ascending link ID order as `{items: [...]}`. |
+| `GET /{linkId}/content` | Retrieve verified original bytes for a link on the requested visit; `download=true` uses attachment disposition, otherwise inline. |
+
+The upload and list item representation is `id` (link ID), `version`, `visitId`, `assetId`, `mimeType`, numeric integer `sizeBytes`, lowercase `sha256`, and UTC microsecond-precision `createdAt`. IDs and versions are canonical decimal strings; internal storage keys and filesystem paths are excluded. Creation returns `201`; an identical same-key replay returns `200` with the existing link. A same-key mismatch or deleted link yields `409`. Replay requires the current upload permissions and open visit state.
+
+The server authorizes before consuming the raw request stream, checks the compressed size while receiving it, validates the decoded format, and rechecks the staff session, permissions, location and visit state inside the write transaction. The private storage file and database metadata use the commit-outcome and reconciliation guarantees in [media storage](MEDIA-STORAGE.md). No arbitrary existing-asset link operation is exposed; confirmed capture provenance and operation media belong to their owning issues.
+
+Invalid IDs, keys or empty input return `400`; unauthenticated or forbidden access returns `401`/`403`; unavailable IDs, cross-tenant rows or uploads at a different actual location return `404`; closed/canceled visits and conflicting replay return `409`; excess size `413`; invalid or unsupported content `415`; storage/integrity or uncertain commit failures `503`. Content responses include stored MIME, exact length, private no-store caching, nosniff and a generic disposition filename. The client retries an attachment explicitly with the same key and bytes only after verified visit creation; it never replays visit creation to recover a failed attachment.
+
 ## Maintenance templates
 
 The `/api/v1/templates` routes require a staff bearer token, `X-Tenant-Id` and `X-Location-Id` decimal-string headers, and an active selection. Reads use the verified read-only tenant scope; writes use the authenticated tenant write scope. Administration requires `template.manage`; published revision selection requires `checklist.apply`. Responses use `Cache-Control: no-store`.

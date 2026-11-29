@@ -32,6 +32,7 @@ import 'localized_copy.dart';
 import '../ui_service/intake_controller.dart';
 import 'intake_screen.dart';
 import '../ui_service/visit_controller.dart';
+import '../ui_service/visit_media_controller.dart';
 import 'visit_screen.dart';
 
 /// A presentation route contract; the server remains the authorization boundary.
@@ -56,6 +57,7 @@ class FoundationApp extends StatelessWidget {
     this.appointments,
     this.intake,
     this.visits,
+    this.visitMedia,
     this.templates,
     this.administration,
     this.audit,
@@ -73,6 +75,7 @@ class FoundationApp extends StatelessWidget {
   final AppointmentController? appointments;
   final IntakeController? intake;
   final VisitController? visits;
+  final VisitMediaController? visitMedia;
   final TemplateController? templates;
   final TenantAdministrationController? administration;
   final AuditController? audit;
@@ -165,6 +168,7 @@ class FoundationApp extends StatelessWidget {
             requiresSession: true,
             builder: (context) => VisitScreen(
               controller: visits!,
+              media: visitMedia,
               administration: administration,
               initialId: ModalRoute.of(context)?.settings.arguments as String?,
               onChangeLocation: staffContext?.start,

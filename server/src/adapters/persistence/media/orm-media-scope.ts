@@ -44,6 +44,15 @@ export async function lockMediaKey(
   if (!keyPattern.test(key)) throw new Error("Invalid media key");
   await manager.query(lockSql, [key]);
 }
+export async function mediaLocationStillAssigned(
+  manager: EntityManager,
+): Promise<boolean> {
+  assertVerifiedManager(manager);
+  const [row] = await manager.query(
+    "SELECT tenant_context_location() AS allowed",
+  );
+  return row?.allowed === true;
+}
 export async function withMediaTenantTransaction<T>(
   source: ScopedDataSource<"tenant">,
   context: TenantContext,

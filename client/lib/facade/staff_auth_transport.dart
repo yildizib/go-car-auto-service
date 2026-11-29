@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
 import '../core/api_contract.dart';
 import '../core/staff_auth.dart';
+import '../core/visit_media.dart';
 
 /// One dedicated client per service instance; never follows credential redirects.
 class StaffHttpTransport implements StaffAuthTransport {
@@ -54,6 +56,95 @@ class StaffHttpTransport implements StaffAuthTransport {
     }
     return _send(method, path,
         bearer: bearer, tenantId: tenantId, locationId: locationId, body: body);
+  }
+
+  Future<Uint8List> sendVisitMedia({
+    required String method,
+    required String visitId,
+    String? linkId,
+    required String bearer,
+    required String tenantId,
+    required String locationId,
+    Uint8List? image,
+    String? key,
+  }) async {
+    DecimalId(visitId);
+    DecimalId(tenantId);
+    DecimalId(locationId);
+    if (linkId != null) DecimalId(linkId);
+    if (!((method == 'GET' && image == null && key == null) ||
+        (method == 'POST' &&
+            linkId == null &&
+            image != null &&
+            key != null &&
+            RegExp(
+              r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+            ).hasMatch(key)))) {
+      throw ArgumentError('Invalid media operation');
+    }
+    final path = '/api/v1/visits/$visitId/media'
+        '${linkId == null ? '' : '/$linkId/content'}';
+    try {
+      final request = http.Request(method, _base.resolve(path))
+        ..followRedirects = false
+        ..headers[HttpHeaders.authorizationHeader] = 'Bearer $bearer'
+        ..headers['X-Tenant-Id'] = tenantId
+        ..headers['X-Location-Id'] = locationId
+        ..headers[HttpHeaders.acceptHeader] =
+            linkId == null ? 'application/json' : 'image/jpeg, image/png';
+      if (image != null) {
+        request.headers[HttpHeaders.contentTypeHeader] = imageMime(image);
+        request.headers['Idempotency-Key'] = key!;
+        request.bodyBytes = image;
+      }
+      final response =
+          await _client.send(request).timeout(const Duration(seconds: 15));
+      final limit = response.statusCode >= 200 &&
+              response.statusCode < 300 &&
+              linkId != null
+          ? maxVisitMediaBytes
+          : 1024 * 1024;
+      final bytes = BytesBuilder(copy: false);
+      await for (final chunk
+          in response.stream.timeout(const Duration(seconds: 15))) {
+        if (bytes.length + chunk.length > limit) {
+          throw const StaffProtocolException();
+        }
+        bytes.add(chunk);
+      }
+      final result = bytes.takeBytes();
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        ApiFailure error;
+        try {
+          error = ApiFailure.fromJson(jsonDecode(utf8.decode(result)));
+        } on FormatException {
+          throw const StaffProtocolException();
+        }
+        if (error.statusCode != response.statusCode) {
+          throw const StaffProtocolException();
+        }
+        throw error;
+      }
+      if (linkId != null) {
+        final type = response.headers['content-type']
+            ?.split(';')
+            .first
+            .trim()
+            .toLowerCase();
+        if (type != imageMime(result)) throw const StaffProtocolException();
+      }
+      return result;
+    } on SocketException {
+      throw const StaffNetworkException();
+    } on TlsException {
+      throw const StaffNetworkException();
+    } on HttpException {
+      throw const StaffNetworkException();
+    } on http.ClientException {
+      throw const StaffNetworkException();
+    } on TimeoutException {
+      throw const StaffNetworkException();
+    }
   }
 
   Future<Map<String, Object?>> sendIntake(

@@ -448,6 +448,7 @@ describe("authenticated tenant and location context", () => {
       "TenantSettings1800000000016",
       "PlatformTenantDirectory1800000000019",
       "SupportLifecycle1800000000021",
+      "VisitMediaUploadKey1800000000022",
     ]);
     const [grants] = await f.owner.query(
       `SELECT has_function_privilege($1, 'staff_context_selection(text,bigint,bigint)', 'EXECUTE') AS staff_selection,
@@ -484,7 +485,8 @@ describe("authenticated tenant and location context", () => {
         !path.endsWith("1800000000015-TenantUserAdministration.js") &&
         !path.endsWith("1800000000016-TenantSettings.js") &&
         !path.endsWith("1800000000019-PlatformTenantDirectory.js") &&
-        !path.endsWith("1800000000021-SupportLifecycle.js"),
+        !path.endsWith("1800000000021-SupportLifecycle.js") &&
+        !path.endsWith("1800000000022-VisitMediaUploadKey.js"),
     );
     const source = (files: string[]) =>
       new DataSource({
@@ -518,6 +520,7 @@ describe("authenticated tenant and location context", () => {
         "TenantSettings1800000000016",
         "PlatformTenantDirectory1800000000019",
         "SupportLifecycle1800000000021",
+        "VisitMediaUploadKey1800000000022",
       ]);
       expect(await db.runMigrations()).toEqual([]);
     } finally {
