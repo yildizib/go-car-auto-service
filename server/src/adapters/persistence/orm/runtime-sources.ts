@@ -176,6 +176,8 @@ async function createSources(
           "tenant_staff_read_allowed",
           "tenant_create_user",
           "tenant_reset_user_password",
+          "tenant_settings_read",
+          "tenant_settings_update",
         ],
         staff: [
           "staff_has_active_membership",
@@ -239,6 +241,8 @@ async function createSources(
                 "tenant_staff_read_allowed(text,bigint)",
                 "tenant_create_user(text,text,timestamptz,text)",
                 "tenant_reset_user_password(bigint,text,timestamptz)",
+                "tenant_settings_read()",
+                "tenant_settings_update(bigint,text,text)",
               ];
         const [capability] = await source.dataSource.query(
           `SELECT

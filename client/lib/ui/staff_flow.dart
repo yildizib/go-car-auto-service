@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../ui_service/shell_controller.dart';
 import '../ui_service/staff_auth_controller.dart';
 import '../ui_service/staff_context_controller.dart';
+import '../ui_service/tenant_administration_controller.dart';
 import 'shell.dart';
 import 'staff_auth_screen.dart';
 import 'staff_context_screen.dart';
@@ -12,11 +13,13 @@ class StaffFlow extends StatefulWidget {
       required this.auth,
       required this.contextController,
       required this.shell,
-      this.showTemplates = false});
+      this.showTemplates = false,
+      this.administration});
   final StaffAuthController auth;
   final StaffContextController contextController;
   final ShellController shell;
   final bool showTemplates;
+  final TenantAdministrationController? administration;
   @override
   State<StaffFlow> createState() => _StaffFlowState();
 }
@@ -93,6 +96,7 @@ class _StaffFlowState extends State<StaffFlow> with WidgetsBindingObserver {
     return Shell(
         controller: widget.shell,
         showTemplates: widget.showTemplates,
+        administration: widget.administration,
         onChangeLocation: widget.contextController.start,
         onSignOut: widget.auth.signOut);
   }

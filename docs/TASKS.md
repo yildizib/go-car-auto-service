@@ -23,7 +23,7 @@ The repository structure is `server/` for NestJS modules (domain, use cases/port
 | --- | --- | --- | --- | --- |
 | Foundation | Shared foundation tasks GE-001–GE-022 are owned and merged in dependency order; other agents may review contracts or prepare isolated UI/test work | — | — | Schema migration order in ERD, tenant isolation, permission checks, and audit foundations pass before domain writes |
 | Wave 1 | GE-101, then GE-013, parallel GE-014/GE-016/GE-017, parallel GE-018/GE-019/GE-020 and GE-021, GE-022, GE-015, and GE-102: staff identity, TypeORM transition, and active tenant/location | GE-105: separate platform identity and MFA | GE-302: private media storage port | Complete; GE-102 merged in PR #83. Each issue has its own branch, shared files have one integration owner, and merges are serial |
-| Wave 2 | GE-103–GE-104, then GE-106–GE-107 when ready: tenant and platform administration | GE-201–GE-203: customers, vehicles, appointments | GE-301, then GE-304 when ready: templates and audit inspection | GE-103, GE-201 and GE-301 started from merged base `4e83f43`; the GE-103 lane owns the shared authenticated read boundary and the manager owns integration, migration ordering, documentation and independent QA. Revalidate each PR after intervening merges |
+| Wave 2 | GE-103–GE-104, then GE-106–GE-107 when ready: tenant and platform administration | GE-201–GE-203: customers, vehicles, appointments | GE-301, then GE-304 when ready: templates and audit inspection | GE-103, GE-201 and GE-301 merged sequentially in PRs #85, #86 and #87. GE-104, GE-202 and preparatory GE-304 work started from merged base `cb6a5b4`; migration slots 0016, 0017 and 0018 are reserved respectively if needed. The manager owns shared integration, migration ordering, documentation and independent QA. GE-304 may prepare against the agreed audit contract, but its PR awaits GE-104; GE-203 awaits GE-202. Revalidate each PR after intervening merges |
 | Wave 3 | GE-108–GE-109: shared client language/accessibility and prototype parity | GE-210, then GE-208–GE-209 and GE-211 when work dependencies merge | GE-303, GE-306–GE-309, GE-305: timeline, operations, trash | Integrate visit/work dependencies serially; no cross-branch edits to shared contracts |
 | Final | GE-401–GE-404: full QA, operations, pilot, and backlog closure | Review/support | Review/support | All feature PRs merged and checks green before pilot readiness is marked complete |
 
@@ -274,12 +274,12 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-104 — Deliver tenant role, location, and settings administration
 
-**Dependencies:** GE-102, GE-103. **Flows:** F14. **Tracking:** Planned; issue #16; branch —; PR —; evidence —.
+**Dependencies:** GE-102, GE-103. **Flows:** F14. **Tracking:** Implemented in issue #16 branch `codex/feature/tenant-role-location-settings-16`, base `cb6a5b4`; PR and CI pending. Migration `1800000000016` adds restricted tenant settings read/update capabilities and requires tenant-role reprovisioning. Independent Node 22.19.0/PostgreSQL 16.10 QA: 74 unit tests (97.56% aggregate lines, 90.47% branches), 226 integration tests including authenticated role, location and settings HTTP, format, lint, build and dependency audit passed. Docker image, fresh disposable Compose migration/provisioning, non-root API, container-local readiness, route registration and media reconciliation passed; host HTTP readiness was not verified. Flutter 3.50.1 lockfile, formatting, client/platform analysis, 62 tests, six boundary fixtures, Android debug APK and macOS debug builds passed. Physical-device smoke remains unverified. Documentation checks passed (five fixtures, 19 Markdown files, 23 Mermaid diagrams). The settings flow edits name/default locale only; tenant lifecycle status remains read-only.
 
-- [ ] Implement configurable nonprotected roles and role-permission mapping; protect Tenant Admin and stable revoked grant tuples. Implement location create/edit/deactivate, and tenant settings without location trash.
-- [ ] Define role/catalog/grant, location, and settings list/detail/mutation API operations in OpenAPI, each guarded by its permission key and tenant scope.
-- [ ] Build role permission matrix, location management, settings, save/conflict/forbidden states, and immediate permission refresh in Flutter.
-- [ ] Test protected-role changes, grant/regrant history, last-admin protection, location deactivation, and denial despite hidden navigation.
+- [x] Implement configurable nonprotected roles and role-permission mapping; protect Tenant Admin and stable revoked grant tuples. Implement location create/edit/deactivate, and tenant settings without location trash.
+- [x] Define role/catalog/grant, location, and settings list/detail/mutation API operations in OpenAPI, each guarded by its permission key and tenant scope.
+- [x] Build role permission matrix, location management, settings, save/conflict/forbidden states, and immediate permission refresh in Flutter.
+- [x] Test protected-role changes, grant/regrant history, last-admin protection, location deactivation, and denial despite hidden navigation.
 
 ### GE-105 — Deliver separate platform identity and MFA
 
@@ -339,7 +339,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-202 — Deliver vehicles and effective-dated customer association
 
-**Dependencies:** GE-201. **Flows:** F3, F11. **Tracking:** Planned; issue #23; branch —; PR —; evidence —.
+**Dependencies:** GE-201. **Flows:** F3, F11. **Tracking:** In progress; issue #23; branch `codex/feature/vehicle-customer-association-23`, base `cb6a5b4`; PR pending; QA pending. Migration slot `1800000000017` reserved if needed.
 
 - [ ] Implement `VEHICLE` and `VEHICLE_CUSTOMER`: required free-text plate, optional unique active VIN, one current primary customer, retained prior associations, and post-delivery amendment lock.
 - [ ] Define vehicle search/list/detail/create/pre-delivery update and customer-link operations in OpenAPI; enforce tenant scope and `vehicle.*` keys.
@@ -431,7 +431,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-301 — Deliver draft and published maintenance templates
 
-**Dependencies:** GE-102. **Flows:** F13, F7. **Tracking:** Local QA passed; issue #30; branch `codex/feature/maintenance-templates-30`, checkpoint `28ea257` refreshed onto merged base `6fe54ee`; PR pending. Shared authenticated read boundary and migrations 0014/0015 are delivered by GE-103; no additional template migration was needed. Independent refreshed QA: Node 22.19.0/PostgreSQL 16.10, 73 unit tests (97.35% aggregate lines, 89.74% branches; template application service 100% lines and branches), 216 integration tests, format, lint, build and dependency audit passed. Docker image and disposable Compose migrations/provisioning, non-root API, container-local readiness, user/customer/template route registration and reconciliation passed. Independent Flutter 3.50.1 lockfile, format, client/platform analysis, 55 tests and six boundary fixtures passed after transport reconciliation. Agent Android and both macOS debug builds passed before the final transport adjustment; final builds await PR CI. Documentation checks passed (five fixtures, 19 Markdown files, 23 Mermaid diagrams). Physical-device smoke remains unverified; shared localization remains GE-108.
+**Dependencies:** GE-102. **Flows:** F13, F7. **Tracking:** Closed; issue #30; PR #87 merged into `develop` (`cb6a5b4`); exact head `fa53da7` and current base `6fe54ee` passed all four required Server, Client (Android/macOS) and Documentation PR checks. Issue closed and `codex/feature/maintenance-templates-30` deleted locally/remotely. Shared authenticated read boundary and migrations 0014/0015 are delivered by GE-103; no additional template migration was needed. Independent refreshed QA: Node 22.19.0/PostgreSQL 16.10, 73 unit tests (97.35% aggregate lines, 89.74% branches; template application service 100% lines and branches), 216 integration tests, format, lint, build and dependency audit passed. Docker image and disposable Compose migrations/provisioning, non-root API, container-local readiness, user/customer/template route registration and reconciliation passed. Independent Flutter 3.50.1 lockfile, format, client/platform analysis, 56 tests and six boundary fixtures passed on the exact reviewed head after transport reconciliation. Android and both macOS builds passed final required PR CI. Documentation checks passed (five fixtures, 19 Markdown files, 23 Mermaid diagrams). Physical-device smoke remains unverified; shared localization remains GE-108.
 
 - [x] Implement `CHECKLIST_TEMPLATE`, `TEMPLATE_REVISION`, and `TEMPLATE_ITEM`, three-language labels, revision numbers, optional mileage suggestion threshold, draft/published status, and published freeze.
 - [x] Define template list/detail/create/draft-edit/publish operations in OpenAPI under `template.manage`; expose published revisions for operation selection.
@@ -458,7 +458,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-304 — Deliver tenant Admin audit inspection
 
-**Dependencies:** GE-010, GE-104. **Flows:** F15. **Tracking:** Planned; issue #38; branch —; PR —; evidence —.
+**Dependencies:** GE-010, GE-104. **Flows:** F15. **Tracking:** Preparatory implementation; issue #38; branch `codex/feature/tenant-audit-inspection-38`, base `cb6a5b4`; PR blocked on GE-104; QA pending. Migration slot `1800000000018` reserved if needed.
 
 - [ ] Define tenant-scoped audit list/detail with actor, time, location, subject, action, reason, old/new, and request ID filters in OpenAPI under `audit.read`.
 - [ ] Build filterable audit list and detail with sensitive-field controls, pagination, and local-time display.

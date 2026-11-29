@@ -71,6 +71,38 @@ export async function resetTenantUserIdentity(
   return row?.allowed === true;
 }
 
+export type TenantSettingsRow = {
+  id: string;
+  name: string;
+  default_locale: string;
+  status: string;
+  version: string;
+};
+
+export async function readTenantSettings(
+  manager: EntityManager,
+): Promise<TenantSettingsRow | undefined> {
+  assertVerifiedManager(manager);
+  const [row] = (await manager.query(
+    "SELECT * FROM tenant_settings_read()",
+  )) as TenantSettingsRow[];
+  return row;
+}
+
+export async function updateTenantSettings(
+  manager: EntityManager,
+  version: string,
+  name: string,
+  locale: string,
+): Promise<TenantSettingsRow | undefined> {
+  assertVerifiedManager(manager);
+  const [row] = (await manager.query(
+    "SELECT * FROM tenant_settings_update($1,$2,$3)",
+    [version, name, locale],
+  )) as TenantSettingsRow[];
+  return row;
+}
+
 export function getVerifiedRepository<T extends ObjectLiteral>(
   manager: EntityManager,
   target: EntityTarget<T>,

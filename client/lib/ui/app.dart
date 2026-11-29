@@ -16,6 +16,8 @@ import '../ui_service/tenant_users_controller.dart';
 import 'tenant_users_screen.dart';
 import '../ui_service/customer_controller.dart';
 import 'customer_screen.dart';
+import '../ui_service/tenant_administration_controller.dart';
+import 'tenant_administration_screen.dart';
 
 /// A presentation route contract; the server remains the authorization boundary.
 class AppDestination {
@@ -34,6 +36,7 @@ class FoundationApp extends StatelessWidget {
     this.tenantUsers,
     this.customers,
     this.templates,
+    this.administration,
     this.destinations = const {},
   });
   final ShellController controller;
@@ -43,6 +46,7 @@ class FoundationApp extends StatelessWidget {
   final TenantUsersControllerFactory? tenantUsers;
   final CustomerController? customers;
   final TemplateController? templates;
+  final TenantAdministrationController? administration;
 
   /// Additional product routes must declare whether they require a session.
   final Map<String, AppDestination> destinations;
@@ -61,6 +65,35 @@ class FoundationApp extends StatelessWidget {
     final routes = <String, AppDestination>{
       ...destinations,
       if (!controller.isPlatform) ...{
+        if (administration != null) ...{
+          '/roles': AppDestination(
+            requiresSession: true,
+            builder: (_) => TenantRolesScreen(
+              controller: administration!,
+              shell: controller,
+              onChangeLocation: staffContext?.start,
+              onSignOut: staffAuth?.signOut,
+            ),
+          ),
+          '/locations': AppDestination(
+            requiresSession: true,
+            builder: (_) => TenantLocationsScreen(
+              controller: administration!,
+              shell: controller,
+              onChangeLocation: staffContext?.start,
+              onSignOut: staffAuth?.signOut,
+            ),
+          ),
+          '/settings': AppDestination(
+            requiresSession: true,
+            builder: (_) => TenantSettingsScreen(
+              controller: administration!,
+              shell: controller,
+              onChangeLocation: staffContext?.start,
+              onSignOut: staffAuth?.signOut,
+            ),
+          ),
+        },
         if (tenantUsers != null)
           '/users': AppDestination(
             requiresSession: true,
@@ -109,6 +142,7 @@ class FoundationApp extends StatelessWidget {
                 auth: staffAuth!,
                 contextController: staffContext!,
                 showTemplates: templates != null,
+                administration: administration,
                 shell: controller,
               )
             : Shell(

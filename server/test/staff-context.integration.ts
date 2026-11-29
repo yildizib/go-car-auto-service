@@ -30,6 +30,9 @@ import { withStaffContextRead } from "../src/adapters/persistence/staff-context/
 import { StaffAuthModule } from "../src/adapters/http/staff-auth/module";
 import { StaffContextModule } from "../src/adapters/http/staff-context/module";
 import { TenantUsersModule } from "../src/adapters/http/tenant-users/module";
+import { TenantAdministrationModule } from "../src/adapters/http/tenant-administration/module";
+import { TenantAdministrationService } from "../src/application/tenant-administration/service";
+import { ScopedRolesLocations } from "../src/adapters/persistence/tenant-administration/scoped-roles-locations";
 import { TenantUsersService } from "../src/application/tenant-users/service";
 import { OrmTenantUsers } from "../src/adapters/persistence/tenant-users/tenant-users.repository";
 import { configureApp } from "../src/app";
@@ -136,6 +139,11 @@ describe("authenticated tenant and location context", () => {
         StaffContextModule.register(context),
         TenantUsersModule.register(
           new TenantUsersService(new OrmTenantUsers(context, tenantSource)),
+        ),
+        TenantAdministrationModule.register(
+          new TenantAdministrationService(
+            new ScopedRolesLocations(context, tenantSource),
+          ),
         ),
       ],
     }).compile();
@@ -437,6 +445,7 @@ describe("authenticated tenant and location context", () => {
       "StaffContext1800000000013",
       "StaffContextRead1800000000014",
       "TenantUserAdministration1800000000015",
+      "TenantSettings1800000000016",
     ]);
     const [grants] = await f.owner.query(
       `SELECT has_function_privilege($1, 'staff_context_selection(text,bigint,bigint)', 'EXECUTE') AS staff_selection,
@@ -470,7 +479,8 @@ describe("authenticated tenant and location context", () => {
       (path) =>
         !path.endsWith("1800000000013-StaffContext.js") &&
         !path.endsWith("1800000000014-StaffContextRead.js") &&
-        !path.endsWith("1800000000015-TenantUserAdministration.js"),
+        !path.endsWith("1800000000015-TenantUserAdministration.js") &&
+        !path.endsWith("1800000000016-TenantSettings.js"),
     );
     const source = (files: string[]) =>
       new DataSource({
@@ -501,6 +511,7 @@ describe("authenticated tenant and location context", () => {
         "StaffContext1800000000013",
         "StaffContextRead1800000000014",
         "TenantUserAdministration1800000000015",
+        "TenantSettings1800000000016",
       ]);
       expect(await db.runMigrations()).toEqual([]);
     } finally {
@@ -761,6 +772,214 @@ describe("authenticated tenant and location context", () => {
     expect(observedLockWait).toBe(true);
     expect(await attempt).toBe(false);
     expect(callbackCalled).toBe(false);
+  });
+
+  it("administers roles, grants, locations and settings through authenticated scoped HTTP", async () => {
+    const session = await signIn();
+    const headers = {
+      Authorization: `Bearer ${session.accessToken}`,
+      "X-Tenant-Id": f.a.id,
+      "X-Location-Id": f.a.location,
+    };
+    const base = "/api/v1/staff/administration";
+    const server = request(app.getHttpServer());
+    const access = await server.get(`${base}/access`).set(headers).expect(200);
+    expect(access.body.items).toEqual(
+      expect.arrayContaining([
+        "role.manage",
+        "location.manage",
+        "tenant.settings",
+      ]),
+    );
+    const catalog = await server
+      .get(`${base}/roles/catalog`)
+      .set(headers)
+      .expect(200);
+    expect(catalog.body.items).toEqual(access.body.items);
+    const roles = await server.get(`${base}/roles`).set(headers).expect(200);
+    const admin = roles.body.items.find(
+      (row: { protectedAdmin: boolean }) => row.protectedAdmin,
+    );
+    expect(admin).toBeDefined();
+    await server
+      .patch(`${base}/roles/${admin.id}`)
+      .set(headers)
+      .send({
+        version: admin.version,
+        name: "Disabled admin",
+        status: "inactive",
+      })
+      .expect(409);
+    await server
+      .put(`${base}/roles/${admin.id}/permissions/role.manage`)
+      .set(headers)
+      .send({ version: admin.version, granted: false })
+      .expect(409);
+    const created = await server
+      .post(`${base}/roles`)
+      .set(headers)
+      .send({ name: "Administration test role" })
+      .expect(200);
+    const rolePath = `${base}/roles/${created.body.id}`;
+    const updated = await server
+      .patch(rolePath)
+      .set(headers)
+      .send({
+        version: created.body.version,
+        name: "Renamed test role",
+        status: "active",
+      })
+      .expect(200);
+    await server
+      .patch(rolePath)
+      .set(headers)
+      .send({
+        version: created.body.version,
+        name: "Stale rename",
+        status: "active",
+      })
+      .expect(409);
+    const grantPath = `${rolePath}/permissions/customer.read`;
+    const grant = await server
+      .put(grantPath)
+      .set(headers)
+      .send({ version: updated.body.version, granted: true })
+      .expect(200);
+    const [firstGrant] = await f.owner.query(
+      "SELECT id FROM role_permission WHERE role_id=$1 AND permission_key='customer.read'",
+      [created.body.id],
+    );
+    const grantedRole = await server.get(rolePath).set(headers).expect(200);
+    await server
+      .get(`${rolePath}/permissions`)
+      .set(headers)
+      .expect(200, { items: ["customer.read"] });
+    await server
+      .put(grantPath)
+      .set(headers)
+      .send({ version: grantedRole.body.version, granted: false })
+      .expect(200);
+    await server
+      .get(`${rolePath}/permissions`)
+      .set(headers)
+      .expect(200, { items: [] });
+    const revokedRole = await server.get(rolePath).set(headers).expect(200);
+    await server
+      .put(grantPath)
+      .set(headers)
+      .send({ version: revokedRole.body.version, granted: true })
+      .expect(200);
+    const grantRows = await f.owner.query(
+      "SELECT id,deleted_at FROM role_permission WHERE role_id=$1 AND permission_key='customer.read'",
+      [created.body.id],
+    );
+    expect(grantRows).toEqual([{ id: firstGrant.id, deleted_at: null }]);
+    expect(
+      await f.owner.query(
+        "SELECT created_by FROM audit_event WHERE request_id=$1 AND subject_type='role_permission'",
+        [grant.headers["x-request-id"]],
+      ),
+    ).toEqual([{ created_by: f.a.actor }]);
+
+    const foreignRole = await server
+      .get(`${base}/roles/${f.b.customRole}`)
+      .set(headers)
+      .expect(404);
+    expect(foreignRole.body).not.toHaveProperty("name");
+    const otherHeaders = {
+      ...headers,
+      "X-Tenant-Id": f.b.id,
+      "X-Location-Id": f.b.location,
+    };
+    await server
+      .get(`${base}/access`)
+      .set(otherHeaders)
+      .expect(200, { items: [] });
+    for (const path of ["roles", "locations", "settings"]) {
+      await server.get(`${base}/${path}`).set(otherHeaders).expect(403);
+    }
+    await server
+      .post(`${base}/roles`)
+      .set(otherHeaders)
+      .send({ name: "Denied role" })
+      .expect(403);
+
+    const locations = await server
+      .get(`${base}/locations`)
+      .set(headers)
+      .expect(200);
+    expect(
+      locations.body.items.map((row: { id: string }) => row.id),
+    ).not.toContain(f.b.location);
+    await server
+      .get(`${base}/locations/${f.b.location}`)
+      .set(headers)
+      .expect(404);
+    const newLocation = await server
+      .post(`${base}/locations`)
+      .set(headers)
+      .send({ name: "New branch" })
+      .expect(200);
+    await server
+      .get(`${base}/locations/${newLocation.body.id}`)
+      .set(headers)
+      .expect(200, newLocation.body);
+    await server
+      .patch(`${base}/locations/${newLocation.body.id}`)
+      .set(headers)
+      .send({
+        version: newLocation.body.version,
+        name: "Former branch",
+        status: "inactive",
+      })
+      .expect(200);
+    await server
+      .patch(`${base}/locations/${newLocation.body.id}`)
+      .set(headers)
+      .send({
+        version: newLocation.body.version,
+        name: "Stale",
+        status: "active",
+      })
+      .expect(409);
+
+    const settings = await server
+      .get(`${base}/settings`)
+      .set(headers)
+      .expect(200);
+    const changed = await server
+      .patch(`${base}/settings`)
+      .set(headers)
+      .send({
+        version: settings.body.version,
+        name: "Updated tenant",
+        defaultLocale: "es",
+      })
+      .expect(200);
+    expect(changed.body).toMatchObject({
+      id: f.a.id,
+      name: "Updated tenant",
+      defaultLocale: "es",
+      status: "active",
+    });
+    await server
+      .patch(`${base}/settings`)
+      .set(headers)
+      .send({
+        version: settings.body.version,
+        name: "Stale",
+        defaultLocale: "tr",
+      })
+      .expect(409);
+    await server
+      .patch(`${base}/settings`)
+      .set(headers)
+      .send({
+        version: changed.body.version,
+        name: settings.body.name,
+        defaultLocale: settings.body.defaultLocale,
+      })
+      .expect(200);
   });
 
   it("rejects revoked or inactive location grants immediately", async () => {
