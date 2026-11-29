@@ -17,7 +17,7 @@ Future owning issues define and add OpenAPI operations for:
 - Platform tenant provisioning and support sessions are separate from the implemented platform authentication path.
 - Appointments.
 - Visits, handovers, operations, checklists, parts, and media.
-- Audit, timeline, trash, and the separate platform tenant/support path.
+- Timeline, trash, and the separate platform tenant/support path.
 
 Each such issue must define methods, routes, schemas, permission and location rules, validation and conflict responses, and tests alongside implementation. No operation is implied to exist by this inventory.
 
@@ -110,5 +110,13 @@ The `/api/v1/templates` routes require a staff bearer token, `X-Tenant-Id` and `
 | `POST /revisions/{id}/delete` | Soft-delete an eligible draft using its current version. |
 
 List responses contain `items` and accept the common `limit` and `offset` bounds. Draft input contains `title` and ordered `items` with nonblank `tr`, `en`, and `es` labels, and an optional nonnegative integer `suggestAtKm`. Creation also accepts the template `code`. Mutation preconditions use a decimal-string `version` in the body. Stale versions, duplicate codes and invalid state transitions return conflicts. Mileage suggestions do not select a revision automatically; published revisions and existing operation copies remain unchanged. General trash restoration and applying the selected revision to a service operation are later tasks.
+
+## Tenant audit inspection
+
+`GET /api/v1/audit` lists the selected tenant's immutable audit events and `GET /api/v1/audit/{id}` returns one event. Both require an active staff bearer token, `X-Tenant-Id`, `X-Location-Id` and `audit.read` in the verified read-only tenant scope. The selected location establishes access; the stream includes the entire tenant, optionally filtered by location. Global sign-in and platform security events with no tenant are excluded. Tenant-scoped platform support-read events are included. Responses use `Cache-Control: no-store`.
+
+The list accepts `actorId`, `locationId`, `subjectType`, `subjectId`, `action`, `reason`, `requestId`, `from`, `to`, `before`, `after`, `limit` and `offset`. The time bounds are offset-bearing ISO instants, inclusive from and exclusive to; six fractional digits are preserved. Reason and old/new searches are case-sensitive substring filters. The latter search only top-level string values in `status`, `name` and `display_name`; nested and other fields are excluded from search. Results are ordered by database event time descending and ID descending; offset pages can move when concurrent new events arrive.
+
+The response contains the event ID, actor ID and name snapshot, UTC event time with microseconds, location/visit/support-session references where present, subject type/ID, action, reason, old/new data and request ID. Sensitive credential fields are removed from the response; the ordinary staff timeline remains a separate permission-filtered projection. No mutation operation is exposed. A missing accessible event is `404`, invalid filters are `400`, and missing authentication or insufficient permissions are `401` or `403`.
 
 Platform authentication uses separate `/api/v1/platform/auth` challenge, verify, refresh, me and sign-out operations. Access and refresh credentials are separate; only access credentials are bearer credentials. Credential endpoints may return 429 for rate limiting or 503 when the limiter is unavailable. See [platform authentication](PLATFORM-AUTH.md) and OpenAPI for the wire contract.

@@ -42,6 +42,7 @@ class Shell extends StatelessWidget {
     this.showTemplates = false,
     this.administration,
     this.showVehicles = false,
+    this.showAudit = false,
   });
   final ShellController controller;
   final Widget? content;
@@ -52,6 +53,7 @@ class Shell extends StatelessWidget {
   final bool showTemplates;
   final TenantAdministrationController? administration;
   final bool showVehicles;
+  final bool showAudit;
 
   bool _allows(String key) => administration?.allows(key) ?? true;
 
@@ -175,6 +177,12 @@ class Shell extends StatelessWidget {
                                   child: const Text('Tenant settings'),
                                 ),
                             ],
+                            if (showAudit && _allows('audit.read'))
+                              TextButton(
+                                onPressed: () =>
+                                    Navigator.pushNamed(context, '/audit'),
+                                child: const Text('Audit inspection'),
+                              ),
                             TextButton(
                               onPressed: () => Navigator.pushNamed(
                                 context,

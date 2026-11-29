@@ -39,7 +39,7 @@ describe("HTTP error and validation conventions", () => {
     }).compile();
     app = mod.createNestApplication();
     configureApp(app);
-    await app.init();
+    await app.listen(0, "127.0.0.1");
   });
   afterAll(async () => app.close());
   it("rejects unknown lifecycle fields and invalid DTOs", async () => {

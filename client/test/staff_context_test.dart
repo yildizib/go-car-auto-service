@@ -12,11 +12,13 @@ import 'package:go_electric_client/service/session_service.dart';
 import 'package:go_electric_client/service/staff_auth_service.dart';
 import 'package:go_electric_client/service/staff_context_service.dart';
 import 'package:go_electric_client/service/template_service.dart';
+import 'package:go_electric_client/service/audit_service.dart';
 import 'package:go_electric_client/ui/app.dart';
 import 'package:go_electric_client/ui_service/shell_controller.dart';
 import 'package:go_electric_client/ui_service/staff_auth_controller.dart';
 import 'package:go_electric_client/ui_service/staff_context_controller.dart';
 import 'package:go_electric_client/ui_service/template_controller.dart';
+import 'package:go_electric_client/ui_service/audit_controller.dart';
 
 class MemoryCredentials implements StaffCredentialStore {
   StaffCredentials? value;
@@ -148,7 +150,152 @@ class TemplateRequests implements TemplateService {
   }
 }
 
+class AuditRequests implements AuditService {
+  Completer<void>? detailBarrier;
+  bool denyDetail = false;
+  final paths = <String>[];
+  @override
+  Future<Map<String, Object?>> get(
+      String path, String tenant, String location) async {
+    paths.add(path);
+    if (path.startsWith('/')) {
+      if (detailBarrier != null) await detailBarrier!.future;
+      if (denyDetail) throw const AuditException(403);
+      return {'id': '1', 'requestId': 'OLD PRIVATE DETAIL'};
+    }
+    final offset = Uri.parse(path).queryParameters['offset'];
+    return {
+      'items': List.generate(
+          offset == '0' ? 25 : 1,
+          (index) => {
+                'id': '${index + 1}',
+                'action': location == '3'
+                    ? 'NORTH EVENT $index'
+                    : 'SOUTH EVENT $index',
+                'subjectType': 'customer',
+                'subjectId': '1',
+                'actorName': 'Admin',
+                'createdAt': '2026-01-01T00:00:00Z',
+              })
+    };
+  }
+}
+
 void main() {
+  testWidgets(
+      'audit protected route clears filters and late detail on location change and sign out',
+      (tester) async {
+    final transport = ContextTransport();
+    final facade = StaffAuthFacade(transport, MemoryCredentials());
+    final auth = StaffAuthController(StaffAuthService(facade));
+    final context = StaffContextController(
+        StaffContextService(StaffContextFacade(facade, transport)));
+    final shell = ShellController.service(SessionService(NoSession()));
+    final requests = AuditRequests();
+    final audit = AuditController(requests, context);
+    await shell.load();
+    await tester.pumpWidget(FoundationApp(
+        controller: shell,
+        staffAuth: auth,
+        staffContext: context,
+        audit: audit));
+    await auth.signIn('user', 'password');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Garage'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('North'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Audit inspection'));
+    await tester.pumpAndSettle();
+    expect(find.text('Location: North'), findsOneWidget);
+    await tester.tap(find.text('Filters'));
+    await tester.pumpAndSettle();
+    final reason = find.widgetWithText(TextField, 'Reason');
+    await tester.ensureVisible(reason);
+    await tester.enterText(reason, 'private filter');
+    await tester.ensureVisible(find.text('Apply filters'));
+    await tester.tap(find.text('Apply filters'));
+    await tester.pumpAndSettle();
+    expect(Uri.parse(requests.paths.last).queryParameters['reason'],
+        'private filter');
+    await tester.scrollUntilVisible(find.text('Next'), 500,
+        scrollable: find
+            .descendant(
+                of: find.byType(ListView).last,
+                matching: find.byType(Scrollable))
+            .first);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(Uri.parse(requests.paths.last).queryParameters['offset'], '25');
+    await tester.scrollUntilVisible(
+        find.text('NORTH EVENT 0 — customer #1'), -500,
+        scrollable: find
+            .descendant(
+                of: find.byType(ListView).last,
+                matching: find.byType(Scrollable))
+            .first);
+    requests.detailBarrier = Completer<void>();
+    await tester.tap(find.text('NORTH EVENT 0 — customer #1'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Change tenant or location').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Garage'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('South'));
+    await tester.pumpAndSettle();
+    expect(find.text('Location: South'), findsOneWidget);
+    expect(audit.filters, isEmpty);
+    expect(audit.offset, 0);
+    expect(find.text('SOUTH EVENT 0 — customer #1'), findsOneWidget);
+    requests.detailBarrier!.complete();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('OLD PRIVATE DETAIL'), findsNothing);
+    await tester.tap(find.text('Filters'));
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .widget<TextField>(find.widgetWithText(TextField, 'Reason'))
+            .controller!
+            .text,
+        isEmpty);
+    await tester.tap(find.byTooltip('Sign out').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Audit inspection'), findsNothing);
+    expect(audit.items, isEmpty);
+    audit.dispose();
+  });
+
+  testWidgets('audit detail forbidden removes prior list contents',
+      (tester) async {
+    final transport = ContextTransport();
+    final facade = StaffAuthFacade(transport, MemoryCredentials());
+    final auth = StaffAuthController(StaffAuthService(facade));
+    final context = StaffContextController(
+        StaffContextService(StaffContextFacade(facade, transport)));
+    final shell = ShellController.service(SessionService(NoSession()));
+    final audit = AuditController(AuditRequests()..denyDetail = true, context);
+    await shell.load();
+    await tester.pumpWidget(FoundationApp(
+        controller: shell,
+        staffAuth: auth,
+        staffContext: context,
+        audit: audit));
+    await auth.signIn('user', 'password');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Garage'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('North'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Audit inspection'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('NORTH EVENT 0 — customer #1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Access forbidden.'), findsOneWidget);
+    expect(find.textContaining('NORTH EVENT'), findsNothing);
+    expect(audit.items, isEmpty);
+    audit.dispose();
+  });
+
   testWidgets(
       'template editor shows selection and discards it on location change',
       (tester) async {

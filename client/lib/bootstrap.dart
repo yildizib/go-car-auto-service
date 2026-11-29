@@ -36,6 +36,9 @@ import 'ui_service/tenant_administration_controller.dart';
 import 'facade/vehicle_facade.dart';
 import 'service/vehicle_service.dart';
 import 'ui_service/vehicle_controller.dart';
+import 'facade/audit_facade.dart';
+import 'service/audit_service.dart';
+import 'ui_service/audit_controller.dart';
 
 // There is no identity integration yet; never invent an authenticated session.
 class UnavailableSession implements SessionFacade {
@@ -87,6 +90,7 @@ void startApp({required bool platform}) {
   VehicleController? vehicles;
   TemplateController? templates;
   TenantAdministrationController? administration;
+  AuditController? audit;
   if (!platform) {
     const apiBase = String.fromEnvironment('GO_ELECTRIC_API_BASE_URL');
     const allowLoopback = bool.fromEnvironment(
@@ -130,6 +134,10 @@ void startApp({required bool platform}) {
         staffContext,
         staffAuth,
       );
+      audit = AuditController(
+        AuditService(AuditFacade(facade, transport)),
+        staffContext,
+      );
       staffAuth.resume();
     }
   }
@@ -144,6 +152,7 @@ void startApp({required bool platform}) {
       vehicles: vehicles,
       templates: templates,
       administration: administration,
+      audit: audit,
     ),
   );
 }

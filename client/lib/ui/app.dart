@@ -20,6 +20,8 @@ import '../ui_service/tenant_administration_controller.dart';
 import 'tenant_administration_screen.dart';
 import '../ui_service/vehicle_controller.dart';
 import 'vehicle_screen.dart';
+import '../ui_service/audit_controller.dart';
+import 'audit_screen.dart';
 
 /// A presentation route contract; the server remains the authorization boundary.
 class AppDestination {
@@ -40,6 +42,7 @@ class FoundationApp extends StatelessWidget {
     this.vehicles,
     this.templates,
     this.administration,
+    this.audit,
     this.destinations = const {},
   });
   final ShellController controller;
@@ -51,6 +54,7 @@ class FoundationApp extends StatelessWidget {
   final VehicleController? vehicles;
   final TemplateController? templates;
   final TenantAdministrationController? administration;
+  final AuditController? audit;
 
   /// Additional product routes must declare whether they require a session.
   final Map<String, AppDestination> destinations;
@@ -127,6 +131,16 @@ class FoundationApp extends StatelessWidget {
               onSignOut: staffAuth?.signOut,
             ),
           ),
+        if (audit != null)
+          '/audit': AppDestination(
+            requiresSession: true,
+            builder: (_) => AuditScreen(
+              controller: audit!,
+              shell: controller,
+              onChangeLocation: staffContext?.start,
+              onSignOut: staffAuth?.signOut,
+            ),
+          ),
         '/appointments/new': AppDestination(
           requiresSession: true,
           builder: (_) => WorkflowScreen(
@@ -157,6 +171,7 @@ class FoundationApp extends StatelessWidget {
                 showTemplates: templates != null,
                 administration: administration,
                 showVehicles: vehicles != null,
+                showAudit: audit != null,
                 shell: controller,
               )
             : Shell(
