@@ -7,12 +7,25 @@ export type RuntimeRole =
   | "staff"
   | "platform"
   | "worker"
-  | "support";
+  | "support"
+  | "directory";
 export type ScopedDataSource<R extends RuntimeRole> = {
   readonly role: R;
   readonly dataSource: DataSource;
 };
 const verifiedSupportSources = new WeakMap<DataSource, string>();
+const verifiedDirectorySources = new WeakMap<DataSource, string>();
+
+export function isVerifiedDirectorySource(
+  source: ScopedDataSource<"directory">,
+  expectedRole: string,
+): boolean {
+  return (
+    source.role === "directory" &&
+    source.dataSource.isInitialized &&
+    verifiedDirectorySources.get(source.dataSource) === expectedRole
+  );
+}
 
 export function isVerifiedSupportSource(
   source: ScopedDataSource<"support">,
@@ -27,7 +40,7 @@ export function isVerifiedSupportSource(
 
 // Runtime connections are distinct from the owner migration source. The fixed
 // PostgreSQL catalog query below rejects unsafe role capabilities at startup.
-export type ApiRole = Exclude<RuntimeRole, "worker" | "support">;
+export type ApiRole = Exclude<RuntimeRole, "worker" | "support" | "directory">;
 export async function createRuntimeSources(
   urls: Record<ApiRole, string>,
   expectedRoles: Record<ApiRole, string>,
@@ -51,6 +64,18 @@ export async function createSupportSource(
   );
   verifiedSupportSources.set(sources.support!.dataSource, expectedRole);
   return sources.support as ScopedDataSource<"support">;
+}
+export async function createDirectorySource(
+  url: string,
+  expectedRole: string,
+): Promise<ScopedDataSource<"directory">> {
+  const sources = await createSources(
+    ["directory"],
+    { directory: url },
+    { directory: expectedRole },
+  );
+  verifiedDirectorySources.set(sources.directory!.dataSource, expectedRole);
+  return sources.directory as ScopedDataSource<"directory">;
 }
 export async function createWorkerSource(
   url: string,
@@ -166,6 +191,7 @@ async function createSources(
         ],
         worker: [],
         support: [],
+        directory: [],
       };
       const permittedFunctions: Record<RuntimeRole, string[]> = {
         tenant: [
@@ -189,6 +215,7 @@ async function createSources(
         platform: ["record_platform_authentication_event"],
         worker: ["media_key_is_referenced"],
         support: ["support_tenant_summary"],
+        directory: ["platform_tenant_directory", "platform_tenant_create"],
       };
       const [grants] = await source.dataSource.query(
         `SELECT
@@ -227,6 +254,29 @@ async function createSources(
         );
         if (!capability?.allowed || capability.extra_overload)
           throw new Error("Support capability unavailable");
+      }
+      if (source.role === "directory") {
+        const [capability] = await source.dataSource.query(
+          `SELECT has_function_privilege(current_user, to_regprocedure(current_schema() || '.platform_tenant_directory(text,bigint,integer,integer)'), 'EXECUTE') AS allowed,
+          EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+            WHERE n.nspname=current_schema() AND p.proname='platform_tenant_directory'
+            AND p.oid <> to_regprocedure(current_schema() || '.platform_tenant_directory(text,bigint,integer,integer)')
+            AND has_function_privilege(current_user,p.oid,'EXECUTE')) AS extra_overload`,
+        );
+        const [create] = await source.dataSource.query(
+          `SELECT has_function_privilege(current_user, to_regprocedure(current_schema() || '.platform_tenant_create(text,uuid,timestamptz,text,text,text,text,text,text)'), 'EXECUTE') AS allowed,
+          EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+            WHERE n.nspname=current_schema() AND p.proname='platform_tenant_create'
+            AND p.oid <> to_regprocedure(current_schema() || '.platform_tenant_create(text,uuid,timestamptz,text,text,text,text,text,text)')
+            AND has_function_privilege(current_user,p.oid,'EXECUTE')) AS extra_overload`,
+        );
+        if (
+          !capability?.allowed ||
+          capability.extra_overload ||
+          !create?.allowed ||
+          create.extra_overload
+        )
+          throw new Error("Platform directory capability unavailable");
       }
       if (source.role === "staff" || source.role === "tenant") {
         const signatures =
@@ -347,6 +397,7 @@ async function createSources(
         },
         worker: {},
         support: {},
+        directory: {},
       };
       const rows: Array<{
         table_name: string;
@@ -388,6 +439,7 @@ async function createSources(
         ],
         worker: [],
         support: [],
+        directory: [],
       };
       const sequences: Array<{
         name: string;

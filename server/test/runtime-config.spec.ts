@@ -10,6 +10,9 @@ function environment(): NodeJS.ProcessEnv {
       "postgresql://platform:platform-secret@db/go_electric",
     SUPPORT_DATABASE_URL: "postgresql://support:support-secret@db/go_electric",
     SUPPORT_DB_ROLE: "support",
+    DIRECTORY_DATABASE_URL:
+      "postgresql://directory:directory-secret@db/go_electric",
+    DIRECTORY_DB_ROLE: "directory",
     PLATFORM_MFA_KEY: key,
     PLATFORM_RATE_HMAC_KEY: Buffer.alloc(32, 8).toString("base64"),
     PLATFORM_TRUSTED_PROXIES: "127.0.0.1",
@@ -25,6 +28,7 @@ describe("API runtime configuration", () => {
       staff: { role: "staff" },
       platform: { role: "platform" },
       support: { role: "support" },
+      directory: { role: "directory" },
       trustedProxies: "127.0.0.1",
     });
     expect(config.platformMfaKey).toEqual(Buffer.alloc(32, 7));
@@ -32,6 +36,42 @@ describe("API runtime configuration", () => {
   });
 
   it.each([
+    [
+      "missing directory URL",
+      (env: NodeJS.ProcessEnv) => delete env.DIRECTORY_DATABASE_URL,
+    ],
+    [
+      "missing directory role",
+      (env: NodeJS.ProcessEnv) => delete env.DIRECTORY_DB_ROLE,
+    ],
+    [
+      "directory role mismatch",
+      (env: NodeJS.ProcessEnv) => {
+        env.DIRECTORY_DB_ROLE = "wrong";
+      },
+    ],
+    [
+      "directory shares support role",
+      (env: NodeJS.ProcessEnv) => {
+        env.DIRECTORY_DB_ROLE = "support";
+        env.DIRECTORY_DATABASE_URL =
+          "postgresql://support:directory-secret@db/go_electric";
+      },
+    ],
+    [
+      "directory URL overrides identity",
+      (env: NodeJS.ProcessEnv) => {
+        env.DIRECTORY_DATABASE_URL =
+          "postgresql://directory:directory-secret@db/go_electric?user=tenant";
+      },
+    ],
+    [
+      "duplicate directory password",
+      (env: NodeJS.ProcessEnv) => {
+        env.DIRECTORY_DATABASE_URL =
+          "postgresql://directory:support-secret@db/go_electric";
+      },
+    ],
     [
       "missing support URL",
       (env: NodeJS.ProcessEnv) => delete env.SUPPORT_DATABASE_URL,

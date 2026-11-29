@@ -14,10 +14,10 @@ The current and previous deployed client minor versions must remain supported wi
 
 Future owning issues define and add OpenAPI operations for:
 
-- Platform tenant provisioning and support sessions are separate from the implemented platform authentication path.
+- Platform support sessions are separate from the platform authentication and tenant provisioning paths.
 - Appointments.
 - Visits, handovers, operations, checklists, parts, and media.
-- Timeline, trash, and the separate platform tenant/support path.
+- Timeline and trash.
 
 Each such issue must define methods, routes, schemas, permission and location rules, validation and conflict responses, and tests alongside implementation. No operation is implied to exist by this inventory.
 
@@ -120,3 +120,15 @@ The list accepts `actorId`, `locationId`, `subjectType`, `subjectId`, `action`, 
 The response contains the event ID, actor ID and name snapshot, UTC event time with microseconds, location/visit/support-session references where present, subject type/ID, action, reason, old/new data and request ID. Sensitive credential fields are removed from the response; the ordinary staff timeline remains a separate permission-filtered projection. No mutation operation is exposed. A missing accessible event is `404`, invalid filters are `400`, and missing authentication or insufficient permissions are `401` or `403`.
 
 Platform authentication uses separate `/api/v1/platform/auth` challenge, verify, refresh, me and sign-out operations. Access and refresh credentials are separate; only access credentials are bearer credentials. Credential endpoints may return 429 for rate limiting or 503 when the limiter is unavailable. See [platform authentication](PLATFORM-AUTH.md) and OpenAPI for the wire contract.
+
+## Platform tenant directory and provisioning
+
+The `/api/v1/platform/tenants` routes require a valid platform access bearer token. Responses use `Cache-Control: no-store`. The platform directory returns only tenant `id`, `name`, `status` and `defaultLocale`; tenant business records and staff credentials are outside the directory.
+
+| Method and relative path | Operation |
+| --- | --- |
+| `GET /` | List tenants by ascending ID using the common `limit` and `offset` bounds. |
+| `GET /{id}` | Read tenant directory detail by decimal-string ID. |
+| `POST /` | Create an active tenant from `name`, `defaultLocale` (`tr`, `en`, `es`), `locationName`, `adminLogin` and `adminName`. |
+
+Creation returns `{ tenant, temporaryPassword }` after the initial location, user, membership, protected Admin assignment, default roles and grants commit atomically. The server derives the actor and audit metadata from the verified platform session. The temporary password is generated server-side, valid for 24 hours and must be changed before staff context selection. The plaintext appears only in the successful creation response; clients discard it after handoff and when leaving the provisioning context. Duplicate or unavailable global login returns a generic `409` without partial tenant creation. Invalid input returns `400`, invalid platform sessions `401` and an absent directory record `404`. Support access remains separate.

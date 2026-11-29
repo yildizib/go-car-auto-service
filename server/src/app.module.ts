@@ -29,6 +29,9 @@ import { ScopedVehicles } from "./adapters/persistence/vehicle/scoped-vehicles";
 import { AuditInspectionModule } from "./adapters/http/audit-inspection/module";
 import { AuditInspectionService } from "./application/audit-inspection/service";
 import { ScopedAuditInspection } from "./adapters/persistence/audit-inspection/audit.repository";
+import { PlatformTenantsModule } from "./adapters/http/platform-tenants/module";
+import { PlatformTenantsService } from "./application/platform-tenants/service";
+import { OrmPlatformDirectory } from "./adapters/persistence/platform-tenants/orm-platform-directory";
 
 export const SUPPORT_READ_PORT = Symbol("SUPPORT_READ_PORT");
 
@@ -37,6 +40,7 @@ export type ApiRuntimeSources = {
   staff: ScopedDataSource<"staff">;
   platform: ScopedDataSource<"platform">;
   support: ScopedDataSource<"support">;
+  directory: ScopedDataSource<"directory">;
 };
 
 @Module({
@@ -53,6 +57,7 @@ export class AppModule {
     },
     support: SupportReadPort,
     contextService: StaffContextService,
+    directoryRole: string,
   ): DynamicModule {
     return {
       module: AppModule,
@@ -62,6 +67,11 @@ export class AppModule {
           platform.auth,
           platform.limiter,
           platform.trustedProxies,
+        ),
+        PlatformTenantsModule.register(
+          new PlatformTenantsService(
+            new OrmPlatformDirectory(sources.directory, directoryRole),
+          ),
         ),
         StaffContextModule.register(contextService),
         TenantAdministrationModule.register(

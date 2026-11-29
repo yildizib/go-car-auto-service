@@ -128,7 +128,7 @@ describe("customer API on PostgreSQL", () => {
     }).compile();
     app = module.createNestApplication();
     configureApp(app);
-    await app.init();
+    await app.listen(0, "127.0.0.1");
   });
   afterAll(async () => {
     if (app) await app.close();
