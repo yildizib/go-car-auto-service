@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../ui_service/vehicle_controller.dart';
 import 'shell.dart';
+import 'business_copy.dart';
 
 class VehicleScreen extends StatefulWidget {
   const VehicleScreen({
@@ -96,7 +97,10 @@ class _VehicleScreenState extends State<VehicleScreen> {
   Future<void> save() async {
     if (plate.text.trim().isEmpty || (!editing && chosenCustomerId == null)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter a plate and select a customer')),
+        SnackBar(
+            content: Semantics(
+                liveRegion: true,
+                child: Text(vehicleCopy(context, VehicleCopy.requiredFields)))),
       );
       return;
     }
@@ -133,18 +137,20 @@ class _VehicleScreenState extends State<VehicleScreen> {
         children: [
           TextField(
             controller: customerQuery,
-            decoration: const InputDecoration(labelText: 'Search customers'),
+            decoration: InputDecoration(
+                labelText: vehicleCopy(context, VehicleCopy.searchCustomers)),
           ),
           TextButton(
             onPressed: widget.controller.busy
                 ? null
                 : () => widget.controller.findCustomers(customerQuery.text),
-            child: const Text('Find customers'),
+            child: Text(vehicleCopy(context, VehicleCopy.findCustomers)),
           ),
           for (final customer in widget.controller.customers)
             ListTile(
               title: Text(customer.name),
-              subtitle: Text('Customer ${customer.id}'),
+              subtitle: Text(
+                  '${vehicleCopy(context, VehicleCopy.customer)} ${customer.id}'),
               selected: chosenCustomerId == customer.id,
               onTap: () => setState(() {
                 chosenCustomerId = customer.id;
@@ -153,7 +159,7 @@ class _VehicleScreenState extends State<VehicleScreen> {
             ),
           if (chosenCustomerId != null)
             Text(
-              'Selected customer: $chosenCustomerName ($chosenCustomerId)',
+              '${vehicleCopy(context, VehicleCopy.selectedCustomer)}: $chosenCustomerName ($chosenCustomerId)',
             ),
         ],
       );
@@ -162,36 +168,40 @@ class _VehicleScreenState extends State<VehicleScreen> {
         children: [
           TextField(
             controller: search,
-            decoration: const InputDecoration(labelText: 'Search plate or VIN'),
+            decoration: InputDecoration(
+                labelText: vehicleCopy(context, VehicleCopy.searchPlateVin)),
           ),
           TextButton(
             onPressed: () => widget.controller.search(search.text),
-            child: const Text('Search'),
+            child: Text(vehicleCopy(context, VehicleCopy.search)),
           ),
-          TextButton(onPressed: () => form(), child: const Text('New vehicle')),
+          TextButton(
+              onPressed: () => form(),
+              child: Text(vehicleCopy(context, VehicleCopy.newVehicle))),
           for (final item in widget.controller.items)
             ListTile(
               title: Text(item.plate),
-              subtitle: Text(item.vin ?? 'No VIN'),
+              subtitle:
+                  Text(item.vin ?? vehicleCopy(context, VehicleCopy.noVin)),
               onTap: () => open(item.id),
             ),
           if (!widget.controller.busy &&
               widget.controller.error == null &&
               widget.controller.items.isEmpty)
-            const Text('No vehicles found'),
-          Row(
+            Text(vehicleCopy(context, VehicleCopy.noVehicles)),
+          Wrap(
             children: [
               TextButton(
                 onPressed: widget.controller.offset > 0
                     ? widget.controller.previousPage
                     : null,
-                child: const Text('Previous'),
+                child: Text(vehicleCopy(context, VehicleCopy.previous)),
               ),
               TextButton(
                 onPressed: widget.controller.canNext
                     ? widget.controller.nextPage
                     : null,
-                child: const Text('Next'),
+                child: Text(vehicleCopy(context, VehicleCopy.next)),
               ),
             ],
           ),
@@ -199,22 +209,27 @@ class _VehicleScreenState extends State<VehicleScreen> {
       );
   Widget detail() {
     final vehicle = widget.controller.selected;
-    if (vehicle == null) return const Text('No vehicle selected');
+    if (vehicle == null) {
+      return Text(vehicleCopy(context, VehicleCopy.noSelection));
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(vehicle.plate, style: Theme.of(context).textTheme.headlineSmall),
-        Text('VIN: ${vehicle.vin ?? 'Not provided'}'),
-        Text('Country: ${vehicle.plateCountry ?? 'Not provided'}'),
+        Text(
+            'VIN: ${vehicle.vin ?? vehicleCopy(context, VehicleCopy.notProvided)}'),
+        Text(
+            '${vehicleCopy(context, VehicleCopy.country)}: ${vehicle.plateCountry ?? vehicleCopy(context, VehicleCopy.notProvided)}'),
         Text('${vehicle.make ?? ''} ${vehicle.model ?? ''}'),
-        Text('Status: ${vehicle.status}'),
+        Text(
+            '${vehicleCopy(context, VehicleCopy.status)}: ${businessStatus(context, vehicle.status)}'),
         if (vehicle.delivered == true)
-          const Text('Delivered: changes require an amendment.'),
+          Text(vehicleCopy(context, VehicleCopy.delivered)),
         TextButton(
           onPressed: vehicle.delivered == false && !widget.controller.busy
               ? () => form(edit: true)
               : null,
-          child: const Text('Edit vehicle'),
+          child: Text(vehicleCopy(context, VehicleCopy.edit)),
         ),
         TextButton(
           onPressed: vehicle.delivered == false && !widget.controller.busy
@@ -225,19 +240,19 @@ class _VehicleScreenState extends State<VehicleScreen> {
                     chosenCustomerName = null;
                   })
               : null,
-          child: const Text('Change customer'),
+          child: Text(vehicleCopy(context, VehicleCopy.changeCustomer)),
         ),
         if (changingCustomer) ...[
           customerPicker(),
           if (chosenCustomerId != null)
             Text(
-              'Confirm changing the primary customer to $chosenCustomerName?',
+              '${vehicleCopy(context, VehicleCopy.confirmCustomerPrefix)}$chosenCustomerName${vehicleCopy(context, VehicleCopy.confirmCustomerSuffix)}',
             ),
           TextButton(
             onPressed: chosenCustomerId == null || widget.controller.busy
                 ? null
                 : changeCustomer,
-            child: const Text('Confirm customer change'),
+            child: Text(vehicleCopy(context, VehicleCopy.confirmCustomer)),
           ),
           TextButton(
             onPressed: () => setState(() {
@@ -246,29 +261,29 @@ class _VehicleScreenState extends State<VehicleScreen> {
               chosenCustomerId = null;
               chosenCustomerName = null;
             }),
-            child: const Text('Cancel customer change'),
+            child: Text(vehicleCopy(context, VehicleCopy.cancelCustomer)),
           ),
         ],
-        const Text('Customer association history'),
+        Text(vehicleCopy(context, VehicleCopy.history)),
         for (final association in vehicle.associations)
           ListTile(
             title: Text(
-              'Customer ${association.customerId}${association.validTo == null ? ' (current)' : ''}',
+              '${vehicleCopy(context, VehicleCopy.customer)} ${association.customerId}${association.validTo == null ? ' (${vehicleCopy(context, VehicleCopy.current)})' : ''}',
             ),
             subtitle: Text(
-              '${association.validFrom.toLocal()} — ${association.validTo?.toLocal() ?? 'present'}',
+              '${association.validFrom.toLocal()} — ${association.validTo?.toLocal() ?? vehicleCopy(context, VehicleCopy.present)}',
             ),
           ),
         TextButton(
           onPressed: () => open(vehicle.id),
-          child: const Text('Reload'),
+          child: Text(vehicleCopy(context, VehicleCopy.reload)),
         ),
         TextButton(
           onPressed: () => setState(() {
             widget.controller.clearChoices();
             page = 'list';
           }),
-          child: const Text('Back to vehicles'),
+          child: Text(vehicleCopy(context, VehicleCopy.back)),
         ),
       ],
     );
@@ -277,67 +292,78 @@ class _VehicleScreenState extends State<VehicleScreen> {
   Widget vehicleForm() => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(editing ? 'Edit vehicle' : 'New vehicle'),
+          Text(vehicleCopy(
+              context, editing ? VehicleCopy.edit : VehicleCopy.newVehicle)),
           TextField(
             controller: plate,
-            decoration: const InputDecoration(labelText: 'Plate (free text)'),
+            decoration: InputDecoration(
+                labelText: vehicleCopy(context, VehicleCopy.plate)),
           ),
           TextField(
             controller: country,
-            decoration: const InputDecoration(
-              labelText: 'Plate country (optional)',
+            decoration: InputDecoration(
+              labelText: vehicleCopy(context, VehicleCopy.plateCountry),
             ),
           ),
           TextField(
             controller: vin,
-            decoration: const InputDecoration(labelText: 'VIN (optional)'),
+            decoration: InputDecoration(
+                labelText: vehicleCopy(context, VehicleCopy.vin)),
           ),
-          const Text(
-            'Warning: without a VIN, identifying duplicate vehicles is less reliable.',
-          ),
+          Text(vehicleCopy(context, VehicleCopy.vinWarning)),
           TextField(
             controller: make,
-            decoration: const InputDecoration(labelText: 'Make (optional)'),
+            decoration: InputDecoration(
+                labelText: vehicleCopy(context, VehicleCopy.make)),
           ),
           TextField(
             controller: model,
-            decoration: const InputDecoration(labelText: 'Model (optional)'),
+            decoration: InputDecoration(
+                labelText: vehicleCopy(context, VehicleCopy.model)),
           ),
-          DropdownButton<String>(
-            value: status,
-            items: const [
-              DropdownMenuItem(value: 'active', child: Text('Active')),
-              DropdownMenuItem(value: 'inactive', child: Text('Inactive')),
-            ],
-            onChanged: (value) => setState(() => status = value ?? status),
+          Semantics(
+            label: vehicleCopy(context, VehicleCopy.vehicleStatus),
+            child: DropdownButton<String>(
+              value: status,
+              items: [
+                DropdownMenuItem(
+                    value: 'active',
+                    child: Text(businessStatus(context, 'active'))),
+                DropdownMenuItem(
+                    value: 'inactive',
+                    child: Text(businessStatus(context, 'inactive'))),
+              ],
+              onChanged: (value) => setState(() => status = value ?? status),
+            ),
           ),
           TextButton(
             onPressed: widget.controller.busy
                 ? null
                 : () => widget.controller.findMatches(plate.text, vin.text),
-            child: const Text('Find possible matches'),
+            child: Text(vehicleCopy(context, VehicleCopy.findMatches)),
           ),
-          const Text('Possible matches (records are not merged)'),
+          Text(vehicleCopy(context, VehicleCopy.matches)),
           for (final match in widget.controller.matches)
             ListTile(
               title: Text(match.plate),
-              subtitle: Text(match.vin ?? 'No VIN'),
+              subtitle:
+                  Text(match.vin ?? vehicleCopy(context, VehicleCopy.noVin)),
               onTap: () => open(match.id),
             ),
           if (!editing) ...[
-            const Text('Select primary customer'),
+            Text(vehicleCopy(context, VehicleCopy.primaryCustomer)),
             customerPicker(),
           ],
           TextButton(
             onPressed: widget.controller.busy ? null : save,
-            child: const Text('Save vehicle'),
+            child: Text(vehicleCopy(context, VehicleCopy.save)),
           ),
           TextButton(
             onPressed: () => setState(() {
               widget.controller.clearChoices();
               page = editing ? 'detail' : 'list';
             }),
-            child: const Text('Cancel'),
+            child: Text(vehicleCopy(context, VehicleCopy.cancel)),
           ),
         ],
       );
@@ -346,23 +372,24 @@ class _VehicleScreenState extends State<VehicleScreen> {
         listenable: widget.controller,
         builder: (context, _) => Scaffold(
           appBar: AppBar(
-            title: const Text('Vehicles'),
+            title: Text(vehicleCopy(context, VehicleCopy.vehicles)),
             actions: [
               if (widget.onChangeLocation != null)
                 IconButton(
                   onPressed: widget.onChangeLocation,
                   icon: const Icon(Icons.swap_horiz),
-                  tooltip: 'Change tenant or location',
+                  tooltip: vehicleCopy(context, VehicleCopy.changeContext),
                 ),
               if (widget.onSignOut != null)
                 IconButton(
                   onPressed: widget.onSignOut,
                   icon: const Icon(Icons.logout),
-                  tooltip: 'Sign out',
+                  tooltip: vehicleCopy(context, VehicleCopy.signOut),
                 ),
             ],
             bottom: PreferredSize(
-              preferredSize: const Size.fromHeight(48),
+              preferredSize: Size.fromHeight(
+                  MediaQuery.textScalerOf(context).scale(20) * 2 + 8),
               child: ActiveContextHeader(
                 tenant: widget.controller.tenantName,
                 location: widget.controller.locationName,
@@ -376,14 +403,31 @@ class _VehicleScreenState extends State<VehicleScreen> {
               children: [
                 if (widget.controller.busy) const LinearProgressIndicator(),
                 if (widget.controller.error != null)
-                  Text(widget.controller.error!),
+                  Semantics(
+                      liveRegion: true,
+                      child: Text(vehicleCopy(
+                          context,
+                          switch (widget.controller.error!) {
+                            VehicleError.contextRequired =>
+                              VehicleCopy.contextRequired,
+                            VehicleError.forbidden => VehicleCopy.forbidden,
+                            VehicleError.conflict => VehicleCopy.conflict,
+                            VehicleError.sessionExpired =>
+                              VehicleCopy.sessionExpired,
+                            VehicleError.unavailable => VehicleCopy.unavailable,
+                            VehicleError.customerForbidden =>
+                              VehicleCopy.customerForbidden,
+                            VehicleError.customersUnavailable =>
+                              VehicleCopy.customersUnavailable,
+                          }))),
                 if (widget.controller.reloadId != null) ...[
-                  const Text('Reload vehicle details before making changes.'),
+                  Text(vehicleCopy(context, VehicleCopy.reloadWarning)),
                   TextButton(
                     onPressed: widget.controller.busy
                         ? null
                         : () => open(widget.controller.reloadId!),
-                    child: const Text('Reload vehicle'),
+                    child:
+                        Text(vehicleCopy(context, VehicleCopy.reloadVehicle)),
                   ),
                 ] else if (page == 'list')
                   list()

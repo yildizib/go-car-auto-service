@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../ui_service/shell_controller.dart';
 import 'shell.dart';
+import 'localized_copy.dart';
 
 /// Describes navigation only; the owning feature issue supplies real content.
 class WorkflowDefinition {
@@ -29,26 +30,31 @@ class _WorkflowScreenState extends State<WorkflowScreen> {
           final steps = widget.definition.steps;
           final panel =
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(widget.definition.title,
-                style: Theme.of(context).textTheme.headlineSmall),
-            Text(steps[current],
-                style: Theme.of(context).textTheme.titleMedium),
-            const Text('This workflow is not available yet.'),
+            Semantics(
+                header: true,
+                child: Text(widget.definition.title,
+                    style: Theme.of(context).textTheme.headlineSmall)),
+            Semantics(
+                liveRegion: true,
+                child: Text(steps[current],
+                    style: Theme.of(context).textTheme.titleMedium)),
+            Text(copy(context, Copy.workflowUnavailable)),
             if (constraints.maxWidth < 800)
-              Row(children: [
+              Wrap(children: [
                 TextButton(
                     onPressed:
                         current == 0 ? null : () => setState(() => current--),
-                    child: const Text('Back')),
+                    child: Text(copy(context, Copy.back))),
                 TextButton(
                     onPressed: current == steps.length - 1
                         ? null
                         : () => setState(() => current++),
-                    child: const Text('Next')),
+                    child: Text(copy(context, Copy.next))),
               ]),
           ]);
           if (constraints.maxWidth < 800) {
-            return Padding(padding: const EdgeInsets.all(16), child: panel);
+            return SingleChildScrollView(
+                padding: const EdgeInsets.all(16), child: panel);
           }
           return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             SizedBox(

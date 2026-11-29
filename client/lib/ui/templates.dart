@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../ui_service/template_controller.dart';
 import '../ui_service/shell_controller.dart';
 import 'shell.dart';
+import 'template_copy.dart';
 
 class TemplateScreen extends StatefulWidget {
   const TemplateScreen({
@@ -65,21 +66,27 @@ class _TemplateScreenState extends State<TemplateScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(
-          action == 'publish' ? 'Publish revision?' : 'Delete draft?',
+          templateCopy(
+              context,
+              action == 'publish'
+                  ? TemplateCopy.publishQuestion
+                  : TemplateCopy.deleteQuestion),
         ),
         content: Text(
-          action == 'publish'
-              ? 'Published revisions and their items cannot be changed.'
-              : 'The draft will be moved to trash.',
+          templateCopy(
+              context,
+              action == 'publish'
+                  ? TemplateCopy.publishExplanation
+                  : TemplateCopy.deleteExplanation),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(templateCopy(context, TemplateCopy.cancel)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Confirm'),
+            child: Text(templateCopy(context, TemplateCopy.confirm)),
           ),
         ],
       ),
@@ -129,15 +136,19 @@ class _TemplateScreenState extends State<TemplateScreen> {
                         : null;
                     return Column(
                       children: [
-                        const Padding(
-                          padding: EdgeInsets.all(12),
-                          child: Text('Maintenance templates'),
+                        Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Text(
+                              templateCopy(context, TemplateCopy.templates)),
                         ),
                         if (c.loading) const LinearProgressIndicator(),
                         if (c.error != null)
                           Padding(
                               padding: const EdgeInsets.all(12),
-                              child: Text(c.error!)),
+                              child: Semantics(
+                                  liveRegion: true,
+                                  child:
+                                      Text(templateError(context, c.error!)))),
                         Expanded(
                           child: ListView(
                             padding: const EdgeInsets.all(16),
@@ -147,7 +158,8 @@ class _TemplateScreenState extends State<TemplateScreen> {
                                   onPressed: c.loading
                                       ? null
                                       : () => _edit(create: true),
-                                  child: const Text('Create template'),
+                                  child: Text(templateCopy(
+                                      context, TemplateCopy.create)),
                                 ),
                                 for (final template in c.templates)
                                   ListTile(
@@ -160,21 +172,23 @@ class _TemplateScreenState extends State<TemplateScreen> {
                                       if (mounted) setState(() {});
                                     },
                                   ),
-                                Row(children: [
+                                Wrap(children: [
                                   TextButton(
                                       onPressed: c.loading ||
                                               c.templateOffset == 0
                                           ? null
                                           : () => c.list(
                                               offset: c.templateOffset - 25),
-                                      child: const Text('Previous page')),
+                                      child: Text(templateCopy(
+                                          context, TemplateCopy.previous))),
                                   TextButton(
                                       onPressed: c.loading ||
                                               c.templates.length < 25
                                           ? null
                                           : () => c.list(
                                               offset: c.templateOffset + 25),
-                                      child: const Text('Next page')),
+                                      child: Text(templateCopy(
+                                          context, TemplateCopy.next))),
                                 ]),
                               ] else if (revision == null) ...[
                                 TextButton(
@@ -185,35 +199,42 @@ class _TemplateScreenState extends State<TemplateScreen> {
                                     });
                                     c.list();
                                   },
-                                  child: const Text('Back to templates'),
+                                  child: Text(
+                                      templateCopy(context, TemplateCopy.back)),
                                 ),
                                 for (final row in c.revisions)
                                   ListTile(
                                     title: Text(
-                                      '${row['titleEn']} — revision ${row['revisionNo']}',
+                                      '${templateContent(context, row, 'title')} — ${templateCopy(context, TemplateCopy.revision)} ${row['revisionNo']}',
                                     ),
-                                    subtitle: Text('${row['status']}'),
+                                    subtitle: Text(templateCopy(
+                                        context,
+                                        row['status'] == 'published'
+                                            ? TemplateCopy.published
+                                            : TemplateCopy.draft)),
                                     onTap: () async {
                                       revisionId = row['id'] as String;
                                       await c.show(revisionId!);
                                       if (mounted) setState(() {});
                                     },
                                   ),
-                                Row(children: [
+                                Wrap(children: [
                                   TextButton(
                                       onPressed: c.loading ||
                                               c.revisionOffset == 0
                                           ? null
                                           : () => c.listRevisions(templateId!,
                                               offset: c.revisionOffset - 25),
-                                      child: const Text('Previous page')),
+                                      child: Text(templateCopy(
+                                          context, TemplateCopy.previous))),
                                   TextButton(
                                       onPressed: c.loading ||
                                               c.revisions.length < 25
                                           ? null
                                           : () => c.listRevisions(templateId!,
                                               offset: c.revisionOffset + 25),
-                                      child: const Text('Next page')),
+                                      child: Text(templateCopy(
+                                          context, TemplateCopy.next))),
                                 ]),
                               ] else ...[
                                 TextButton(
@@ -221,54 +242,62 @@ class _TemplateScreenState extends State<TemplateScreen> {
                                     setState(() => revisionId = null);
                                     c.listRevisions(templateId!);
                                   },
-                                  child: const Text('Back to revisions'),
+                                  child: Text(templateCopy(
+                                      context, TemplateCopy.backRevisions)),
                                 ),
                                 Text(
-                                  '${revision['titleEn']} — revision ${revision['revisionNo']}',
+                                  '${templateContent(context, revision, 'title')} — ${templateCopy(context, TemplateCopy.revision)} ${revision['revisionNo']}',
                                   style: Theme.of(context).textTheme.titleLarge,
                                 ),
                                 Text(
-                                  revision['status'] == 'published'
-                                      ? 'Published — locked'
-                                      : 'Draft',
+                                  templateCopy(
+                                      context,
+                                      revision['status'] == 'published'
+                                          ? TemplateCopy.locked
+                                          : TemplateCopy.draft),
                                 ),
                                 if (detail!['publishedAt'] != null)
                                   Text(
-                                    'Published: ${DateTime.parse(detail['publishedAt'] as String).toLocal()}',
+                                    '${templateCopy(context, TemplateCopy.published)}: ${DateTime.parse(detail['publishedAt'] as String).toLocal()}',
                                   ),
                                 if (revision['suggestAtKm'] != null)
                                   Text(
-                                      'Suggested at ${revision['suggestAtKm']} km'),
+                                      '${templateCopy(context, TemplateCopy.suggest)}: ${revision['suggestAtKm']}'),
                                 for (final item in detail['items'] as List)
                                   ListTile(
-                                    title: Text('${item['labelEn']}'),
+                                    title: Text(templateContent(
+                                        context, item as Map, 'label')),
                                     subtitle: Text(
-                                      '${item['labelTr']} / ${item['labelEs']}',
+                                      'TR: ${item['labelTr']} · EN: ${item['labelEn']} · ES: ${item['labelEs']}',
                                     ),
                                   ),
                                 if (revision['status'] == 'draft') ...[
                                   TextButton(
                                     onPressed: c.loading ? null : () => _edit(),
-                                    child: const Text('Edit draft'),
+                                    child: Text(templateCopy(
+                                        context, TemplateCopy.edit)),
                                   ),
                                   TextButton(
                                     onPressed: c.loading
                                         ? null
                                         : () => _transition('publish'),
-                                    child: const Text('Publish'),
+                                    child: Text(templateCopy(
+                                        context, TemplateCopy.publish)),
                                   ),
                                   TextButton(
                                     onPressed: c.loading
                                         ? null
                                         : () => _transition('delete'),
-                                    child: const Text('Delete draft'),
+                                    child: Text(templateCopy(
+                                        context, TemplateCopy.delete)),
                                   ),
                                 ],
                                 TextButton(
                                   onPressed: c.loading
                                       ? null
                                       : () => _edit(next: true),
-                                  child: const Text('Create new revision'),
+                                  child: Text(templateCopy(
+                                      context, TemplateCopy.newRevision)),
                                 ),
                               ],
                             ],
@@ -358,10 +387,8 @@ class _TemplateEditorState extends State<_TemplateEditor> {
                 int.parse(km.text) < 0 ||
                 int.parse(km.text) > 2147483647))) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Complete all three languages and enter a valid mileage.',
-          ),
+        SnackBar(
+          content: Text(templateCopy(context, TemplateCopy.invalid)),
         ),
       );
       return;
@@ -391,34 +418,45 @@ class _TemplateEditorState extends State<_TemplateEditor> {
         builder: (context, _) => ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            const Text('Template editor'),
+            Text(templateCopy(context, TemplateCopy.editor)),
             TextButton(
               onPressed: () => widget.onFinished(false),
-              child: const Text('Back to templates'),
+              child: Text(templateCopy(context, TemplateCopy.back)),
             ),
-            if (widget.controller.error != null) Text(widget.controller.error!),
+            if (widget.controller.error != null)
+              Semantics(
+                  liveRegion: true,
+                  child:
+                      Text(templateError(context, widget.controller.error!))),
             if (widget.create)
               TextField(
                 controller: code,
-                decoration: const InputDecoration(labelText: 'Code'),
+                decoration: InputDecoration(
+                    labelText: templateCopy(context, TemplateCopy.code)),
               ),
-            for (final (i, language)
-                in ['Turkish', 'English', 'Spanish'].indexed)
+            for (final (i, language) in [
+              TemplateCopy.turkish,
+              TemplateCopy.english,
+              TemplateCopy.spanish
+            ].indexed)
               TextField(
                 controller: titles[i],
-                decoration: InputDecoration(labelText: 'Title — $language'),
+                decoration: InputDecoration(
+                    labelText:
+                        '${templateCopy(context, TemplateCopy.title)} — ${templateCopy(context, language)}'),
               ),
             TextField(
               controller: km,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Suggested mileage (km), optional',
+              decoration: InputDecoration(
+                labelText: templateCopy(context, TemplateCopy.mileage),
               ),
             ),
             for (var index = 0; index < items.length; index++) ...[
-              Row(
+              Wrap(
                 children: [
-                  Text('Item ${index + 1}'),
+                  Text(
+                      '${templateCopy(context, TemplateCopy.item)} ${index + 1}'),
                   IconButton(
                     onPressed: index == 0
                         ? null
@@ -427,6 +465,7 @@ class _TemplateEditorState extends State<_TemplateEditor> {
                               items.insert(index - 1, item);
                             }),
                     icon: const Icon(Icons.arrow_upward),
+                    tooltip: templateCopy(context, TemplateCopy.moveUp),
                   ),
                   IconButton(
                     onPressed: index == items.length - 1
@@ -436,6 +475,7 @@ class _TemplateEditorState extends State<_TemplateEditor> {
                               items.insert(index + 1, item);
                             }),
                     icon: const Icon(Icons.arrow_downward),
+                    tooltip: templateCopy(context, TemplateCopy.moveDown),
                   ),
                   IconButton(
                     onPressed: items.length == 1
@@ -447,26 +487,29 @@ class _TemplateEditorState extends State<_TemplateEditor> {
                               }
                             }),
                     icon: const Icon(Icons.delete),
+                    tooltip: templateCopy(context, TemplateCopy.remove),
                   ),
                 ],
               ),
               for (final (i, language) in [
-                'Turkish',
-                'English',
-                'Spanish',
+                TemplateCopy.turkish,
+                TemplateCopy.english,
+                TemplateCopy.spanish,
               ].indexed)
                 TextField(
                   controller: items[index][i],
-                  decoration: InputDecoration(labelText: 'Item — $language'),
+                  decoration: InputDecoration(
+                      labelText:
+                          '${templateCopy(context, TemplateCopy.item)} — ${templateCopy(context, language)}'),
                 ),
             ],
             TextButton(
               onPressed: () => setState(_add),
-              child: const Text('Add item'),
+              child: Text(templateCopy(context, TemplateCopy.add)),
             ),
             ElevatedButton(
               onPressed: widget.controller.loading ? null : save,
-              child: const Text('Save draft'),
+              child: Text(templateCopy(context, TemplateCopy.save)),
             ),
           ],
         ),

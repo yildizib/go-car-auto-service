@@ -34,7 +34,14 @@ class FakeTemplates extends ChangeNotifier implements TemplateController {
   ];
   @override
   List<Map<String, Object?>> revisions = [
-    {'id': '2', 'titleEn': 'Service', 'revisionNo': 1, 'status': 'draft'}
+    {
+      'id': '2',
+      'titleTr': 'Bakım',
+      'titleEn': 'Service',
+      'titleEs': 'Servicio',
+      'revisionNo': 1,
+      'status': 'draft'
+    }
   ];
   @override
   Map<String, Object?>? detail = {
@@ -102,6 +109,30 @@ Future<void> openRevision(WidgetTester tester) async {
 }
 
 void main() {
+  for (final (language, title, item, editor) in [
+    ('tr', 'Bakım — revizyon 1', 'Fren', 'Taslağı düzenle'),
+    ('es', 'Servicio — revisión 1', 'Freno', 'Editar borrador'),
+  ]) {
+    testWidgets('template content follows the $language locale',
+        (tester) async {
+      final fake = FakeTemplates();
+      await tester.pumpWidget(MaterialApp(
+        locale: Locale(language),
+        supportedLocales: const [Locale('en'), Locale('tr'), Locale('es')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: TemplateScreen(controller: fake, shell: FakeShell()),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('SERVICE'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(title));
+      await tester.pumpAndSettle();
+      expect(find.text(item), findsOneWidget);
+      await tester.ensureVisible(find.text(editor));
+      expect(find.text(editor), findsOneWidget);
+    });
+  }
+
   testWidgets('template list advances and returns through bounded pages',
       (tester) async {
     final fake = FakeTemplates();
@@ -146,7 +177,7 @@ void main() {
     final secondItem = find
         .ancestor(
           of: find.text('Item 2'),
-          matching: find.byType(Row),
+          matching: find.byType(Wrap),
         )
         .first;
     await tester.tap(find.descendant(

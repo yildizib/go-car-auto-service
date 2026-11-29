@@ -7,6 +7,7 @@ import '../ui_service/tenant_administration_controller.dart';
 import 'shell.dart';
 import 'staff_auth_screen.dart';
 import 'staff_context_screen.dart';
+import 'localized_copy.dart';
 
 class StaffFlow extends StatefulWidget {
   const StaffFlow({
@@ -101,7 +102,7 @@ class _StaffFlowState extends State<StaffFlow> with WidgetsBindingObserver {
             IconButton(
               onPressed: widget.auth.signOut,
               icon: const Icon(Icons.logout),
-              tooltip: 'Sign out',
+              tooltip: copy(context, Copy.signOut),
             ),
           ],
         ),

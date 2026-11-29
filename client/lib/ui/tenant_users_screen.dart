@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../ui_service/tenant_users_controller.dart';
 import 'shell.dart';
+import 'admin_copy.dart';
+import 'localized_copy.dart';
 
 class TenantUsersScreen extends StatefulWidget {
   const TenantUsersScreen({super.key, required this.controller});
@@ -86,34 +88,39 @@ class _TenantUsersScreenState extends State<TenantUsersScreen> {
       (context) => StatefulBuilder(
         builder: (context, setDialogState) {
           return AlertDialog(
-            title: const Text('Edit membership'),
+            title: Text(adminCopy(context, AdminCopy.editMembership)),
             content: SingleChildScrollView(
                 child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
                   controller: name,
-                  decoration: const InputDecoration(labelText: 'Display name'),
+                  decoration: InputDecoration(
+                      labelText: adminCopy(context, AdminCopy.displayName)),
                 ),
-                DropdownButton<String>(
-                  value: status,
-                  items: const [
-                    DropdownMenuItem(value: 'active', child: Text('Active')),
-                    DropdownMenuItem(
-                      value: 'inactive',
-                      child: Text('Inactive'),
-                    ),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) setDialogState(() => status = value);
-                  },
-                ),
+                Semantics(
+                    label: copy(context, Copy.status),
+                    child: DropdownButton<String>(
+                      value: status,
+                      items: [
+                        DropdownMenuItem(
+                            value: 'active',
+                            child: Text(copy(context, Copy.active))),
+                        DropdownMenuItem(
+                          value: 'inactive',
+                          child: Text(copy(context, Copy.inactive)),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) setDialogState(() => status = value);
+                      },
+                    )),
                 ListenableBuilder(
                   listenable: widget.controller,
                   builder: (context, _) {
                     final detail = widget.controller.detail;
                     return Column(mainAxisSize: MainAxisSize.min, children: [
-                      const Text('Roles'),
+                      Text(copy(context, Copy.roles)),
                       for (final option in widget.controller.options['roles']!)
                         CheckboxListTile(
                           title: Text(option['name']!),
@@ -124,7 +131,7 @@ class _TenantUsersScreenState extends State<TenantUsersScreen> {
                               : (value) => widget.controller.assign(
                                   'role', option['id']!, value ?? false),
                         ),
-                      const Text('Locations'),
+                      Text(copy(context, Copy.locations)),
                       for (final option
                           in widget.controller.options['locations']!)
                         CheckboxListTile(
@@ -151,8 +158,13 @@ class _TenantUsersScreenState extends State<TenantUsersScreen> {
                                     showCredential(context, password);
                                   }
                                 },
-                          child: const Text('Issue temporary password')),
-                      Text(widget.controller.error ?? ''),
+                          child: Text(
+                              adminCopy(context, AdminCopy.issuePassword))),
+                      if (widget.controller.error != null)
+                        Semantics(
+                            liveRegion: true,
+                            child: Text(usersErrorCopy(
+                                context, widget.controller.error!))),
                     ]);
                   },
                 ),
@@ -161,7 +173,7 @@ class _TenantUsersScreenState extends State<TenantUsersScreen> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel'),
+                child: Text(copy(context, Copy.cancel)),
               ),
               ListenableBuilder(
                   listenable: widget.controller,
@@ -179,7 +191,7 @@ class _TenantUsersScreenState extends State<TenantUsersScreen> {
                                   Navigator.pop(context);
                                 }
                               },
-                        child: const Text('Save'),
+                        child: Text(adminCopy(context, AdminCopy.save)),
                       )),
             ],
           );
@@ -191,13 +203,13 @@ class _TenantUsersScreenState extends State<TenantUsersScreen> {
   void showCredential(BuildContext context, String password) {
     dialog(
         (context) => AlertDialog(
-              title: const Text('Temporary password'),
+              title: Text(adminCopy(context, AdminCopy.temporaryPassword)),
               content: SelectableText(
-                  'Give this password securely to the user. It expires in 24 hours.\n$password'),
+                  '${adminCopy(context, AdminCopy.credentialNotice)}\n$password'),
               actions: [
                 TextButton(
                     onPressed: () => Navigator.pop(context),
-                    child: const Text('Close'))
+                    child: Text(adminCopy(context, AdminCopy.close)))
               ],
             ),
         from: context);
@@ -207,22 +219,30 @@ class _TenantUsersScreenState extends State<TenantUsersScreen> {
     login.clear();
     name.clear();
     await dialog((context) => AlertDialog(
-          title: const Text('Create user'),
-          content: Column(mainAxisSize: MainAxisSize.min, children: [
+          title: Text(adminCopy(context, AdminCopy.createUser)),
+          content: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(
                 controller: login,
-                decoration: const InputDecoration(labelText: 'Login')),
+                decoration:
+                    InputDecoration(labelText: copy(context, Copy.login))),
             TextField(
                 controller: name,
-                decoration: const InputDecoration(labelText: 'Display name')),
+                decoration: InputDecoration(
+                    labelText: adminCopy(context, AdminCopy.displayName))),
             ListenableBuilder(
                 listenable: widget.controller,
-                builder: (context, _) => Text(widget.controller.error ?? '')),
-          ]),
+                builder: (context, _) => widget.controller.error == null
+                    ? const SizedBox.shrink()
+                    : Semantics(
+                        liveRegion: true,
+                        child: Text(usersErrorCopy(
+                            context, widget.controller.error!)))),
+          ])),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel')),
+                child: Text(copy(context, Copy.cancel))),
             ListenableBuilder(
                 listenable: widget.controller,
                 builder: (context, _) => TextButton(
@@ -242,7 +262,7 @@ class _TenantUsersScreenState extends State<TenantUsersScreen> {
                               }
                             }
                           },
-                    child: const Text('Create'))),
+                    child: Text(adminCopy(context, AdminCopy.create)))),
           ],
         ));
   }
@@ -252,7 +272,7 @@ class _TenantUsersScreenState extends State<TenantUsersScreen> {
       listenable: widget.controller,
       builder: (context, _) => Scaffold(
             appBar: AppBar(
-                title: const Text('Tenant users'),
+                title: Text(copy(context, Copy.tenantUsers)),
                 bottom: PreferredSize(
                   preferredSize: Size.fromHeight(
                       MediaQuery.textScalerOf(context).scale(20) * 2 + 8),
@@ -267,7 +287,7 @@ class _TenantUsersScreenState extends State<TenantUsersScreen> {
                           ? null
                           : create,
                       icon: const Icon(Icons.person_add),
-                      tooltip: 'Create user'),
+                      tooltip: adminCopy(context, AdminCopy.createUser)),
                 ]),
             body: ListenableBuilder(
               listenable: widget.controller,
@@ -281,43 +301,58 @@ class _TenantUsersScreenState extends State<TenantUsersScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(widget.controller.error!),
+                        Semantics(
+                            liveRegion: true,
+                            child: Text(usersErrorCopy(
+                                context, widget.controller.error!))),
                         TextButton(
                           onPressed: widget.controller.load,
-                          child: const Text('Retry'),
+                          child: Text(adminCopy(context, AdminCopy.retry)),
                         ),
                       ],
                     ),
                   );
                 }
                 return Column(children: [
+                  if (widget.controller.error != null && dialogs.isEmpty)
+                    Semantics(
+                        liveRegion: true,
+                        child: Text(
+                            usersErrorCopy(context, widget.controller.error!))),
                   Expanded(
                       child: widget.controller.users.isEmpty
-                          ? const Center(child: Text('No memberships.'))
+                          ? Center(
+                              child: Text(
+                                  adminCopy(context, AdminCopy.noMemberships)))
                           : ListView.builder(
                               itemCount: widget.controller.users.length,
                               itemBuilder: (context, index) {
                                 final user = widget.controller.users[index];
                                 return ListTile(
                                   title: Text(user.displayName),
-                                  subtitle: Text(user.status),
+                                  subtitle:
+                                      Text(statusCopy(context, user.status)),
                                   onTap: () => edit(index),
                                 );
                               },
                             )),
-                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    TextButton(
-                        onPressed: widget.controller.offset > 0
-                            ? () => widget.controller.page(-1)
-                            : null,
-                        child: const Text('Previous')),
-                    Text('Offset ${widget.controller.offset}'),
-                    TextButton(
-                        onPressed: widget.controller.users.length == 25
-                            ? () => widget.controller.page(1)
-                            : null,
-                        child: const Text('Next')),
-                  ])
+                  Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        TextButton(
+                            onPressed: widget.controller.offset > 0
+                                ? () => widget.controller.page(-1)
+                                : null,
+                            child: Text(copy(context, Copy.previous))),
+                        Text(
+                            '${adminCopy(context, AdminCopy.offset)} ${widget.controller.offset}'),
+                        TextButton(
+                            onPressed: widget.controller.users.length == 25
+                                ? () => widget.controller.page(1)
+                                : null,
+                            child: Text(copy(context, Copy.next))),
+                      ])
                 ]);
               },
             ),

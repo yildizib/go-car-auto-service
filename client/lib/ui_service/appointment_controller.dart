@@ -5,6 +5,15 @@ import '../service/vehicle_service.dart';
 import '../service/staff_context_service.dart' show ContextOption;
 import 'staff_context_controller.dart';
 
+enum AppointmentError {
+  contextRequired,
+  sessionExpired,
+  forbidden,
+  conflict,
+  invalid,
+  unavailable,
+}
+
 class AppointmentController extends ChangeNotifier {
   AppointmentController(
       this._service, this._customers, this._vehicles, this._context) {
@@ -18,7 +27,8 @@ class AppointmentController extends ChangeNotifier {
   List<Customer> customers = [];
   List<Vehicle> vehicles = [];
   Appointment? selected;
-  String? error, reloadId, filterLocation, from, to;
+  AppointmentError? error;
+  String? reloadId, filterLocation, from, to;
   int offset = 0, revision = 0, _generation = 0;
   bool busy = false;
   bool mutating = false, _disposed = false;
@@ -75,7 +85,7 @@ class AppointmentController extends ChangeNotifier {
     if (mutating || (mutation && busy)) return false;
     final s = _context.selection;
     if (s == null) {
-      error = 'Select a tenant and location';
+      error = AppointmentError.contextRequired;
       notifyListeners();
       return false;
     }
@@ -103,12 +113,11 @@ class AppointmentController extends ChangeNotifier {
         reloadId = conflictId;
       }
       error = switch (status) {
-        401 => 'Session expired',
-        403 => 'Access forbidden',
-        409 =>
-          'Appointment changed or is no longer scheduled. Reload before retrying.',
-        400 => 'Invalid appointment or date filter',
-        _ => 'Unable to save or load appointments',
+        401 => AppointmentError.sessionExpired,
+        403 => AppointmentError.forbidden,
+        409 => AppointmentError.conflict,
+        400 => AppointmentError.invalid,
+        _ => AppointmentError.unavailable,
       };
     } finally {
       if (mutation) mutating = false;

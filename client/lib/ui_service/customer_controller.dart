@@ -3,6 +3,14 @@ import 'package:flutter/foundation.dart';
 import '../service/customer_service.dart';
 import 'staff_context_controller.dart';
 
+enum CustomerError {
+  contextRequired,
+  forbidden,
+  conflict,
+  sessionExpired,
+  unavailable
+}
+
 class CustomerController extends ChangeNotifier {
   CustomerController(this._service, this._context) {
     _context.addListener(_contextChanged);
@@ -10,7 +18,7 @@ class CustomerController extends ChangeNotifier {
   final CustomerService _service;
   final StaffContextController _context;
   bool busy = false;
-  String? error;
+  CustomerError? error;
   List<Customer> items = [], suggestions = [];
   Customer? selected;
   int offset = 0;
@@ -43,7 +51,7 @@ class CustomerController extends ChangeNotifier {
   Future<bool> _run(Future<void> Function(String, String, int) work) async {
     final selection = _context.selection;
     if (selection == null) {
-      error = 'Select a tenant and location';
+      error = CustomerError.contextRequired;
       notifyListeners();
       return false;
     }
@@ -60,15 +68,15 @@ class CustomerController extends ChangeNotifier {
     } on CustomerException catch (e) {
       if (generation != _generation) return false;
       error = e.statusCode == 403
-          ? 'Access forbidden'
+          ? CustomerError.forbidden
           : e.statusCode == 409
-              ? 'This record changed. Reload and try again.'
+              ? CustomerError.conflict
               : e.statusCode == 401
-                  ? 'Session expired'
-                  : 'Unable to save or load customer';
+                  ? CustomerError.sessionExpired
+                  : CustomerError.unavailable;
     } catch (_) {
       if (generation != _generation) return false;
-      error = 'Unable to save or load customer';
+      error = CustomerError.unavailable;
     } finally {
       if (generation == _generation) {
         busy = false;

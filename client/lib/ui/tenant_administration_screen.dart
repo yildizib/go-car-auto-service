@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../ui_service/shell_controller.dart';
 import '../ui_service/tenant_administration_controller.dart';
 import 'shell.dart';
+import 'admin_copy.dart';
+import 'localized_copy.dart';
 
 enum _Section { roles, locations, settings }
 
@@ -96,7 +98,7 @@ class _AdministrationScreenState extends State<_AdministrationScreen> {
   String locale = 'en';
   bool busy = false;
   bool loaded = false;
-  String? problem;
+  AdminCopy? problem;
   int revision = 0;
   int operation = 0;
 
@@ -110,10 +112,10 @@ class _AdministrationScreenState extends State<_AdministrationScreen> {
         _Section.locations => 'location.manage',
         _Section.settings => 'tenant.settings',
       };
-  String get title => switch (widget.section) {
-        _Section.roles => 'Roles',
-        _Section.locations => 'Locations',
-        _Section.settings => 'Tenant settings',
+  Copy get title => switch (widget.section) {
+        _Section.roles => Copy.roles,
+        _Section.locations => Copy.locations,
+        _Section.settings => Copy.tenantSettings,
       };
 
   @override
@@ -159,18 +161,17 @@ class _AdministrationScreenState extends State<_AdministrationScreen> {
     }
   }
 
-  String _message(Object error) {
+  AdminCopy _message(Object error) {
     if (error is AdministrationUiException) {
       return switch (error.problem) {
-        AdministrationProblem.forbidden => 'Access forbidden.',
-        AdministrationProblem.conflict =>
-          'This record changed. Reload and try again.',
-        AdministrationProblem.unauthorized => 'Your session has expired.',
-        AdministrationProblem.notFound => 'This record is no longer available.',
-        _ => 'Unable to complete the request.',
+        AdministrationProblem.forbidden => AdminCopy.forbidden,
+        AdministrationProblem.conflict => AdminCopy.conflict,
+        AdministrationProblem.unauthorized => AdminCopy.expired,
+        AdministrationProblem.notFound => AdminCopy.notFound,
+        _ => AdminCopy.requestFailed,
       };
     }
-    return 'Unable to complete the request.';
+    return AdminCopy.requestFailed;
   }
 
   Future<void> _run(Future<void> Function() action) async {
@@ -231,7 +232,7 @@ class _AdministrationScreenState extends State<_AdministrationScreen> {
   Future<void> _save() => _run(() async {
         final value = name.text.trim();
         if (value.isEmpty || value.length > 200) {
-          problem = 'Enter a name of 1 to 200 characters.';
+          problem = AdminCopy.nameValidation;
           return;
         }
         final record = selected;
@@ -276,23 +277,30 @@ class _AdministrationScreenState extends State<_AdministrationScreen> {
             if (access.error) {
               return Center(
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text(access.errorStatus == 403
-                      ? 'Access forbidden.'
-                      : 'Unable to load access.'),
+                  Semantics(
+                      liveRegion: true,
+                      child: Text(access.errorStatus == 403
+                          ? copy(context, Copy.forbidden)
+                          : adminCopy(context, AdminCopy.accessFailed))),
                   TextButton(
                       onPressed: access.refreshAccess,
-                      child: const Text('Retry')),
+                      child: Text(adminCopy(context, AdminCopy.retry))),
                 ]),
               );
             }
             if (!access.allows(permission)) {
-              return const Center(child: Text('Access forbidden.'));
+              return Center(
+                  child: Semantics(
+                      liveRegion: true,
+                      child: Text(copy(context, Copy.forbidden))));
             }
             return ListView(padding: const EdgeInsets.all(16), children: [
-              Text(title),
+              Text(copy(context, title)),
               if (busy) const LinearProgressIndicator(),
               if (problem != null) ...[
-                Text(problem!),
+                Semantics(
+                    liveRegion: true,
+                    child: Text(adminCopy(context, problem!))),
                 TextButton(
                   onPressed: busy
                       ? null
@@ -302,14 +310,15 @@ class _AdministrationScreenState extends State<_AdministrationScreen> {
                           name.clear();
                           _load();
                         },
-                  child: const Text('Reload'),
+                  child: Text(adminCopy(context, AdminCopy.reload)),
                 ),
               ],
               if (widget.section != _Section.settings) ...[
                 for (final record in records)
                   ListTile(
                     title: Text(record['name'] as String),
-                    subtitle: Text(record['status'] as String),
+                    subtitle:
+                        Text(statusCopy(context, record['status'] as String)),
                     onTap: busy ? null : () => _open(record),
                   ),
                 TextButton(
@@ -321,8 +330,11 @@ class _AdministrationScreenState extends State<_AdministrationScreen> {
                             status = 'active';
                             name.clear();
                           }),
-                  child: Text(
-                      'New ${widget.section == _Section.roles ? 'role' : 'location'}'),
+                  child: Text(adminCopy(
+                      context,
+                      widget.section == _Section.roles
+                          ? AdminCopy.newRole
+                          : AdminCopy.newLocation)),
                 ),
               ],
               if (widget.section != _Section.settings || selected != null)
@@ -335,44 +347,60 @@ class _AdministrationScreenState extends State<_AdministrationScreen> {
   Widget _form() {
     final protected = selected?['protectedAdmin'] == true;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      if (protected)
-        const Text('Tenant Admin is protected and cannot be edited.'),
+      if (protected) Text(adminCopy(context, AdminCopy.protectedRole)),
       TextField(
         controller: name,
         enabled: !busy && !protected,
         maxLength: 200,
-        decoration: const InputDecoration(labelText: 'Name'),
+        decoration:
+            InputDecoration(labelText: adminCopy(context, AdminCopy.name)),
       ),
       if (widget.section == _Section.settings)
-        DropdownButton<String>(
-          value: locale,
-          onChanged: busy ? null : (value) => setState(() => locale = value!),
-          items: const [
-            DropdownMenuItem(value: 'tr', child: Text('Turkish')),
-            DropdownMenuItem(value: 'en', child: Text('English')),
-            DropdownMenuItem(value: 'es', child: Text('Spanish')),
-          ],
-        )
+        Semantics(
+            label: copy(context, Copy.defaultLocale),
+            child: DropdownButton<String>(
+              value: locale,
+              onChanged:
+                  busy ? null : (value) => setState(() => locale = value!),
+              items: [
+                DropdownMenuItem(
+                    value: 'tr',
+                    child: Text(adminCopy(context, AdminCopy.turkish))),
+                DropdownMenuItem(
+                    value: 'en',
+                    child: Text(adminCopy(context, AdminCopy.english))),
+                DropdownMenuItem(
+                    value: 'es',
+                    child: Text(adminCopy(context, AdminCopy.spanish))),
+              ],
+            ))
       else if (selected != null)
-        DropdownButton<String>(
-          value: status,
-          onChanged: busy || protected
-              ? null
-              : (value) => setState(() => status = value!),
-          items: const [
-            DropdownMenuItem(value: 'active', child: Text('Active')),
-            DropdownMenuItem(value: 'inactive', child: Text('Inactive')),
-          ],
-        ),
+        Semantics(
+            label: copy(context, Copy.status),
+            child: DropdownButton<String>(
+              value: status,
+              onChanged: busy || protected
+                  ? null
+                  : (value) => setState(() => status = value!),
+              items: [
+                DropdownMenuItem(
+                    value: 'active', child: Text(copy(context, Copy.active))),
+                DropdownMenuItem(
+                    value: 'inactive',
+                    child: Text(copy(context, Copy.inactive))),
+              ],
+            )),
       ElevatedButton(
         onPressed: busy || protected ? null : _save,
-        child: Text(selected == null ? 'Create' : 'Save'),
+        child: Text(adminCopy(
+            context, selected == null ? AdminCopy.create : AdminCopy.save)),
       ),
       if (widget.section == _Section.roles && selected != null) ...[
-        const Text('Permissions'),
+        Text(adminCopy(context, AdminCopy.permissions)),
         for (final key in catalog)
           CheckboxListTile(
-            title: Text(key),
+            title: Text(permissionLabel(context, key)),
+            subtitle: Text(key),
             value: grants.contains(key),
             onChanged: busy || protected
                 ? null

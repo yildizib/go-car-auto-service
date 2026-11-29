@@ -241,7 +241,7 @@ void main() {
     await tester.ensureVisible(find.text('Back to appointments'));
     await tester.tap(find.text('Back to appointments'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('canceled · location'), findsOneWidget);
+    expect(find.textContaining('Cancelled · Location'), findsOneWidget);
     expect(service.lastFrom, '2026-11-01T00:00:00Z');
     await tester.pumpWidget(const SizedBox());
     controller.dispose();
@@ -276,7 +276,7 @@ void main() {
     expect(service.writes, 1);
     service.pendingWrite!.complete();
     await tester.pumpAndSettle();
-    expect(find.text('Status: scheduled'), findsOneWidget);
+    expect(find.text('Status: Scheduled'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     controller.dispose();
     context.dispose();

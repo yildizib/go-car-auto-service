@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../ui_service/shell_controller.dart';
 import '../ui_service/tenant_administration_controller.dart';
+import 'localized_copy.dart';
 
 class ActiveContextHeader extends StatelessWidget {
   const ActiveContextHeader({
@@ -18,10 +19,10 @@ class ActiveContextHeader extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Tenant: $tenant',
+            Text('${copy(context, Copy.tenant)}: $tenant',
                 maxLines: 1, overflow: TextOverflow.ellipsis),
             Text(
-              'Location: $location',
+              '${copy(context, Copy.location)}: $location',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -64,8 +65,9 @@ class Shell extends StatelessWidget {
         listenable: Listenable.merge(
             [controller, if (administration != null) administration!]),
         builder: (context, _) {
-          final title =
-              controller.isPlatform ? 'Platform administration' : 'Go Electric';
+          final title = controller.isPlatform
+              ? copy(context, Copy.platformAdmin)
+              : 'Go Electric';
           return Scaffold(
             appBar: AppBar(
               title: Text(title),
@@ -75,20 +77,20 @@ class Shell extends StatelessWidget {
                     onPlatformSignOut != null)
                   IconButton(
                     onPressed: onPlatformSignOut,
-                    tooltip: 'Sign out',
+                    tooltip: copy(context, Copy.signOut),
                     icon: const Icon(Icons.logout),
                   ),
                 if (controller.hasSession && onChangeLocation != null)
                   IconButton(
                     onPressed: onChangeLocation,
                     icon: const Icon(Icons.swap_horiz),
-                    tooltip: "Change tenant or location",
+                    tooltip: copy(context, Copy.changeContext),
                   ),
                 if (controller.hasSession && onSignOut != null)
                   IconButton(
                     onPressed: onSignOut,
                     icon: const Icon(Icons.logout),
-                    tooltip: "Sign out",
+                    tooltip: copy(context, Copy.signOut),
                   ),
               ],
               bottom: controller.hasSession && !controller.isPlatform
@@ -108,14 +110,19 @@ class Shell extends StatelessWidget {
                   child: CircularProgressIndicator(),
                 ),
               ShellState.signedOut => signedOutContent ??
-                  const Center(child: Text('Sign in is not available yet.')),
-              ShellState.error => const Center(
-                  child: Text('Unable to load the session.'),
+                  Center(child: Text(copy(context, Copy.signInUnavailable))),
+              ShellState.error => Center(
+                  child: Semantics(
+                      liveRegion: true,
+                      child: Text(copy(context, Copy.loadSessionFailed))),
                 ),
-              ShellState.forbidden => const Center(
-                  child: Text('Access forbidden.'),
+              ShellState.forbidden => Center(
+                  child: Semantics(
+                      liveRegion: true,
+                      child: Text(copy(context, Copy.forbidden))),
                 ),
-              ShellState.empty => const Center(child: Text('Nothing to show.')),
+              ShellState.empty =>
+                Center(child: Text(copy(context, Copy.nothingToShow))),
               ShellState.ready => content ??
                   LayoutBuilder(
                     builder: (context, constraints) {
@@ -124,39 +131,39 @@ class Shell extends StatelessWidget {
                         children: [
                           Text(
                             controller.isPlatform
-                                ? 'Platform workflows are not available yet.'
-                                : 'Service workflows are not available yet.',
+                                ? copy(context, Copy.platformUnavailable)
+                                : copy(context, Copy.serviceUnavailable),
                           ),
                           if (!controller.isPlatform) ...[
                             if (_allows('user.manage'))
                               TextButton(
                                 onPressed: () =>
                                     Navigator.pushNamed(context, '/users'),
-                                child: const Text('Tenant users'),
+                                child: Text(copy(context, Copy.tenantUsers)),
                               ),
                             if (_allows('customer.read'))
                               TextButton(
                                 onPressed: () =>
                                     Navigator.pushNamed(context, '/customers'),
-                                child: const Text('Customers'),
+                                child: Text(copy(context, Copy.customers)),
                               ),
                             if (showVehicles && _allows('vehicle.read'))
                               TextButton(
                                 onPressed: () =>
                                     Navigator.pushNamed(context, '/vehicles'),
-                                child: const Text('Vehicles'),
+                                child: Text(copy(context, Copy.vehicles)),
                               ),
                             if (showAppointments && _allows('appointment.read'))
                               TextButton(
                                 onPressed: () => Navigator.pushNamed(
                                     context, '/appointments'),
-                                child: const Text('Appointments'),
+                                child: Text(copy(context, Copy.appointments)),
                               ),
                             if (showTemplates && _allows('template.manage'))
                               TextButton(
                                 onPressed: () =>
                                     Navigator.pushNamed(context, '/templates'),
-                                child: const Text('Maintenance templates'),
+                                child: Text(copy(context, Copy.templates)),
                               ),
                             if (administration != null) ...[
                               if (administration!.loading)
@@ -164,44 +171,47 @@ class Shell extends StatelessWidget {
                               if (administration!.error)
                                 TextButton(
                                   onPressed: administration!.refreshAccess,
-                                  child: const Text('Retry permissions'),
+                                  child: Text(
+                                      copy(context, Copy.retryPermissions)),
                                 ),
                               if (_allows('role.manage'))
                                 TextButton(
                                   onPressed: () =>
                                       Navigator.pushNamed(context, '/roles'),
-                                  child: const Text('Roles'),
+                                  child: Text(copy(context, Copy.roles)),
                                 ),
                               if (_allows('location.manage'))
                                 TextButton(
                                   onPressed: () => Navigator.pushNamed(
                                       context, '/locations'),
-                                  child: const Text('Locations'),
+                                  child: Text(copy(context, Copy.locations)),
                                 ),
                               if (_allows('tenant.settings'))
                                 TextButton(
                                   onPressed: () =>
                                       Navigator.pushNamed(context, '/settings'),
-                                  child: const Text('Tenant settings'),
+                                  child:
+                                      Text(copy(context, Copy.tenantSettings)),
                                 ),
                             ],
                             if (showAudit && _allows('audit.read'))
                               TextButton(
                                 onPressed: () =>
                                     Navigator.pushNamed(context, '/audit'),
-                                child: const Text('Audit inspection'),
+                                child:
+                                    Text(copy(context, Copy.auditInspection)),
                               ),
                             TextButton(
                               onPressed: () => Navigator.pushNamed(
                                 context,
                                 '/appointments/new',
                               ),
-                              child: const Text('Appointment flow'),
+                              child: Text(copy(context, Copy.appointmentFlow)),
                             ),
                             TextButton(
                               onPressed: () =>
                                   Navigator.pushNamed(context, '/intake'),
-                              child: const Text('Intake flow'),
+                              child: Text(copy(context, Copy.intakeFlow)),
                             ),
                           ],
                         ],
@@ -209,9 +219,10 @@ class Shell extends StatelessWidget {
                       return constraints.maxWidth >= 800
                           ? Row(
                               children: [
-                                const SizedBox(
+                                SizedBox(
                                   width: 160,
-                                  child: Center(child: Text('Home')),
+                                  child: Center(
+                                      child: Text(copy(context, Copy.home))),
                                 ),
                                 Expanded(
                                   child: Padding(

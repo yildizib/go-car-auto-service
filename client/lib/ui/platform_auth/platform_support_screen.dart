@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../../ui_service/platform_support_controller.dart';
 import 'platform_tenants_screen.dart';
+import '../localized_copy.dart';
 
 class PlatformSupportScreen extends StatefulWidget {
   const PlatformSupportScreen({super.key, required this.controller});
@@ -76,7 +77,7 @@ class _PlatformSupportScreenState extends State<PlatformSupportScreen>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Read-only support')),
+        appBar: AppBar(title: Text(copy(context, Copy.supportTitle))),
         body: ListenableBuilder(
             listenable: widget.controller,
             builder: (context, _) {
@@ -84,10 +85,13 @@ class _PlatformSupportScreenState extends State<PlatformSupportScreen>
               final s = c.selected;
               if (!identical(_confirmSession, s)) _confirmSession = null;
               return ListView(padding: const EdgeInsets.all(24), children: [
-                const Text('Support reads are read-only and audited.'),
+                Text(copy(context, Copy.supportNotice)),
                 if (c.loading) const LinearProgressIndicator(),
-                if (c.error != null) Text(c.error!),
-                const Text('Tenant'),
+                if (c.error != null)
+                  Semantics(
+                      liveRegion: true,
+                      child: Text(platformErrorCopy(context, c.error!))),
+                Text(copy(context, Copy.tenant)),
                 for (final tenant in c.tenants)
                   ListTile(
                       title: Text(tenant.name),
@@ -98,30 +102,32 @@ class _PlatformSupportScreenState extends State<PlatformSupportScreen>
                               c.chooseTenant(tenant.id);
                               c.load();
                             }),
-                Row(children: [
+                Wrap(children: [
                   TextButton(
                       onPressed: c.loading || c.tenantOffset == 0
                           ? null
                           : () => c.loadTenants(c.tenantOffset - 25),
-                      child: const Text('Previous tenants')),
+                      child: Text(copy(context, Copy.previousTenants))),
                   TextButton(
                       onPressed: c.loading ||
                               c.tenants.length < 25 ||
                               c.tenantOffset >= 1000000
                           ? null
                           : () => c.loadTenants(c.tenantOffset + 25),
-                      child: const Text('Next tenants')),
+                      child: Text(copy(context, Copy.nextTenants))),
                 ]),
-                Text('Selected tenant: ${c.tenantId ?? 'none'}'),
+                Text(
+                    '${copy(context, Copy.selectedTenant)}: ${c.tenantId ?? copy(context, Copy.none)}'),
                 TextField(
                     controller: reason,
                     enabled: !c.loading,
                     maxLength: 1000,
-                    decoration: const InputDecoration(labelText: 'Reason')),
+                    decoration:
+                        InputDecoration(labelText: copy(context, Copy.reason))),
                 Wrap(spacing: 8, children: [
                   for (final minutes in [1, 15, 30, 60])
                     ChoiceChip(
-                        label: Text('$minutes minutes'),
+                        label: Text('$minutes ${copy(context, Copy.minutes)}'),
                         selected: duration == minutes,
                         onSelected: c.loading
                             ? null
@@ -143,55 +149,58 @@ class _PlatformSupportScreenState extends State<PlatformSupportScreen>
                               reason.clear();
                             }
                           },
-                    child: const Text('Start support session')),
-                Row(children: [
+                    child: Text(copy(context, Copy.startSupport))),
+                Wrap(children: [
                   TextButton(
                       onPressed: c.loading ? null : () => c.load(),
-                      child: const Text('Refresh sessions')),
+                      child: Text(copy(context, Copy.refreshSessions))),
                   TextButton(
                       onPressed: c.loading || c.offset == 0
                           ? null
                           : () => c.load(c.offset - 25),
-                      child: const Text('Previous sessions')),
+                      child: Text(copy(context, Copy.previousSessions))),
                   TextButton(
                       onPressed: c.loading ||
                               c.sessions.length < 25 ||
                               c.offset >= 1000000
                           ? null
                           : () => c.load(c.offset + 25),
-                      child: const Text('Next sessions')),
+                      child: Text(copy(context, Copy.nextSessions))),
                 ]),
                 for (final session in c.sessions)
                   ListTile(
-                      title:
-                          Text('Tenant ${session.tenantId}: ${session.reason}'),
+                      title: Text(
+                          '${copy(context, Copy.tenant)} ${session.tenantId}: ${session.reason}'),
                       subtitle: Text(
-                          'Expires ${session.expiresAt.toLocal()}${session.ended ? ' · Ended' : session.expired(DateTime.now()) ? ' · Expired' : ''}'),
+                          '${copy(context, Copy.expires)} ${session.expiresAt.toLocal()}${session.ended ? ' · ${copy(context, Copy.ended)}' : session.expired(DateTime.now()) ? ' · ${copy(context, Copy.expired)}' : ''}'),
                       selected: s?.id == session.id,
                       onTap: c.loading ? null : () => c.chooseSession(session)),
                 if (s != null) ...[
-                  Text('Session ${s.id} · Tenant ${s.tenantId}'),
-                  Text('Reason: ${s.reason}'),
-                  Text('Expires: ${s.expiresAt.toLocal()}'),
-                  if (s.ended) const Text('Ended'),
-                  if (s.expired(DateTime.now())) const Text('Expired'),
+                  Text(
+                      '${copy(context, Copy.session)} ${s.id} · ${copy(context, Copy.tenant)} ${s.tenantId}'),
+                  Text('${copy(context, Copy.reason)}: ${s.reason}'),
+                  Text(
+                      '${copy(context, Copy.expires)}: ${s.expiresAt.toLocal()}'),
+                  if (s.ended) Text(copy(context, Copy.ended)),
+                  if (s.expired(DateTime.now()))
+                    Text(copy(context, Copy.expired)),
                   ElevatedButton(
                       onPressed:
                           c.loading || s.ended || s.expired(DateTime.now())
                               ? null
                               : c.readSummary,
-                      child: const Text('Read audited summary')),
+                      child: Text(copy(context, Copy.readSummary))),
                   TextButton(
                       onPressed:
                           c.loading || s.ended || s.expired(DateTime.now())
                               ? null
                               : () => setState(() => _confirmSession = s),
-                      child: const Text('End support session')),
+                      child: Text(copy(context, Copy.endSupport))),
                   if (identical(_confirmSession, s)) ...[
-                    Text('End support session ${s.id}?'),
+                    Text('${copy(context, Copy.confirmEnd)} ${s.id}?'),
                     TextButton(
                         onPressed: () => setState(() => _confirmSession = null),
-                        child: const Text('Cancel')),
+                        child: Text(copy(context, Copy.cancel))),
                     TextButton(
                         onPressed:
                             c.loading || s.ended || s.expired(DateTime.now())
@@ -200,14 +209,16 @@ class _PlatformSupportScreenState extends State<PlatformSupportScreen>
                                     if (identical(c.selected, s)) c.end();
                                     setState(() => _confirmSession = null);
                                   },
-                        child: const Text('End session')),
+                        child: Text(copy(context, Copy.endSession))),
                   ],
                 ],
                 if (c.summary case final summary?) ...[
-                  const Text('Audited tenant summary'),
+                  Text(copy(context, Copy.auditedSummary)),
                   Text('${summary.name} (${summary.id})'),
-                  Text('Status: ${summary.status}'),
-                  Text('Default locale: ${summary.locale}'),
+                  Text(
+                      '${copy(context, Copy.status)}: ${statusCopy(context, summary.status)}'),
+                  Text(
+                      '${copy(context, Copy.defaultLocale)}: ${summary.locale}'),
                 ],
               ]);
             }),

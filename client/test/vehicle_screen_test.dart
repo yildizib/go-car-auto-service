@@ -221,10 +221,10 @@ void main() {
     final controller = VehicleController(service, FakeCustomers(), context);
     service.failure = 409;
     expect(await controller.save({'plate': 'X'}, '5'), false);
-    expect(controller.error, contains('Conflict'));
+    expect(controller.error, VehicleError.conflict);
     service.failure = 403;
     expect(await controller.save({'plate': 'X'}, '5'), false);
-    expect(controller.error, 'Access forbidden');
+    expect(controller.error, VehicleError.forbidden);
     controller.dispose();
     context.dispose();
   });
@@ -309,7 +309,7 @@ void main() {
     expect(controller.matches.length, 1);
     service.searchFailure = 401;
     await controller.search('');
-    expect(controller.error, 'Session expired');
+    expect(controller.error, VehicleError.sessionExpired);
     expect(controller.items, isEmpty);
     expect(controller.matches, isEmpty);
     expect(controller.customers, isEmpty);

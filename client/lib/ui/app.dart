@@ -28,6 +28,7 @@ import '../ui_service/audit_controller.dart';
 import 'audit_screen.dart';
 import '../ui_service/appointment_controller.dart';
 import 'appointment_screen.dart';
+import 'localized_copy.dart';
 
 /// A presentation route contract; the server remains the authorization boundary.
 class AppDestination {
@@ -172,21 +173,28 @@ class FoundationApp extends StatelessWidget {
           ),
         '/appointments/new': AppDestination(
           requiresSession: true,
-          builder: (_) => WorkflowScreen(
+          builder: (context) => WorkflowScreen(
             controller: controller,
-            definition: const WorkflowDefinition(
-              title: 'Appointment',
-              steps: ['Contact and time', 'Review'],
+            definition: WorkflowDefinition(
+              title: copy(context, Copy.appointment),
+              steps: [
+                copy(context, Copy.contactTime),
+                copy(context, Copy.review)
+              ],
             ),
           ),
         ),
         '/intake': AppDestination(
           requiresSession: true,
-          builder: (_) => WorkflowScreen(
+          builder: (context) => WorkflowScreen(
             controller: controller,
-            definition: const WorkflowDefinition(
-              title: 'Intake',
-              steps: ['Customer and vehicle', 'Intake details', 'Review'],
+            definition: WorkflowDefinition(
+              title: copy(context, Copy.intake),
+              steps: [
+                copy(context, Copy.customerVehicle),
+                copy(context, Copy.intakeDetails),
+                copy(context, Copy.review)
+              ],
             ),
           ),
         ),
@@ -223,9 +231,7 @@ class FoundationApp extends StatelessWidget {
     };
     return MaterialApp(
       navigatorObservers: [platformTenantsRouteObserver],
-      supportedLocales: controller.isPlatform
-          ? const [Locale('en'), Locale('tr'), Locale('es')]
-          : const [Locale('en')],
+      supportedLocales: const [Locale('en'), Locale('tr'), Locale('es')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       onGenerateRoute: (settings) {
         final destination = routes[settings.name];
@@ -250,7 +256,7 @@ class FoundationApp extends StatelessWidget {
                                       IconButton(
                                         onPressed: staffAuth!.signOut,
                                         icon: const Icon(Icons.logout),
-                                        tooltip: 'Sign out',
+                                        tooltip: copy(context, Copy.signOut),
                                       ),
                                     ],
                                   ),

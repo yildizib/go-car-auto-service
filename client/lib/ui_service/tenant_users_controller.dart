@@ -4,6 +4,22 @@ import '../service/tenant_users_service.dart';
 import 'staff_auth_controller.dart';
 import 'staff_context_controller.dart';
 
+enum TenantUsersProblem {
+  forbidden,
+  conflict,
+  loadUsers,
+  loadMembership,
+  invalidLogin,
+  userCreated,
+  createFailed,
+  passwordIssued,
+  resetFailed,
+  assignmentFailed,
+  invalidName,
+  membershipSaved,
+  saveFailed,
+}
+
 class TenantUsersControllerFactory {
   const TenantUsersControllerFactory(this.service, this.context, this.auth,
       {this.onAccessChanged});
@@ -44,7 +60,7 @@ class TenantUsersController extends ChangeNotifier {
     'locations': []
   };
   int offset = 0;
-  String? error;
+  TenantUsersProblem? error;
 
   void _contextChanged() {
     if (identical(_selection, _context.selection)) return;
@@ -85,7 +101,7 @@ class TenantUsersController extends ChangeNotifier {
   Future<T?> _run<T>(
     Future<T> Function(String tenant, String location, bool Function() valid)
         work,
-    String failure,
+    TenantUsersProblem failure,
   ) async {
     final selection = _context.selection;
     if (_disposed ||
@@ -106,9 +122,9 @@ class TenantUsersController extends ChangeNotifier {
     } catch (e) {
       if (valid()) {
         error = e is TenantUsersException && e.statusCode == 403
-            ? 'You do not have permission to manage users.'
+            ? TenantUsersProblem.forbidden
             : e is TenantUsersException && e.statusCode == 409
-                ? 'The membership changed or this is the last administrator.'
+                ? TenantUsersProblem.conflict
                 : failure;
       }
       return null;
@@ -132,7 +148,7 @@ class TenantUsersController extends ChangeNotifier {
         offset = next;
       }
       return true;
-    }, 'Unable to load users.');
+    }, TenantUsersProblem.loadUsers);
   }
 
   Future<void> page(int direction) async {
@@ -159,7 +175,7 @@ class TenantUsersController extends ChangeNotifier {
           detail = selected;
           options = available;
           return true;
-        }, 'Unable to load membership.') ??
+        }, TenantUsersProblem.loadMembership) ??
         false;
   }
 
@@ -171,7 +187,7 @@ class TenantUsersController extends ChangeNotifier {
         name.trim() != name ||
         name.isEmpty ||
         name.length > 200) {
-      error = 'Enter a valid login and display name.';
+      error = TenantUsersProblem.invalidLogin;
       notifyListeners();
       return null;
     }
@@ -182,10 +198,10 @@ class TenantUsersController extends ChangeNotifier {
         final result = await _service.list(tenant, location, offset);
         if (valid()) users = result;
       } catch (_) {
-        if (valid()) error = 'User created; refresh the list.';
+        if (valid()) error = TenantUsersProblem.userCreated;
       }
       return password;
-    }, 'Unable to create user; check the input and try again.');
+    }, TenantUsersProblem.createFailed);
   }
 
   Future<String?> reset() async {
@@ -210,12 +226,11 @@ class TenantUsersController extends ChangeNotifier {
       } catch (_) {
         if (valid()) {
           detail = null;
-          error =
-              'Password issued; refresh the membership before further changes.';
+          error = TenantUsersProblem.passwordIssued;
         }
       }
       return password;
-    }, 'Credential reset unavailable or membership changed.');
+    }, TenantUsersProblem.resetFailed);
   }
 
   Future<bool> assign(String kind, String target, bool granted) async {
@@ -247,7 +262,7 @@ class TenantUsersController extends ChangeNotifier {
           final result = await _service.list(tenant, location, offset);
           if (valid()) users = result;
           return true;
-        }, 'Assignment unavailable or membership changed.') ??
+        }, TenantUsersProblem.assignmentFailed) ??
         false;
   }
 
@@ -257,8 +272,7 @@ class TenantUsersController extends ChangeNotifier {
     final selected = detail?.user;
     if (selected == null || selected.id != listed.id) return false;
     if (name.trim() != name || name.isEmpty || name.length > 200) {
-      error =
-          'Enter a name between 1 and 200 characters without surrounding spaces.';
+      error = TenantUsersProblem.invalidName;
       notifyListeners();
       return false;
     }
@@ -279,10 +293,10 @@ class TenantUsersController extends ChangeNotifier {
             final result = await _service.list(tenant, location, offset);
             if (valid()) users = result;
           } catch (_) {
-            if (valid()) error = 'Membership saved; refresh the list.';
+            if (valid()) error = TenantUsersProblem.membershipSaved;
           }
           return true;
-        }, 'Unable to save membership.') ??
+        }, TenantUsersProblem.saveFailed) ??
         false;
   }
 }

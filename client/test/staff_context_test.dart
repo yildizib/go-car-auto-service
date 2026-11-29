@@ -228,14 +228,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(Uri.parse(requests.paths.last).queryParameters['offset'], '25');
     await tester.scrollUntilVisible(
-        find.text('NORTH EVENT 0 — customer #1'), -500,
+        find.text('NORTH EVENT 0 — Customer (customer) #1'), -500,
         scrollable: find
             .descendant(
                 of: find.byType(ListView).last,
                 matching: find.byType(Scrollable))
             .first);
     requests.detailBarrier = Completer<void>();
-    await tester.tap(find.text('NORTH EVENT 0 — customer #1'));
+    await tester.tap(find.text('NORTH EVENT 0 — Customer (customer) #1'));
     await tester.pump();
     await tester.tap(find.byTooltip('Change tenant or location').last);
     await tester.pumpAndSettle();
@@ -246,7 +246,7 @@ void main() {
     expect(find.text('Location: South'), findsOneWidget);
     expect(audit.filters, isEmpty);
     expect(audit.offset, 0);
-    expect(find.text('SOUTH EVENT 0 — customer #1'), findsOneWidget);
+    expect(find.text('SOUTH EVENT 0 — Customer (customer) #1'), findsOneWidget);
     requests.detailBarrier!.complete();
     await tester.pumpAndSettle();
     expect(find.textContaining('OLD PRIVATE DETAIL'), findsNothing);
@@ -288,7 +288,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Audit inspection'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('NORTH EVENT 0 — customer #1'));
+    await tester.tap(find.text('NORTH EVENT 0 — Customer (customer) #1'));
     await tester.pumpAndSettle();
     expect(find.text('Access forbidden.'), findsOneWidget);
     expect(find.textContaining('NORTH EVENT'), findsNothing);

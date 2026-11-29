@@ -86,9 +86,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Tenant: Garage'), findsOneWidget);
     expect(find.text('Location: North'), findsOneWidget);
-    await tester.tap(find.text('update — customer #3'));
+    await tester.tap(find.text('Update (update) — Customer (customer) #3'));
     await tester.pumpAndSettle();
-    expect(find.text('requestId: request'), findsOneWidget);
+    expect(find.text('Request ID: request'), findsOneWidget);
     expect(find.text('Tenant: Garage'), findsOneWidget);
   });
 
@@ -109,4 +109,44 @@ void main() {
       isNull,
     );
   });
+
+  for (final (language, filters, title, label, requestLabel) in [
+    (
+      'tr',
+      'Filtreler',
+      'Güncelleme (update) — Müşteri (customer) #3',
+      'İşlemi yapanın kimliği',
+      'İstek kimliği'
+    ),
+    (
+      'es',
+      'Filtros',
+      'Actualización (update) — Cliente (customer) #3',
+      'ID del actor',
+      'ID de solicitud'
+    ),
+  ]) {
+    testWidgets('audit inspection uses $language and preserves event values',
+        (tester) async {
+      final audit = FakeAudit();
+      await tester.pumpWidget(MaterialApp(
+        locale: Locale(language),
+        supportedLocales: const [Locale('en'), Locale('tr'), Locale('es')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: AuditScreen(controller: audit, shell: AuditShell()),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text(title), findsOneWidget);
+      expect(find.textContaining('Admin'), findsOneWidget);
+      await tester.tap(find.text(filters));
+      await tester.pumpAndSettle();
+      final actor = find.widgetWithText(TextField, label);
+      await tester.enterText(actor, '42');
+      await tester.tap(find.text(filters));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(title));
+      await tester.pumpAndSettle();
+      expect(find.text('$requestLabel: request'), findsOneWidget);
+    });
+  }
 }
