@@ -19,7 +19,10 @@ building or running it. For local loopback development only, also set
 plain HTTP and all credential-bearing redirects. Without an API origin, the
 service package shows an unavailable sign-in state. Tenant/location selection
 is a later issue, so a signed-in staff identity has no business context yet.
-The platform package remains signed out; a staff session cannot authenticate it.
+The platform package implements separate password/TOTP sign-in when
+`GO_ELECTRIC_PLATFORM_API_BASE_URL` is configured; a staff session cannot
+authenticate it. Platform tenant provisioning and support screens remain
+future work.
 The guarded appointment and intake routes demonstrate mobile step navigation
 and desktop panels, but they display unavailable states and do not create or
 store product records. The HTML prototype is a layout and flow reference.

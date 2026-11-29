@@ -191,12 +191,12 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-019 — Convert platform-authentication persistence to scoped TypeORM
 
-**Dependencies:** GE-013, GE-014. **Flows:** F16. **Tracking:** Local QA passed after rebase onto `eaa5c13`; issue #69; branch `codex/feature/platform-auth-orm-69`; PR —; manager review pending. Server format/lint/build, 42 unit tests with 97.08% line and 89.36% branch coverage, 144 PostgreSQL/HTTP integration tests, zero dependency-audit findings, and a non-root Docker image build passed. GE-015 owns the separate GE-021 support lock-order migration.
+**Dependencies:** GE-013, GE-014. **Flows:** F16. **Tracking:** Closed; issue #69; branch `codex/feature/platform-auth-orm-69`; PR #77 merged into `develop` (`9d1d305`); merged Server, Client (Android and macOS), and Documentation CI passed; issue #69 closed. Recorded local evidence: server format/lint/build, 42 unit tests with 97.08% line and 89.36% branch coverage, 144 PostgreSQL/HTTP integration tests, zero dependency-audit findings, and a non-root Docker image build. GE-022 (#76) owns the support lock-order migration; GE-015 owns runtime wiring.
 
 - [x] Implement a distinct restricted platform-role QueryRunner/EntityManager adapter for account, MFA challenge, session and IP limiter persistence; leave root wiring and operator provisioning to GE-015 or their owning issues.
 - [x] Use scoped repositories or QueryBuilder for ordinary CRUD while preserving encrypted MFA bytes, lossless IDs/steps, audit context, exact locks, post-lock expiry and bounded multi-instance rate limiting. Document test-backed PostgreSQL exceptions.
 - [x] Test wrong-role and extra-grant denial, MFA replay and factor-rotation lock races, lockouts, redacted audit and rollback, token races, limiter rollover, concurrent poisoned-source handling and pooled-context cleanup with real PostgreSQL and existing HTTP contracts.
-- [ ] Pass format/lint, coverage, full PostgreSQL/HTTP suite, build, Docker, dependency audit and documentation checks before manager-approved commit and PR.
+- [x] Pass format/lint, coverage, full PostgreSQL/HTTP suite, build, Docker, dependency audit and documentation checks before manager-approved commit and PR.
 
 ### GE-020 — Convert tenant permission and media persistence to scoped TypeORM
 
@@ -224,6 +224,14 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 - [ ] Retire or isolate the privileged owner-pool `security-audit.ts` and `platform-transaction.ts` read paths. Adapt support proof to the raw platform token and GE-021's fixed capability in a support-only scoped transaction; buffer its result until COMMIT succeeds. Remove or isolate legacy `pg.Pool` ordinary CRUD, preserving existing application ports, HTTP/OpenAPI contracts, support expiry, reason and same-transaction audit without broad platform or tenant table grants. Review offline platform-admin provisioning DML for TypeORM conversion or specific test-backed PostgreSQL exceptions.
 - [ ] Enforce the repository-only runtime boundary with negative fixtures rejecting global repositories/managers, second-pool tenant work, direct `pg` CRUD and transaction escape. For each retained PostgreSQL-specific statement, record its need and test in [SQL-EXCEPTIONS.md](SQL-EXCEPTIONS.md); parameterize it on the same QueryRunner.
 - [ ] Run full coverage, real PostgreSQL migration/RLS/audit and role tests, HTTP contracts, session/MFA replay and lock-wait expiry, permission revocation, media reconciliation, support-read authorization, concurrency/rollback, Docker/Compose and connection cleanup checks. GE-102 must rebase and repeat relevant QA before merge.
+
+### GE-023 — Reconcile implementation status documentation
+
+**Dependencies:** GE-019. **Flows:** all. **Tracking:** Local QA passed; issue #78; branch `codex/chore/implementation-status-78`; PR —; five documentation fixture tests, 19 Markdown files, 23 Mermaid diagrams, selected consistency checks and diff review passed. PR and merged-develop CI remain pending.
+
+- [x] Reconcile introductory implementation status and GE-019's verified merged evidence without implying that remaining product workflows or GE-015 runtime integration are complete.
+- [x] Replace the outdated duplicate master plan with an English index of maintained normative documents, preserving its link target.
+- [ ] Pass documentation fixture, link, Mermaid, consistency and diff checks; verify PR and merged-develop CI before closure.
 
 ## Epic A — Identity, tenant administration, and platform access
 

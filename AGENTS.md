@@ -1,6 +1,6 @@
 # Agent instructions
 
-This repository currently contains planning documents, not application code. Do not describe planned behavior as implemented behavior.
+This repository contains server and Flutter client foundations alongside the V1 planning documents. Product workflows remain incomplete; use `docs/TASKS.md` and verified code/issue evidence to distinguish implemented capabilities from planned behavior.
 
 1. Read [docs/PLAN.md](docs/PLAN.md) and the relevant linked document before changing product behavior, data structures, or delivery rules.
 2. Keep detailed documentation in `docs/`. The only root-level prose documents are the short bilingual `README.md` and this `AGENTS.md`. Write detailed documents in English; keep the README in Turkish and English.
