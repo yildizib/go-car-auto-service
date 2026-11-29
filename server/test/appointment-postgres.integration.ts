@@ -9,6 +9,9 @@ import { configureApp } from "../src/app";
 import { AppointmentService } from "../src/application/appointment/service";
 import { ScopedAppointments } from "../src/adapters/persistence/appointment/scoped-appointments";
 import { AppointmentModule } from "../src/adapters/http/appointment/module";
+import { IntakeModule } from "../src/adapters/http/intake/module";
+import { IntakeService } from "../src/application/intake/service";
+import { ScopedIntake } from "../src/adapters/persistence/intake/intake.repository";
 import { StaffAuthService } from "../src/application/staff-auth/service";
 import { StaffContextService } from "../src/application/staff-context/service";
 import { hashPassword } from "../src/domain/staff-auth/password";
@@ -118,6 +121,14 @@ describe("appointment API on restricted PostgreSQL", () => {
     ).accessToken;
     const module = await Test.createTestingModule({
       imports: [
+        IntakeModule.register(
+          new IntakeService(
+            new ScopedIntake(context, auth, {
+              role: "tenant",
+              dataSource: tenantDb,
+            }),
+          ),
+        ),
         AppointmentModule.register(
           new AppointmentService(
             new ScopedAppointments(context, {
@@ -164,6 +175,301 @@ describe("appointment API on restricted PostgreSQL", () => {
     plateHint: "GB / 12",
     scheduledAt: "2026-11-26T11:30:00.123456+03:00",
   };
+  it("creates one audited visit and handover under concurrent appointment conversion", async () => {
+    await f.owner.query("BEGIN");
+    let customer: string, vehicle: string, otherCustomer: string;
+    try {
+      await f.owner.query(
+        "SELECT set_config('app.actor_id',$1,true),set_config('app.tenant_id',$2,true),set_config('app.request_id',$3,true),set_config('app.event_time',$4,true),set_config('app.action','fixture',true)",
+        [f.system, f.a.id, randomUUID(), new Date().toISOString()],
+      );
+      [customer] = (
+        await f.owner.query(
+          "INSERT INTO customer(tenant_id,kind,first_name,last_name,phone,status,created_at,created_by) VALUES($1,'person','Test','Person','123','active',now(),$2) RETURNING id",
+          [f.a.id, f.system],
+        )
+      ).map((r: { id: string }) => r.id);
+      [otherCustomer] = (
+        await f.owner.query(
+          "INSERT INTO customer(tenant_id,kind,first_name,last_name,phone,status,created_at,created_by) VALUES($1,'person','Other','Person','123','active',now(),$2) RETURNING id",
+          [f.a.id, f.system],
+        )
+      ).map((r: { id: string }) => r.id);
+      [vehicle] = (
+        await f.owner.query(
+          "INSERT INTO vehicle(tenant_id,plate,normalized_plate,status,created_at,created_by) VALUES($1,'ABC','ABC','active',now(),$2) RETURNING id",
+          [f.a.id, f.system],
+        )
+      ).map((r: { id: string }) => r.id);
+      await f.owner.query(
+        "INSERT INTO vehicle_customer(tenant_id,vehicle_id,customer_id,valid_from,created_at,created_by) VALUES($1,$2,$3,now(),now(),$4)",
+        [f.a.id, vehicle, customer, f.system],
+      );
+      await f.owner.query("COMMIT");
+    } catch (error) {
+      await f.owner.query("ROLLBACK");
+      throw error;
+    }
+    const created = await api("post", "/api/v1/appointments")
+      .send({ appointment })
+      .expect(201);
+    const preview = await api(
+      "get",
+      `/api/v1/intake/appointments/${created.body.id}/preview`,
+    ).expect(200);
+    expect(preview.body).toMatchObject({
+      complaint: "Service",
+      canConvert: true,
+    });
+    const body = {
+      customerId: customer,
+      vehicleId: vehicle,
+      complaint: "Service",
+      odometerKm: 10,
+      dropOff: {
+        name: "Person",
+        phone: "123",
+        nationalId: "private",
+        email: "private@example.test",
+      },
+      appointmentId: created.body.id,
+      appointmentVersion: created.body.version,
+    };
+    const walkIn = `/api/v1/intake/preview?customerId=${customer}&vehicleId=${vehicle}`;
+    const [countsBefore] = await f.owner.query(
+      "SELECT (SELECT count(*) FROM service_visit) AS visits,(SELECT count(*) FROM audit_event) AS audits",
+    );
+    await api("get", walkIn)
+      .expect(200)
+      .expect(({ body: result, headers }) => {
+        expect(result).toEqual({
+          customerId: customer,
+          vehicleId: vehicle,
+          customerName: "Test Person",
+          plate: "ABC",
+          locationId: f.a.location,
+        });
+        expect(headers["cache-control"]).toBe("no-store");
+      });
+    expect(
+      (
+        await f.owner.query(
+          "SELECT (SELECT count(*) FROM service_visit) AS visits,(SELECT count(*) FROM audit_event) AS audits",
+        )
+      )[0],
+    ).toEqual(countsBefore);
+    await request(app.getHttpServer()).get(walkIn).expect(401);
+    await api("get", "/api/v1/intake/preview?customerId=0&vehicleId=1").expect(
+      400,
+    );
+    await api("get", "/api/v1/intake/preview?customerId=1").expect(400);
+    await api("get", `${walkIn}&unexpected=1`).expect(400);
+    await api(
+      "get",
+      `/api/v1/intake/preview?customerId=${otherCustomer}&vehicleId=${vehicle}`,
+    ).expect(409);
+    await api(
+      "get",
+      `/api/v1/intake/preview?customerId=9223372036854775807&vehicleId=${vehicle}`,
+    ).expect(404);
+    await api("get", walkIn, tokenB, f.b.id, f.b.location).expect(404);
+    await api("get", walkIn, tokenA, f.a.id, f.a.otherLocation)
+      .expect(200)
+      .expect(({ body: result }) =>
+        expect(result.locationId).toBe(f.a.otherLocation),
+      );
+    await f.owner.query(
+      "UPDATE customer SET status='inactive',updated_at=now(),updated_by=$2 WHERE id=$1",
+      [customer, f.system],
+    );
+    await api("get", walkIn).expect(404);
+    await f.owner.query(
+      "UPDATE customer SET status='active',updated_at=now(),updated_by=$2 WHERE id=$1",
+      [customer, f.system],
+    );
+    await f.owner.query(
+      "UPDATE vehicle SET status='inactive',updated_at=now(),updated_by=$2 WHERE id=$1",
+      [vehicle, f.system],
+    );
+    await api("get", walkIn).expect(404);
+    await f.owner.query(
+      "UPDATE vehicle SET status='active',updated_at=now(),updated_by=$2 WHERE id=$1",
+      [vehicle, f.system],
+    );
+    await api("get", walkIn, readerToken, f.a.id, f.a.otherLocation).expect(
+      403,
+    );
+    await api("get", walkIn, readerToken).expect(403);
+    for (const key of ["visit.create", "customer.read", "vehicle.read"]) {
+      await f.owner.query(
+        "INSERT INTO role_permission (tenant_id,role_id,permission_key,created_at,created_by) VALUES ($1,$2,$3,now(),$4)",
+        [f.a.id, f.a.customRole, key, f.system],
+      );
+    }
+    await api("get", walkIn, readerToken).expect(200);
+    for (const key of ["visit.create", "customer.read", "vehicle.read"]) {
+      await f.owner.query(
+        "UPDATE role_permission SET deleted_at=now(),deleted_by=$4,updated_at=now(),updated_by=$4 WHERE tenant_id=$1 AND role_id=$2 AND permission_key=$3",
+        [f.a.id, f.a.customRole, key, f.system],
+      );
+      await api("get", walkIn, readerToken).expect(403);
+      await f.owner.query(
+        "UPDATE role_permission SET deleted_at=NULL,deleted_by=NULL,updated_at=now(),updated_by=$4 WHERE tenant_id=$1 AND role_id=$2 AND permission_key=$3",
+        [f.a.id, f.a.customRole, key, f.system],
+      );
+    }
+    await f.owner.query(
+      "UPDATE role_permission SET deleted_at=now(),deleted_by=$3,updated_at=now(),updated_by=$3 WHERE tenant_id=$1 AND role_id=$2 AND permission_key IN ('visit.create','customer.read','vehicle.read')",
+      [f.a.id, f.a.customRole, f.system],
+    );
+    const [user] = await f.owner.query(
+      "SELECT app_user_id FROM actor WHERE id=$1",
+      [f.a.actor],
+    );
+    const mismatch = jest
+      .spyOn(StaffAuthService.prototype, "currentIdentity")
+      .mockResolvedValue({
+        userId: user.app_user_id,
+        actorId: f.b.actor,
+        mustChangePassword: false,
+      });
+    try {
+      await api("post", "/api/v1/intake").send(body).expect(403);
+    } finally {
+      mismatch.mockRestore();
+    }
+    const otherPreview = await api(
+      "get",
+      `/api/v1/intake/appointments/${created.body.id}/preview`,
+      tokenA,
+      f.a.id,
+      f.a.otherLocation,
+    ).expect(200);
+    expect(otherPreview.body.canConvert).toBe(false);
+    await api("post", "/api/v1/intake", tokenA, f.a.id, f.a.otherLocation)
+      .send(body)
+      .expect(403);
+    const direct = {
+      ...body,
+      appointmentId: undefined,
+      appointmentVersion: undefined,
+    };
+    await api("post", "/api/v1/intake", tokenA, f.a.id, f.a.otherLocation)
+      .send(direct)
+      .expect(201)
+      .expect(({ body: result }) => expect(result.appointmentId).toBeNull());
+    await api("post", "/api/v1/intake")
+      .send({ ...body, odometerKm: null })
+      .expect(400);
+    await api("post", "/api/v1/intake")
+      .send({ ...body, dropOff: { name: "Person", phone: " " } })
+      .expect(400);
+    await api("post", "/api/v1/intake", readerToken).send(body).expect(403);
+    await api("post", "/api/v1/intake")
+      .send({ ...body, customerId: otherCustomer })
+      .expect(409);
+    await api("post", "/api/v1/intake", tokenB, f.b.id, f.b.location)
+      .send(body)
+      .expect(404);
+    await api("post", "/api/v1/intake")
+      .send({ ...body, appointmentVersion: "2" })
+      .expect(409);
+    expect(
+      await f.owner.query(
+        "SELECT id FROM service_visit WHERE appointment_id=$1",
+        [created.body.id],
+      ),
+    ).toHaveLength(0);
+    expect(
+      (
+        await f.owner.query("SELECT status FROM appointment WHERE id=$1", [
+          created.body.id,
+        ])
+      )[0].status,
+    ).toBe("scheduled");
+    const beforeRollback = await f.owner.query(
+      "SELECT id FROM audit_event WHERE subject_type='appointment' AND subject_id=$1",
+      [created.body.id],
+    );
+    await f.owner.query(
+      `CREATE FUNCTION reject_test_handover() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected handover failure'; END $$`,
+    );
+    await f.owner.query(
+      "CREATE TRIGGER reject_test_handover BEFORE INSERT ON visit_handover FOR EACH ROW EXECUTE FUNCTION reject_test_handover()",
+    );
+    try {
+      await api("post", "/api/v1/intake").send(body).expect(500);
+      expect(
+        await f.owner.query(
+          "SELECT id FROM service_visit WHERE appointment_id=$1",
+          [created.body.id],
+        ),
+      ).toHaveLength(0);
+      expect(
+        (
+          await f.owner.query("SELECT status FROM appointment WHERE id=$1", [
+            created.body.id,
+          ])
+        )[0].status,
+      ).toBe("scheduled");
+      expect(
+        await f.owner.query(
+          "SELECT id FROM audit_event WHERE subject_type='appointment' AND subject_id=$1",
+          [created.body.id],
+        ),
+      ).toEqual(beforeRollback);
+    } finally {
+      await f.owner.query(
+        "DROP TRIGGER reject_test_handover ON visit_handover",
+      );
+      await f.owner.query("DROP FUNCTION reject_test_handover()");
+    }
+    const results = await Promise.all([
+      api("post", "/api/v1/intake").send(body),
+      api("post", "/api/v1/intake").send(body),
+    ]);
+    expect(results.map((x) => x.status).sort()).toEqual([201, 409]);
+    const visit = results.find((x) => x.status === 201)!.body;
+    expect(visit).toMatchObject({
+      appointmentId: created.body.id,
+      customerId: customer,
+      vehicleId: vehicle,
+      status: "open",
+    });
+    expect(visit).not.toHaveProperty("nationalId");
+    const [metadata] = await f.owner.query(
+      `SELECT to_char(v.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created,
+        to_char(a.updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated,
+        h.staff_user_id, actor.app_user_id, v.created_by, a.updated_by
+       FROM service_visit v JOIN appointment a ON a.id=v.appointment_id
+       JOIN visit_handover h ON h.visit_id=v.id
+       JOIN actor ON actor.id=v.created_by WHERE v.id=$1`,
+      [visit.id],
+    );
+    expect(visit.createdAt).toBe(metadata.created);
+    expect(visit.createdAt).toBe(metadata.updated);
+    expect(metadata.staff_user_id).toBe(metadata.app_user_id);
+    expect(metadata.created_by).toBe(f.a.actor);
+    expect(metadata.updated_by).toBe(f.a.actor);
+    const converted = await api(
+      "get",
+      `/api/v1/appointments/${created.body.id}`,
+    ).expect(200);
+    expect(converted.body.updatedAt).toBe(metadata.updated);
+    await api("get", `/api/v1/intake/appointments/${created.body.id}/preview`)
+      .expect(200)
+      .expect(({ body: result }) => expect(result.canConvert).toBe(false));
+    expect(
+      await f.owner.query("SELECT id FROM visit_handover WHERE visit_id=$1", [
+        visit.id,
+      ]),
+    ).toHaveLength(1);
+    expect(
+      await f.owner.query("SELECT id FROM audit_event WHERE visit_id=$1", [
+        visit.id,
+      ]),
+    ).toHaveLength(2);
+  });
   it("round trips microseconds, filters by location/date and enforces state and version", async () => {
     const created = await api("post", "/api/v1/appointments")
       .send({ appointment })
@@ -361,6 +667,14 @@ describe("appointment API on restricted PostgreSQL", () => {
     );
     expect(
       spec.body.paths["/api/v1/appointments/{id}/cancel"].post,
+    ).toBeDefined();
+    expect(spec.body.paths["/api/v1/intake"].post).toBeDefined();
+    const walkInSpec = spec.body.paths["/api/v1/intake/preview"].get;
+    expect(walkInSpec.parameters.map((p: { name: string }) => p.name)).toEqual(
+      expect.arrayContaining(["customerId", "vehicleId"]),
+    );
+    expect(
+      spec.body.paths["/api/v1/intake/appointments/{id}/preview"].get,
     ).toBeDefined();
   });
   it("rejects invalid timestamps and enforces operation permissions", async () => {

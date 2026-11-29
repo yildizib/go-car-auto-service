@@ -48,6 +48,9 @@ import 'ui_service/appointment_controller.dart';
 import 'facade/platform_support_facade.dart';
 import 'service/platform_support_service.dart';
 import 'ui_service/platform_support_controller.dart';
+import 'facade/intake_facade.dart';
+import 'service/intake_service.dart';
+import 'ui_service/intake_controller.dart';
 
 // There is no identity integration yet; never invent an authenticated session.
 class UnavailableSession implements SessionFacade {
@@ -111,6 +114,7 @@ void startApp({required bool platform}) {
   CustomerController? customers;
   VehicleController? vehicles;
   AppointmentController? appointments;
+  IntakeController? intake;
   TemplateController? templates;
   TenantAdministrationController? administration;
   AuditController? audit;
@@ -153,6 +157,12 @@ void startApp({required bool platform}) {
         VehicleService(VehicleFacade(facade, transport)),
         staffContext,
       );
+      intake = IntakeController(
+        IntakeService(IntakeFacade(facade, transport)),
+        CustomerService(CustomerFacade(facade, transport)),
+        VehicleService(VehicleFacade(facade, transport)),
+        staffContext,
+      );
       templates = TemplateController(
         TemplateService(TemplateFacade(facade, transport)),
         staffContext,
@@ -183,6 +193,7 @@ void startApp({required bool platform}) {
       customers: customers,
       vehicles: vehicles,
       appointments: appointments,
+      intake: intake,
       templates: templates,
       administration: administration,
       audit: audit,

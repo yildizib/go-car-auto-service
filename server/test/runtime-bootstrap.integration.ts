@@ -16,6 +16,7 @@ import { MediaAssetEntity } from "../src/adapters/persistence/orm/work-media.ent
 import { PlatformAuthActorEntity } from "../src/adapters/persistence/platform-auth/orm-platform-scope";
 import * as platformScope from "../src/adapters/persistence/platform-auth/orm-platform-scope";
 import { newToken, hashToken } from "../src/domain/platform-auth/crypto";
+import { hashPassword } from "../src/domain/staff-auth/password";
 import { RolePermissionEntity } from "../src/adapters/persistence/orm/role-permission.entity";
 import {
   createTwoTenantFixture,
@@ -441,6 +442,104 @@ describe("scoped ORM runtime bootstrap", () => {
         .set("authorization", auth)
         .expect(201)
         .expect(({ body }) => expect(body.endedAt).toEqual(expect.any(String)));
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("serves staff appointment intake through the production module", async () => {
+    await fixture.owner.query("BEGIN");
+    let customerId: string, vehicleId: string;
+    try {
+      await fixture.owner.query(
+        "SELECT set_config('app.actor_id',$1,true),set_config('app.tenant_id',$2,true),set_config('app.request_id',$3,true),set_config('app.event_time',$4,true),set_config('app.action','fixture',true)",
+        [fixture.system, fixture.a.id, randomUUID(), new Date().toISOString()],
+      );
+      await fixture.owner.query(
+        "UPDATE app_user SET password_hash=$1,updated_at=now(),updated_by=$2 WHERE login_name='fixture-A'",
+        [await hashPassword("ExamplePassword123!"), fixture.system],
+      );
+      const [customer] = await fixture.owner.query(
+        "INSERT INTO customer(tenant_id,kind,first_name,last_name,phone,status,created_at,created_by) VALUES($1,'person','Boot','Strap','123','active',now(),$2) RETURNING id",
+        [fixture.a.id, fixture.system],
+      );
+      customerId = customer.id;
+      const [vehicle] = await fixture.owner.query(
+        "INSERT INTO vehicle(tenant_id,plate,normalized_plate,status,created_at,created_by) VALUES($1,'BOOT','BOOT','active',now(),$2) RETURNING id",
+        [fixture.a.id, fixture.system],
+      );
+      vehicleId = vehicle.id;
+      await fixture.owner.query(
+        "INSERT INTO vehicle_customer(tenant_id,vehicle_id,customer_id,valid_from,created_at,created_by) VALUES($1,$2,$3,now(),now(),$4)",
+        [fixture.a.id, vehicleId, customerId, fixture.system],
+      );
+      await fixture.owner.query("COMMIT");
+    } catch (error) {
+      await fixture.owner.query("ROLLBACK");
+      throw error;
+    }
+    const app = await bootstrap(runtimeEnv, false);
+    try {
+      await app.init();
+      const session = await request(app.getHttpServer())
+        .post("/api/v1/staff/sessions/sign-in")
+        .send({ loginName: "fixture-A", password: "ExamplePassword123!" })
+        .expect(200);
+      const call = (method: "get" | "post", path: string) => {
+        const agent = request(app.getHttpServer());
+        return agent[method](path)
+          .set("authorization", `Bearer ${session.body.accessToken}`)
+          .set("X-Tenant-Id", fixture.a.id)
+          .set("X-Location-Id", fixture.a.location);
+      };
+      const appointment = await call("post", "/api/v1/appointments")
+        .send({
+          appointment: {
+            contactName: "Boot",
+            contactPhone: "123",
+            reason: "Service",
+            scheduledAt: "2026-11-30T10:00:00Z",
+          },
+        })
+        .expect(201);
+      await call(
+        "get",
+        `/api/v1/intake/preview?customerId=${customerId}&vehicleId=${vehicleId}`,
+      )
+        .expect(200)
+        .expect(({ body }) =>
+          expect(body).toEqual({
+            customerId,
+            vehicleId,
+            customerName: "Boot Strap",
+            plate: "BOOT",
+            locationId: fixture.a.location,
+          }),
+        );
+      await call(
+        "get",
+        `/api/v1/intake/appointments/${appointment.body.id}/preview`,
+      )
+        .expect(200)
+        .expect(({ body }) => expect(body.canConvert).toBe(true));
+      const visit = await call("post", "/api/v1/intake")
+        .send({
+          customerId,
+          vehicleId,
+          complaint: "Service",
+          odometerKm: 1,
+          dropOff: { name: "Boot", phone: "123" },
+          appointmentId: appointment.body.id,
+          appointmentVersion: appointment.body.version,
+        })
+        .expect(201);
+      expect(visit.body).toMatchObject({
+        customerId,
+        vehicleId,
+        appointmentId: appointment.body.id,
+        status: "open",
+      });
+      expect(visit.body.createdAt).toMatch(/\.\d{6}Z$/);
     } finally {
       await app.close();
     }

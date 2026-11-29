@@ -38,6 +38,9 @@ import { ScopedAppointments } from "./adapters/persistence/appointment/scoped-ap
 import { SupportSessionsModule } from "./adapters/http/support-sessions/module";
 import { SupportSessionsService } from "./application/support-sessions/service";
 import { OrmSupportSessions } from "./adapters/persistence/support-sessions/orm-support-sessions";
+import { IntakeModule } from "./adapters/http/intake/module";
+import { IntakeService } from "./application/intake/service";
+import { ScopedIntake } from "./adapters/persistence/intake/intake.repository";
 
 export const SUPPORT_READ_PORT = Symbol("SUPPORT_READ_PORT");
 
@@ -119,6 +122,11 @@ export class AppModule {
         AppointmentModule.register(
           new AppointmentService(
             new ScopedAppointments(contextService, sources.tenant),
+          ),
+        ),
+        IntakeModule.register(
+          new IntakeService(
+            new ScopedIntake(contextService, service, sources.tenant),
           ),
         ),
         TenantUsersModule.register(

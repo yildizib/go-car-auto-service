@@ -1,0 +1,451 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../ui_service/intake_controller.dart';
+import '../ui_service/tenant_administration_controller.dart';
+import '../ui_service/customer_controller.dart';
+import '../ui_service/vehicle_controller.dart';
+import 'customer_screen.dart';
+import 'vehicle_screen.dart';
+import 'shell.dart';
+import 'intake_copy.dart';
+
+class IntakeScreen extends StatefulWidget {
+  const IntakeScreen({
+    super.key,
+    required this.controller,
+    this.administration,
+    this.appointmentId,
+    this.customers,
+    this.vehicles,
+  });
+  final IntakeController controller;
+  final TenantAdministrationController? administration;
+  final String? appointmentId;
+  final CustomerController? customers;
+  final VehicleController? vehicles;
+  @override
+  State<IntakeScreen> createState() => _IntakeScreenState();
+}
+
+class _IntakeScreenState extends State<IntakeScreen> {
+  final customerQuery = TextEditingController(),
+      vehicleQuery = TextEditingController();
+  final complaint = TextEditingController(),
+      odometer = TextEditingController(),
+      unavailable = TextEditingController();
+  final name = TextEditingController(),
+      phone = TextEditingController(),
+      nationalId = TextEditingController(),
+      email = TextEditingController();
+  late int revision;
+  bool review = false;
+  bool get allowed =>
+      widget.administration == null ||
+      (widget.administration!.allows('visit.create') &&
+          widget.administration!.allows('customer.read') &&
+          widget.administration!.allows('vehicle.read') &&
+          (widget.appointmentId == null ||
+              widget.administration!.allows('appointment.read')));
+  bool get conversionAllowed =>
+      widget.administration?.allows('appointment.update') ?? true;
+  List<TextEditingController> get fields => [
+        customerQuery,
+        vehicleQuery,
+        complaint,
+        odometer,
+        unavailable,
+        name,
+        phone,
+        nationalId,
+        email,
+      ];
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.reset();
+    revision = widget.controller.revision;
+    widget.controller.addListener(changed);
+    if (widget.appointmentId != null) loadPreview();
+  }
+
+  Future<void> loadPreview() async {
+    final original = revision;
+    if (await widget.controller.loadPreview(widget.appointmentId!) &&
+        mounted &&
+        revision == original) {
+      final p = widget.controller.preview!;
+      setState(() {
+        complaint.text = p.complaint;
+        name.text = p.contactName;
+        phone.text = p.contactPhone;
+        vehicleQuery.text = p.plateHint ?? '';
+      });
+    }
+  }
+
+  void changed() {
+    if (revision == widget.controller.revision) return;
+    revision = widget.controller.revision;
+    for (final field in fields) {
+      field.clear();
+    }
+    setState(() => review = false);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(changed);
+    widget.controller.reset();
+    for (final field in fields) {
+      field.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> toReview() async {
+    final n = int.tryParse(odometer.text);
+    if (widget.controller.customerId == null ||
+        widget.controller.vehicleId == null ||
+        complaint.text.trim().isEmpty ||
+        name.text.trim().isEmpty ||
+        phone.text.trim().isEmpty ||
+        (odometer.text.isEmpty
+            ? unavailable.text.trim().isEmpty
+            : n == null ||
+                n < 0 ||
+                n > 2147483647 ||
+                unavailable.text.trim().isNotEmpty)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Semantics(
+                liveRegion: true,
+                child: Text(intakeCopy(context, IntakeCopy.requiredFields)))),
+      );
+      return;
+    }
+    final currentRevision = revision;
+    if (await widget.controller.resolveForReview() &&
+        mounted &&
+        revision == currentRevision) {
+      setState(() => review = true);
+    }
+  }
+
+  Future<void> submit() async {
+    final c = widget.controller;
+    if (!allowed ||
+        c.busy ||
+        (c.preview != null && !c.direct && !conversionAllowed)) {
+      return;
+    }
+    await widget.controller.create({
+      'complaint': complaint.text.trim(),
+      if (odometer.text.isNotEmpty)
+        'odometerKm': int.parse(odometer.text)
+      else
+        'odometerUnavailableReason': unavailable.text.trim(),
+      'dropOff': {
+        'name': name.text.trim(),
+        'phone': phone.text.trim(),
+        if (nationalId.text.trim().isNotEmpty)
+          'nationalId': nationalId.text.trim(),
+        if (email.text.trim().isNotEmpty) 'email': email.text.trim(),
+      },
+    });
+  }
+
+  String selectionLabel(String label, String? id) {
+    if (id == null) return intakeCopy(context, IntakeCopy.none);
+    if (label == id) {
+      return '${intakeCopy(context, IntakeCopy.identifier)}: $id';
+    }
+    return label;
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Listenable.merge([
+          widget.controller,
+          if (widget.administration != null) widget.administration!,
+        ]),
+        builder: (context, _) {
+          final c = widget.controller, p = c.preview;
+          final blocked = c.busy || c.mutating || c.uncertain;
+          return PopScope(
+            canPop: !c.mutating,
+            child: Scaffold(
+              appBar: AppBar(
+                title: Text(intakeCopy(context, IntakeCopy.title)),
+                bottom: PreferredSize(
+                  preferredSize: Size.fromHeight(
+                      MediaQuery.textScalerOf(context).scale(20) * 2 + 8),
+                  child: ActiveContextHeader(
+                    tenant: c.tenantName,
+                    location: c.locationName,
+                  ),
+                ),
+              ),
+              body: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 800),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (c.busy) const LinearProgressIndicator(),
+                        if (c.error != null)
+                          Semantics(
+                              liveRegion: true,
+                              child: Text(intakeCopy(
+                                  context,
+                                  switch (c.error!) {
+                                    IntakeError.invalid => IntakeCopy.invalid,
+                                    IntakeError.notFound => IntakeCopy.notFound,
+                                    IntakeError.sessionExpired =>
+                                      IntakeCopy.sessionExpired,
+                                    IntakeError.forbidden =>
+                                      IntakeCopy.forbidden,
+                                    IntakeError.conflict => IntakeCopy.conflict,
+                                    IntakeError.unknownOutcome =>
+                                      IntakeCopy.unknownOutcome,
+                                    IntakeError.unavailable =>
+                                      IntakeCopy.unavailable,
+                                  }))),
+                        if (!allowed)
+                          Text(
+                              intakeCopy(context, IntakeCopy.accessUnavailable))
+                        else if (c.createdId != null)
+                          Text(
+                              '${intakeCopy(context, IntakeCopy.visitOpened)}: ${c.createdId}')
+                        else if (c.uncertain)
+                          Text(intakeCopy(context, IntakeCopy.doNotRetry))
+                        else if (widget.appointmentId != null && p == null) ...[
+                          Text(intakeCopy(
+                              context, IntakeCopy.previewUnavailable)),
+                          TextButton(
+                            onPressed: blocked ? null : loadPreview,
+                            child: Text(intakeCopy(
+                                context, IntakeCopy.reloadAppointment)),
+                          ),
+                        ] else if (p != null &&
+                            !c.direct &&
+                            (p.locationId != c.locationId ||
+                                !p.canConvert)) ...[
+                          Text(
+                            p.locationId != c.locationId
+                                ? intakeCopy(context, IntakeCopy.wrongLocation)
+                                : intakeCopy(context, IntakeCopy.cannotConvert),
+                          ),
+                          TextButton(
+                            onPressed: blocked ? null : c.useDirect,
+                            child: Text(
+                                intakeCopy(context, IntakeCopy.directContinue)),
+                          ),
+                        ] else if (p != null &&
+                            !c.direct &&
+                            !conversionAllowed) ...[
+                          Text(intakeCopy(
+                              context, IntakeCopy.conversionUnavailable)),
+                        ] else if (review && c.resolution != null) ...[
+                          Text(
+                            p != null && !c.direct
+                                ? intakeCopy(context, IntakeCopy.reviewArrival)
+                                : intakeCopy(context, IntakeCopy.reviewDirect),
+                          ),
+                          Text(
+                              '${intakeCopy(context, IntakeCopy.customer)}: ${c.resolution!.customerName} #${c.resolution!.customerId}'),
+                          Text(
+                              '${intakeCopy(context, IntakeCopy.vehicle)}: ${c.resolution!.plate} #${c.resolution!.vehicleId}'),
+                          Text(
+                              '${intakeCopy(context, IntakeCopy.complaint)}: ${complaint.text}'),
+                          Text(
+                            odometer.text.isEmpty
+                                ? '${intakeCopy(context, IntakeCopy.odometerUnavailable)}: ${unavailable.text}'
+                                : '${intakeCopy(context, IntakeCopy.odometer)}: ${odometer.text} km',
+                          ),
+                          Text(
+                              '${intakeCopy(context, IntakeCopy.dropOff)}: ${name.text} · ${phone.text}'),
+                          if (nationalId.text.isNotEmpty)
+                            Text(intakeCopy(
+                                context, IntakeCopy.nationalProvided)),
+                          if (email.text.isNotEmpty)
+                            Text(intakeCopy(context, IntakeCopy.emailProvided)),
+                          TextButton(
+                            onPressed: blocked || !allowed ? null : submit,
+                            child:
+                                Text(intakeCopy(context, IntakeCopy.confirm)),
+                          ),
+                          TextButton(
+                            onPressed: blocked
+                                ? null
+                                : () => setState(() => review = false),
+                            child: Text(intakeCopy(context, IntakeCopy.back)),
+                          ),
+                        ] else ...[
+                          Text(
+                            p != null && !c.direct
+                                ? intakeCopy(context, IntakeCopy.arrival)
+                                : intakeCopy(context, IntakeCopy.walkIn),
+                          ),
+                          TextField(
+                            controller: customerQuery,
+                            decoration: InputDecoration(
+                              labelText:
+                                  intakeCopy(context, IntakeCopy.findCustomer),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: blocked
+                                ? null
+                                : () => c.findCustomers(customerQuery.text),
+                            child: Text(intakeCopy(
+                                context, IntakeCopy.searchCustomers)),
+                          ),
+                          for (final item in c.customers)
+                            ListTile(
+                              title: Text(item.name),
+                              subtitle: Text(
+                                [
+                                  if (item.phone != null) item.phone!,
+                                  '#${item.id}',
+                                ].join(' · '),
+                              ),
+                              selected: c.customerId == item.id,
+                              onTap: blocked
+                                  ? null
+                                  : () => c.chooseCustomer(item.id),
+                            ),
+                          Text(
+                              '${intakeCopy(context, IntakeCopy.selectedCustomer)}: ${selectionLabel(c.selectedCustomerLabel, c.customerId)}'),
+                          if (widget.customers != null &&
+                              (widget.administration
+                                      ?.allows('customer.create') ??
+                                  true))
+                            TextButton(
+                              onPressed: blocked
+                                  ? null
+                                  : () => Navigator.push(
+                                        context,
+                                        MaterialPageRoute<void>(
+                                          builder: (_) => CustomerScreen(
+                                            controller: widget.customers!,
+                                          ),
+                                        ),
+                                      ),
+                              child: Text(intakeCopy(
+                                  context, IntakeCopy.createCustomer)),
+                            ),
+                          TextField(
+                            controller: vehicleQuery,
+                            decoration: InputDecoration(
+                              labelText:
+                                  intakeCopy(context, IntakeCopy.findVehicle),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: blocked
+                                ? null
+                                : () => c.findVehicles(vehicleQuery.text),
+                            child: Text(
+                                intakeCopy(context, IntakeCopy.searchVehicles)),
+                          ),
+                          for (final item in c.vehicles)
+                            ListTile(
+                              title: Text(item.plate),
+                              subtitle: Text(
+                                [
+                                  if (item.make != null) item.make!,
+                                  if (item.model != null) item.model!,
+                                  if (item.vin != null) item.vin!,
+                                  '#${item.id}',
+                                ].join(' · '),
+                              ),
+                              selected: c.vehicleId == item.id,
+                              onTap: blocked
+                                  ? null
+                                  : () => c.chooseVehicle(item.id),
+                            ),
+                          Text(
+                              '${intakeCopy(context, IntakeCopy.selectedVehicle)}: ${selectionLabel(c.selectedVehicleLabel, c.vehicleId)}'),
+                          if (widget.vehicles != null &&
+                              (widget.administration
+                                      ?.allows('vehicle.create') ??
+                                  true))
+                            TextButton(
+                              onPressed: blocked
+                                  ? null
+                                  : () => Navigator.push(
+                                        context,
+                                        MaterialPageRoute<void>(
+                                          builder: (_) => VehicleScreen(
+                                              controller: widget.vehicles!),
+                                        ),
+                                      ),
+                              child: Text(intakeCopy(
+                                  context, IntakeCopy.createVehicle)),
+                            ),
+                          TextField(
+                            controller: complaint,
+                            decoration: InputDecoration(
+                                labelText:
+                                    intakeCopy(context, IntakeCopy.complaint)),
+                          ),
+                          TextField(
+                            controller: odometer,
+                            keyboardType: TextInputType.number,
+                            decoration: InputDecoration(
+                              labelText:
+                                  intakeCopy(context, IntakeCopy.odometerKm),
+                            ),
+                          ),
+                          TextField(
+                            controller: unavailable,
+                            decoration: InputDecoration(
+                              labelText: intakeCopy(
+                                  context, IntakeCopy.unavailableReason),
+                            ),
+                          ),
+                          TextField(
+                            controller: name,
+                            decoration: InputDecoration(
+                              labelText:
+                                  intakeCopy(context, IntakeCopy.dropOffName),
+                            ),
+                          ),
+                          TextField(
+                            controller: phone,
+                            decoration: InputDecoration(
+                              labelText:
+                                  intakeCopy(context, IntakeCopy.dropOffPhone),
+                            ),
+                          ),
+                          TextField(
+                            controller: nationalId,
+                            decoration: InputDecoration(
+                              labelText: intakeCopy(
+                                  context, IntakeCopy.nationalOptional),
+                            ),
+                          ),
+                          TextField(
+                            controller: email,
+                            decoration: InputDecoration(
+                              labelText:
+                                  intakeCopy(context, IntakeCopy.emailOptional),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: blocked ? null : toReview,
+                            child: Text(intakeCopy(context, IntakeCopy.review)),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      );
+}

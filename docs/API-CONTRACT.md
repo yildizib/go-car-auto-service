@@ -102,7 +102,23 @@ The `/api/v1/appointments` routes require a staff bearer token and active tenant
 | `PATCH /{id}` | Update a scheduled appointment with its current version. | `appointment.update` |
 | `POST /{id}/cancel` | Cancel a scheduled appointment with its current version. | `appointment.cancel` |
 
-Creation and edit wrap fields in `appointment`: `contactName`, `contactPhone`, `reason`, `scheduledAt` and optional `plateHint`, `customerId`, `vehicleId`. Edit and cancel accept a decimal-string `version`. The client submits offset-bearing date/time with seconds; stored and returned instants preserve UTC microseconds. Date filters use the same scalar contract. Creation and update metadata are server-generated. Optional linked records must be accessible and nondeleted. Canceled or converted records cannot be edited or canceled again; stale versions and incompatible state return `409`. Unavailable records return `404`, including rows hidden by location policy; permission or selection denial returns `403`. Ordinary editing is restricted to the selected location. Appointment conversion and visit creation belong to GE-205; trash and restoration belong to GE-305.
+Creation and edit wrap fields in `appointment`: `contactName`, `contactPhone`, `reason`, `scheduledAt` and optional `plateHint`, `customerId`, `vehicleId`. Edit and cancel accept a decimal-string `version`. The client submits offset-bearing date/time with seconds; stored and returned instants preserve UTC microseconds. Date filters use the same scalar contract. Creation and update metadata are server-generated. Optional linked records must be accessible and nondeleted. Canceled or converted records cannot be edited or canceled again; stale versions and incompatible state return `409`. Unavailable records return `404`, including rows hidden by location policy; permission or selection denial returns `403`. Ordinary editing is restricted to the selected location. Appointment conversion uses the intake operation below; trash and restoration belong to GE-305.
+
+## Appointment arrival and direct intake
+
+The `/api/v1/intake` routes use a staff bearer token, `X-Tenant-Id` and `X-Location-Id` decimal-string headers, and verified active selection. Responses use `Cache-Control: no-store`.
+
+| Method and relative path | Operation | Permission |
+| --- | --- | --- |
+| `GET /appointments/{id}/preview` | Read appointment contact, complaint, matching hints and conversion availability. | `appointment.read` |
+| `GET /preview?customerId={id}&vehicleId={id}` | Resolve the active customer and vehicle pair and confirm the current association for review. | `visit.create`, `customer.read`, `vehicle.read` |
+| `POST /` | Open a visit and record drop-off, optionally converting a scheduled appointment. | `visit.create`; also `appointment.update` for conversion |
+
+Appointment preview returns `appointmentId`, `version`, `locationId`, nullable `customerId` and `vehicleId`, `contactName`, `contactPhone`, `complaint`, nullable `plateHint`, and `canConvert`. A readable appointment at another location has `canConvert: false`; the staff member explicitly uses direct intake without linking or modifying that appointment. Customer and vehicle matching and creation reuse the corresponding master-record APIs. Pair preview returns `customerId`, `vehicleId`, `customerName`, `plate` and the selected `locationId`; it does not reserve records.
+
+Creation accepts `customerId`, `vehicleId`, nonblank `complaint`, either `odometerKm` (nonnegative integer) or nonblank `odometerUnavailableReason`, and `dropOff` with nonblank `name` and `phone`, optional `nationalId` and `email`. Linked arrival requires both `appointmentId` and `appointmentVersion`; direct intake omits both. The server rechecks the pair and permissions inside one verified transaction, locks the vehicle before visit creation, records snapshots and server actor/time, inserts exactly one visit and drop-off handover, and converts the appointment at its own location with the expected version. All changes and audit events commit together or roll back. Creation returns `id`, `version`, `locationId`, `customerId`, `vehicleId`, nullable `appointmentId`, `status: "open"` and UTC microsecond-precision `createdAt`. Optional handover personal fields are excluded from the normal response; authorized tenant audit inspection remains subject to its existing policy.
+
+Invalid input returns `400`, permission or selection denial or readable wrong-location conversion returns `403`, unavailable records return `404`, and stale appointments or incompatible current customer/vehicle associations return `409`. Clients do not automatically replay a mutation whose outcome is uncertain. Visit details, media/OCR, and visit closure belong to their subsequent issues.
 
 ## Maintenance templates
 

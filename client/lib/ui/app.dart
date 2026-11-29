@@ -29,6 +29,8 @@ import 'audit_screen.dart';
 import '../ui_service/appointment_controller.dart';
 import 'appointment_screen.dart';
 import 'localized_copy.dart';
+import '../ui_service/intake_controller.dart';
+import 'intake_screen.dart';
 
 /// A presentation route contract; the server remains the authorization boundary.
 class AppDestination {
@@ -50,6 +52,7 @@ class FoundationApp extends StatelessWidget {
     this.customers,
     this.vehicles,
     this.appointments,
+    this.intake,
     this.templates,
     this.administration,
     this.audit,
@@ -65,6 +68,7 @@ class FoundationApp extends StatelessWidget {
   final CustomerController? customers;
   final VehicleController? vehicles;
   final AppointmentController? appointments;
+  final IntakeController? intake;
   final TemplateController? templates;
   final TenantAdministrationController? administration;
   final AuditController? audit;
@@ -147,6 +151,7 @@ class FoundationApp extends StatelessWidget {
             builder: (_) => AppointmentScreen(
               controller: appointments!,
               administration: administration,
+              showIntake: intake != null,
               onChangeLocation: staffContext?.start,
               onSignOut: staffAuth?.signOut,
             ),
@@ -186,17 +191,26 @@ class FoundationApp extends StatelessWidget {
         ),
         '/intake': AppDestination(
           requiresSession: true,
-          builder: (context) => WorkflowScreen(
-            controller: controller,
-            definition: WorkflowDefinition(
-              title: copy(context, Copy.intake),
-              steps: [
-                copy(context, Copy.customerVehicle),
-                copy(context, Copy.intakeDetails),
-                copy(context, Copy.review)
-              ],
-            ),
-          ),
+          builder: (context) => intake == null
+              ? WorkflowScreen(
+                  controller: controller,
+                  definition: WorkflowDefinition(
+                    title: copy(context, Copy.intake),
+                    steps: [
+                      copy(context, Copy.customerVehicle),
+                      copy(context, Copy.intakeDetails),
+                      copy(context, Copy.review)
+                    ],
+                  ),
+                )
+              : IntakeScreen(
+                  controller: intake!,
+                  administration: administration,
+                  customers: customers,
+                  vehicles: vehicles,
+                  appointmentId:
+                      ModalRoute.of(context)?.settings.arguments as String?,
+                ),
         ),
       },
       '/': AppDestination(
@@ -210,6 +224,7 @@ class FoundationApp extends StatelessWidget {
                 showVehicles: vehicles != null,
                 showAudit: audit != null,
                 showAppointments: appointments != null,
+                showIntake: intake != null,
                 shell: controller,
               )
             : Shell(

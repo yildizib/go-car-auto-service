@@ -44,6 +44,9 @@ function violations(name: string, source: string): string[] {
   const appointmentRepository = normalized.endsWith(
     "/src/adapters/persistence/appointment/appointment.repository.ts",
   );
+  const intakeRepository = normalized.endsWith(
+    "/src/adapters/persistence/intake/intake.repository.ts",
+  );
   const templateRepository = normalized.endsWith(
     "/src/adapters/persistence/templates/template.repository.ts",
   );
@@ -325,6 +328,7 @@ function violations(name: string, source: string): string[] {
         !customerRepository &&
         !vehicleRepository &&
         !appointmentRepository &&
+        !intakeRepository &&
         !templateRepository &&
         !auditRepository &&
         !permissionSecurity

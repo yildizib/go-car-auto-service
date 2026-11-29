@@ -3,16 +3,19 @@ import '../ui_service/appointment_controller.dart';
 import '../ui_service/tenant_administration_controller.dart';
 import 'shell.dart';
 import 'business_copy.dart';
+import 'intake_copy.dart';
 
 class AppointmentScreen extends StatefulWidget {
   const AppointmentScreen(
       {super.key,
       required this.controller,
       this.administration,
+      this.showIntake = false,
       this.onChangeLocation,
       this.onSignOut});
   final AppointmentController controller;
   final TenantAdministrationController? administration;
+  final bool showIntake;
   final VoidCallback? onChangeLocation, onSignOut;
   @override
   State<AppointmentScreen> createState() => _AppointmentScreenState();
@@ -236,6 +239,33 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
           '${appointmentCopy(context, AppointmentCopy.customer)}: ${item.customerId ?? appointmentCopy(context, AppointmentCopy.notLinked)}'),
       Text(
           '${appointmentCopy(context, AppointmentCopy.vehicle)}: ${item.vehicleId ?? appointmentCopy(context, AppointmentCopy.notLinked)}'),
+      if (widget.showIntake &&
+          allows('visit.create') &&
+          allows('customer.read') &&
+          allows('vehicle.read') &&
+          item.status == 'scheduled' &&
+          (item.locationId != widget.controller.activeLocationId ||
+              allows('appointment.update')))
+        TextButton(
+          onPressed: widget.controller.busy
+              ? null
+              : () async {
+                  final revision = widget.controller.revision;
+                  await Navigator.pushNamed(
+                    context,
+                    '/intake',
+                    arguments: item.id,
+                  );
+                  if (!mounted) return;
+                  if (widget.controller.revision == revision) {
+                    await widget.controller.open(item.id);
+                  }
+                  if (mounted && widget.controller.activeLocationId != null) {
+                    await widget.controller.refreshList();
+                  }
+                },
+          child: Text(intakeCopy(context, IntakeCopy.start)),
+        ),
       if (allows('appointment.update'))
         TextButton(
             onPressed: writable ? () => form(edit: true) : null,

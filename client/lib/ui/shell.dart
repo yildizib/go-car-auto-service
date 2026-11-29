@@ -45,6 +45,7 @@ class Shell extends StatelessWidget {
     this.showVehicles = false,
     this.showAudit = false,
     this.showAppointments = false,
+    this.showIntake = false,
   });
   final ShellController controller;
   final Widget? content;
@@ -57,13 +58,16 @@ class Shell extends StatelessWidget {
   final bool showVehicles;
   final bool showAudit;
   final bool showAppointments;
+  final bool showIntake;
 
   bool _allows(String key) => administration?.allows(key) ?? true;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge(
-            [controller, if (administration != null) administration!]),
+        listenable: Listenable.merge([
+          controller,
+          if (administration != null) administration!,
+        ]),
         builder: (context, _) {
           final title = controller.isPlatform
               ? copy(context, Copy.platformAdmin)
@@ -208,11 +212,15 @@ class Shell extends StatelessWidget {
                               ),
                               child: Text(copy(context, Copy.appointmentFlow)),
                             ),
-                            TextButton(
-                              onPressed: () =>
-                                  Navigator.pushNamed(context, '/intake'),
-                              child: Text(copy(context, Copy.intakeFlow)),
-                            ),
+                            if (showIntake &&
+                                _allows('visit.create') &&
+                                _allows('customer.read') &&
+                                _allows('vehicle.read'))
+                              TextButton(
+                                onPressed: () =>
+                                    Navigator.pushNamed(context, '/intake'),
+                                child: Text(copy(context, Copy.intakeFlow)),
+                              ),
                           ],
                         ],
                       );
