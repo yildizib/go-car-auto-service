@@ -9,6 +9,9 @@ import 'facade/platform_secure_store.dart';
 import 'facade/session_facade.dart';
 import 'facade/staff_auth_facade.dart';
 import 'facade/staff_context_facade.dart';
+import 'facade/template_facade.dart';
+import 'service/template_service.dart';
+import 'ui_service/template_controller.dart';
 import 'service/staff_context_service.dart';
 import 'ui_service/staff_context_controller.dart';
 import 'facade/staff_auth_transport.dart';
@@ -75,6 +78,7 @@ void startApp({required bool platform}) {
   StaffContextController? staffContext;
   TenantUsersControllerFactory? tenantUsers;
   CustomerController? customers;
+  TemplateController? templates;
   if (!platform) {
     const apiBase = String.fromEnvironment('GO_ELECTRIC_API_BASE_URL');
     const allowLoopback = bool.fromEnvironment(
@@ -102,6 +106,10 @@ void startApp({required bool platform}) {
         CustomerService(CustomerFacade(facade, transport)),
         staffContext,
       );
+      templates = TemplateController(
+        TemplateService(TemplateFacade(facade, transport)),
+        staffContext,
+      );
       staffAuth.resume();
     }
   }
@@ -113,6 +121,7 @@ void startApp({required bool platform}) {
       staffContext: staffContext,
       tenantUsers: tenantUsers,
       customers: customers,
+      templates: templates,
     ),
   );
 }

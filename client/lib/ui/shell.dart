@@ -28,6 +28,7 @@ class Shell extends StatelessWidget {
     this.onPlatformSignOut,
     this.onChangeLocation,
     this.onSignOut,
+    this.showTemplates = false,
   });
   final ShellController controller;
   final Widget? content;
@@ -35,6 +36,7 @@ class Shell extends StatelessWidget {
   final VoidCallback? onPlatformSignOut;
   final VoidCallback? onChangeLocation;
   final VoidCallback? onSignOut;
+  final bool showTemplates;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -114,6 +116,12 @@ class Shell extends StatelessWidget {
                                   Navigator.pushNamed(context, '/customers'),
                               child: const Text('Customers'),
                             ),
+                            if (showTemplates)
+                              TextButton(
+                                onPressed: () =>
+                                    Navigator.pushNamed(context, '/templates'),
+                                child: const Text('Maintenance templates'),
+                              ),
                             TextButton(
                               onPressed: () => Navigator.pushNamed(
                                 context,
