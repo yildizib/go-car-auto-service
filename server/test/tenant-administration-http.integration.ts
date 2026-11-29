@@ -67,7 +67,9 @@ describe("tenant administration HTTP contract", () => {
     }).compile();
     app = module.createNestApplication();
     configureApp(app);
-    await app.init();
+    // Keep one loopback listener for the suite instead of reopening an
+    // ephemeral port for every Supertest request.
+    await app.listen(0, "127.0.0.1");
   });
   afterAll(async () => app.close());
   beforeEach(() => {

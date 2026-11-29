@@ -42,6 +42,9 @@ function violations(name: string, source: string): string[] {
   const templateRepository = normalized.endsWith(
     "/src/adapters/persistence/templates/template.repository.ts",
   );
+  const auditRepository = normalized.endsWith(
+    "/src/adapters/persistence/audit-inspection/audit.repository.ts",
+  );
   const mediaScope = normalized.endsWith(
     "/src/adapters/persistence/media/orm-media-scope.ts",
   );
@@ -314,6 +317,7 @@ function violations(name: string, source: string): string[] {
         !customerRepository &&
         !vehicleRepository &&
         !templateRepository &&
+        !auditRepository &&
         !permissionSecurity
       )
         errors.push("permission capability import");

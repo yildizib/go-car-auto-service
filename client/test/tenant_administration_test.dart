@@ -232,6 +232,7 @@ void main() {
         administration: h.controller,
         showTemplates: true,
         showVehicles: true,
+        showAudit: true,
       ),
     ));
     await tester.pumpAndSettle();
@@ -240,9 +241,10 @@ void main() {
     expect(find.text('Tenant settings'), findsOneWidget);
     expect(find.text('Tenant users'), findsNothing);
     expect(find.text('Vehicles'), findsNothing);
+    expect(find.text('Audit inspection'), findsNothing);
     h.service.access
       ..clear()
-      ..addAll(['user.manage', 'vehicle.read']);
+      ..addAll(['user.manage', 'vehicle.read', 'audit.read']);
     await h.controller.refreshAccess();
     await tester.pumpAndSettle();
     expect(find.text('Roles'), findsNothing);
@@ -250,6 +252,7 @@ void main() {
     expect(find.text('Tenant settings'), findsNothing);
     expect(find.text('Tenant users'), findsOneWidget);
     expect(find.text('Vehicles'), findsOneWidget);
+    expect(find.text('Audit inspection'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     h.dispose();
   });

@@ -126,6 +126,53 @@ class StaffHttpTransport implements StaffAuthTransport {
     );
   }
 
+  Future<Map<String, Object?>> sendAudit(
+    String path, {
+    required String bearer,
+    required String tenantId,
+    required String locationId,
+  }) {
+    DecimalId(tenantId);
+    DecimalId(locationId);
+    final uri = Uri.parse(path);
+    final list = uri.path == '/api/v1/audit';
+    final detail =
+        RegExp(r'^/api/v1/audit/[1-9][0-9]{0,18}$').hasMatch(uri.path);
+    const allowed = {
+      'actorId',
+      'from',
+      'to',
+      'locationId',
+      'subjectType',
+      'subjectId',
+      'action',
+      'reason',
+      'before',
+      'after',
+      'requestId',
+      'limit',
+      'offset',
+    };
+    if (uri.hasScheme ||
+        uri.hasAuthority ||
+        uri.hasFragment ||
+        (!list && !detail) ||
+        (detail && uri.hasQuery) ||
+        uri.queryParametersAll.entries.any(
+          (entry) => !allowed.contains(entry.key) || entry.value.length != 1,
+        )) {
+      throw ArgumentError('Invalid API operation');
+    }
+    return _send(
+      'GET',
+      path,
+      bearer: bearer,
+      tenantId: tenantId,
+      locationId: locationId,
+      responseLimit: 4 * 1024 * 1024,
+    );
+  }
+
   Future<Map<String, Object?>> sendCustomer(
     String method,
     String path, {

@@ -26,6 +26,9 @@ import { ScopedRolesLocations } from "./adapters/persistence/tenant-administrati
 import { VehicleModule } from "./adapters/http/vehicle/module";
 import { VehicleService } from "./application/vehicle/service";
 import { ScopedVehicles } from "./adapters/persistence/vehicle/scoped-vehicles";
+import { AuditInspectionModule } from "./adapters/http/audit-inspection/module";
+import { AuditInspectionService } from "./application/audit-inspection/service";
+import { ScopedAuditInspection } from "./adapters/persistence/audit-inspection/audit.repository";
 
 export const SUPPORT_READ_PORT = Symbol("SUPPORT_READ_PORT");
 
@@ -64,6 +67,11 @@ export class AppModule {
         TenantAdministrationModule.register(
           new TenantAdministrationService(
             new ScopedRolesLocations(contextService, sources.tenant),
+          ),
+        ),
+        AuditInspectionModule.register(
+          new AuditInspectionService(
+            new ScopedAuditInspection(contextService, sources.tenant),
           ),
         ),
         TemplateModule.register(

@@ -23,7 +23,7 @@ The repository structure is `server/` for NestJS modules (domain, use cases/port
 | --- | --- | --- | --- | --- |
 | Foundation | Shared foundation tasks GE-001–GE-022 are owned and merged in dependency order; other agents may review contracts or prepare isolated UI/test work | — | — | Schema migration order in ERD, tenant isolation, permission checks, and audit foundations pass before domain writes |
 | Wave 1 | GE-101, then GE-013, parallel GE-014/GE-016/GE-017, parallel GE-018/GE-019/GE-020 and GE-021, GE-022, GE-015, and GE-102: staff identity, TypeORM transition, and active tenant/location | GE-105: separate platform identity and MFA | GE-302: private media storage port | Complete; GE-102 merged in PR #83. Each issue has its own branch, shared files have one integration owner, and merges are serial |
-| Wave 2 | GE-103–GE-104, then GE-106–GE-107 when ready: tenant and platform administration | GE-201–GE-203: customers, vehicles, appointments | GE-301, then GE-304 when ready: templates and audit inspection | GE-103, GE-201, GE-301 and GE-104 merged sequentially in PRs #85–#88. GE-202 refreshed to `a89d107`; GE-304 awaits sequential integration. GE-106 started from `a89d107` with migration slot 0019 reserved; GE-203 awaits GE-202. The manager owns shared integration, migration ordering, documentation and independent QA. Revalidate each PR after intervening merges |
+| Wave 2 | GE-103–GE-104, then GE-106–GE-107 when ready: tenant and platform administration | GE-201–GE-203: customers, vehicles, appointments | GE-301, then GE-304 when ready: templates and audit inspection | GE-103, GE-201, GE-301, GE-104 and GE-202 merged sequentially in PRs #85–#89. GE-304 refreshed to `822da2b`. GE-106 started from `a89d107` with migration slot 0019 reserved; GE-203 started from `822da2b` with slot 0020 reserved if needed. The manager owns shared integration, migration ordering, documentation and independent QA. Revalidate each PR after intervening merges |
 | Wave 3 | GE-108–GE-109: shared client language/accessibility and prototype parity | GE-210, then GE-208–GE-209 and GE-211 when work dependencies merge | GE-303, GE-306–GE-309, GE-305: timeline, operations, trash | Integrate visit/work dependencies serially; no cross-branch edits to shared contracts |
 | Final | GE-401–GE-404: full QA, operations, pilot, and backlog closure | Review/support | Review/support | All feature PRs merged and checks green before pilot readiness is marked complete |
 
@@ -339,7 +339,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-202 — Deliver vehicles and effective-dated customer association
 
-**Dependencies:** GE-201. **Flows:** F3, F11. **Tracking:** Implemented; issue #23; branch `codex/feature/vehicle-customer-association-23`, refreshed base `a89d107`; PR and CI pending. No migration required. Independent Node 22.19.0/PostgreSQL 16.10 QA: 79 unit tests (97.66% lines, 90.84% branches), 232 full integration tests and subsequent seven-test vehicle suite including soft-deleted exclusion/VIN reuse, format, lint, build and dependency audit passed. Docker image, disposable Compose migration/provisioning, non-root container-local readiness, vehicle route registration and reconciliation passed. Flutter 3.50.1 lockfile, formatting, analysis, 74 tests, six boundary fixtures, Android debug APK and macOS debug builds passed. Documentation checks passed (five fixtures, 19 Markdown files, 23 Mermaid diagrams). Physical-device and host HTTP smoke remain unverified. Actual pickup-versus-edit concurrency remains GE-206/209 QA using the shared vehicle lock order defined in the API contract.
+**Dependencies:** GE-201. **Flows:** F3, F11. **Tracking:** Closed; issue #23; PR #89 merged into `develop` (`822da2b`); exact head `143893b` and current base `a89d107` passed all four required PR checks. Issue closed and `codex/feature/vehicle-customer-association-23` deleted locally/remotely. No migration required. Independent Node 22.19.0/PostgreSQL 16.10 QA: 79 unit tests (97.66% lines, 90.84% branches), 232 full integration tests and subsequent seven-test vehicle suite including soft-deleted exclusion/VIN reuse, format, lint, build and dependency audit passed. Docker image, disposable Compose migration/provisioning, non-root container-local readiness, vehicle route registration and reconciliation passed. Flutter 3.50.1 lockfile, formatting, analysis, 74 tests, six boundary fixtures, Android debug APK and macOS debug builds passed. Documentation checks passed (five fixtures, 19 Markdown files, 23 Mermaid diagrams). Physical-device and host HTTP smoke remain unverified. Actual pickup-versus-edit concurrency remains GE-206/209 QA using the shared vehicle lock order defined in the API contract.
 
 - [x] Implement `VEHICLE` and `VEHICLE_CUSTOMER`: required free-text plate, optional unique active VIN, one current primary customer, retained prior associations, and post-delivery amendment lock.
 - [x] Define vehicle search/list/detail/create/pre-delivery update and customer-link operations in OpenAPI; enforce tenant scope and `vehicle.*` keys.
@@ -348,7 +348,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-203 — Deliver minimal appointments and UTC scheduling
 
-**Dependencies:** GE-201, GE-202. **Flows:** F2. **Tracking:** Planned; issue #24; branch —; PR —; evidence —.
+**Dependencies:** GE-201, GE-202. **Flows:** F2. **Tracking:** In progress; issue #24; branch `codex/feature/appointments-utc-scheduling-24`, base `822da2b`; migration slot `1800000000020` reserved if needed; PR and QA pending.
 
 - [ ] Implement `APPOINTMENT` with contact name/phone, required reason, optional plate/customer/vehicle, location, `scheduled_at`, and scheduled/canceled/converted states.
 - [ ] Define list/detail/create/update/cancel API operations and location/date filters in OpenAPI; parse only offset-bearing ISO 8601 appointment input in server code and return UTC `Z` timestamps.
@@ -458,11 +458,11 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-304 — Deliver tenant Admin audit inspection
 
-**Dependencies:** GE-010, GE-104. **Flows:** F15. **Tracking:** Preparatory implementation; issue #38; branch `codex/feature/tenant-audit-inspection-38`, base `cb6a5b4`; awaits refreshed integration after GE-202; PR and refreshed QA pending. No migration required.
+**Dependencies:** GE-010, GE-104. **Flows:** F15. **Tracking:** Implemented; issue #38; branch `codex/feature/tenant-audit-inspection-38`, refreshed base `822da2b`; PR CI pending. No migration required. Independent Node 22.19.0/PostgreSQL 16.10 QA: 83 unit tests (96.76% lines, 88.64% branches), 237 integration tests across 38 suites, format, lint, build and dependency audit passed. Earlier intermittent HTTP socket failures did not recur after four suites adopted a single loopback listener per suite; the Linux rerun was limited by container memory. Docker image, disposable Compose migrations/provisioning, non-root API readiness, audit route registration and reconciliation passed. Flutter 3.50.1 lockfile, format, analysis, 81 tests, six boundary fixtures, Android and macOS debug builds passed. Documentation checks passed (five fixtures, 19 Markdown files, 23 Mermaid diagrams). Physical-device and host HTTP smoke remain unverified. Support-event inspection uses a database fixture; actual support operation and ordinary staff timeline comparisons remain GE-107 and GE-303 integration work.
 
-- [ ] Define tenant-scoped audit list/detail with actor, time, location, subject, action, reason, old/new, and request ID filters in OpenAPI under `audit.read`.
-- [ ] Build filterable audit list and detail with sensitive-field controls, pagination, and local-time display.
-- [ ] Test tenant isolation, immutable audit rows, sign-in/security events, support reads, and authorized versus ordinary timeline views.
+- [x] Define tenant-scoped audit list/detail with actor, time, location, subject, action, reason, old/new, and request ID filters in OpenAPI under `audit.read`.
+- [x] Build filterable audit list and detail with sensitive-field controls, pagination, and local-time display.
+- [x] Test tenant isolation, immutable audit rows, global sign-in event exclusion, tenant-scoped support-event inspection and permission denial. End-to-end support reads and ordinary staff timeline comparisons remain GE-107 and GE-303.
 
 ### GE-305 — Deliver tenant trash and restoration
 
