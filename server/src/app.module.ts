@@ -23,6 +23,9 @@ import { ScopedTemplates } from "./adapters/persistence/templates/scoped-templat
 import { TenantAdministrationModule } from "./adapters/http/tenant-administration/module";
 import { TenantAdministrationService } from "./application/tenant-administration/service";
 import { ScopedRolesLocations } from "./adapters/persistence/tenant-administration/scoped-roles-locations";
+import { VehicleModule } from "./adapters/http/vehicle/module";
+import { VehicleService } from "./application/vehicle/service";
+import { ScopedVehicles } from "./adapters/persistence/vehicle/scoped-vehicles";
 
 export const SUPPORT_READ_PORT = Symbol("SUPPORT_READ_PORT");
 
@@ -71,6 +74,11 @@ export class AppModule {
         CustomerModule.register(
           new CustomerService(
             new ScopedCustomers(contextService, sources.tenant),
+          ),
+        ),
+        VehicleModule.register(
+          new VehicleService(
+            new ScopedVehicles(contextService, sources.tenant),
           ),
         ),
         TenantUsersModule.register(

@@ -23,7 +23,7 @@ The repository structure is `server/` for NestJS modules (domain, use cases/port
 | --- | --- | --- | --- | --- |
 | Foundation | Shared foundation tasks GE-001–GE-022 are owned and merged in dependency order; other agents may review contracts or prepare isolated UI/test work | — | — | Schema migration order in ERD, tenant isolation, permission checks, and audit foundations pass before domain writes |
 | Wave 1 | GE-101, then GE-013, parallel GE-014/GE-016/GE-017, parallel GE-018/GE-019/GE-020 and GE-021, GE-022, GE-015, and GE-102: staff identity, TypeORM transition, and active tenant/location | GE-105: separate platform identity and MFA | GE-302: private media storage port | Complete; GE-102 merged in PR #83. Each issue has its own branch, shared files have one integration owner, and merges are serial |
-| Wave 2 | GE-103–GE-104, then GE-106–GE-107 when ready: tenant and platform administration | GE-201–GE-203: customers, vehicles, appointments | GE-301, then GE-304 when ready: templates and audit inspection | GE-103, GE-201 and GE-301 merged sequentially in PRs #85, #86 and #87. GE-104, GE-202 and preparatory GE-304 work started from merged base `cb6a5b4`; migration slots 0016, 0017 and 0018 are reserved respectively if needed. The manager owns shared integration, migration ordering, documentation and independent QA. GE-304 may prepare against the agreed audit contract, but its PR awaits GE-104; GE-203 awaits GE-202. Revalidate each PR after intervening merges |
+| Wave 2 | GE-103–GE-104, then GE-106–GE-107 when ready: tenant and platform administration | GE-201–GE-203: customers, vehicles, appointments | GE-301, then GE-304 when ready: templates and audit inspection | GE-103, GE-201, GE-301 and GE-104 merged sequentially in PRs #85–#88. GE-202 refreshed to `a89d107`; GE-304 awaits sequential integration. GE-106 started from `a89d107` with migration slot 0019 reserved; GE-203 awaits GE-202. The manager owns shared integration, migration ordering, documentation and independent QA. Revalidate each PR after intervening merges |
 | Wave 3 | GE-108–GE-109: shared client language/accessibility and prototype parity | GE-210, then GE-208–GE-209 and GE-211 when work dependencies merge | GE-303, GE-306–GE-309, GE-305: timeline, operations, trash | Integrate visit/work dependencies serially; no cross-branch edits to shared contracts |
 | Final | GE-401–GE-404: full QA, operations, pilot, and backlog closure | Review/support | Review/support | All feature PRs merged and checks green before pilot readiness is marked complete |
 
@@ -274,7 +274,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-104 — Deliver tenant role, location, and settings administration
 
-**Dependencies:** GE-102, GE-103. **Flows:** F14. **Tracking:** Implemented in issue #16 branch `codex/feature/tenant-role-location-settings-16`, base `cb6a5b4`; PR and CI pending. Migration `1800000000016` adds restricted tenant settings read/update capabilities and requires tenant-role reprovisioning. Independent Node 22.19.0/PostgreSQL 16.10 QA: 74 unit tests (97.56% aggregate lines, 90.47% branches), 226 integration tests including authenticated role, location and settings HTTP, format, lint, build and dependency audit passed. Docker image, fresh disposable Compose migration/provisioning, non-root API, container-local readiness, route registration and media reconciliation passed; host HTTP readiness was not verified. Flutter 3.50.1 lockfile, formatting, client/platform analysis, 62 tests, six boundary fixtures, Android debug APK and macOS debug builds passed. Physical-device smoke remains unverified. Documentation checks passed (five fixtures, 19 Markdown files, 23 Mermaid diagrams). The settings flow edits name/default locale only; tenant lifecycle status remains read-only.
+**Dependencies:** GE-102, GE-103. **Flows:** F14. **Tracking:** Closed; issue #16; PR #88 merged into `develop` (`a89d107`); exact head `f135289` and current base `cb6a5b4` passed all four required PR checks. Issue closed and `codex/feature/tenant-role-location-settings-16` deleted locally/remotely. Migration `1800000000016` adds restricted tenant settings read/update capabilities and requires tenant-role reprovisioning. Independent Node 22.19.0/PostgreSQL 16.10 QA: 74 unit tests (97.56% aggregate lines, 90.47% branches), 226 integration tests including authenticated role, location and settings HTTP, format, lint, build and dependency audit passed. Docker image, fresh disposable Compose migration/provisioning, non-root API, container-local readiness, route registration and media reconciliation passed; host HTTP readiness was not verified. Flutter 3.50.1 lockfile, formatting, client/platform analysis, 62 tests, six boundary fixtures, Android debug APK and macOS debug builds passed. Physical-device smoke remains unverified. Documentation checks passed (five fixtures, 19 Markdown files, 23 Mermaid diagrams). The settings flow edits name/default locale only; tenant lifecycle status remains read-only.
 
 - [x] Implement configurable nonprotected roles and role-permission mapping; protect Tenant Admin and stable revoked grant tuples. Implement location create/edit/deactivate, and tenant settings without location trash.
 - [x] Define role/catalog/grant, location, and settings list/detail/mutation API operations in OpenAPI, each guarded by its permission key and tenant scope.
@@ -292,7 +292,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-106 — Deliver tenant provisioning and first Tenant Admin
 
-**Dependencies:** GE-103, GE-104, GE-105. **Flows:** F16. **Tracking:** Planned; issue #18; branch —; PR —; evidence —.
+**Dependencies:** GE-103, GE-104, GE-105. **Flows:** F16. **Tracking:** In progress; issue #18; branch `codex/feature/platform-tenant-provisioning-18`, base `a89d107`; migration slot `1800000000019` reserved if needed; PR and QA pending.
 
 - [ ] Provision `TENANT`, initial location if required by the flow, protected Admin role/grants, first user/membership, and temporary credentials atomically through the platform path.
 - [ ] Define platform tenant list/detail/create API operations and failures in OpenAPI; prohibit partial provisioning and duplicate active identities.
@@ -339,12 +339,12 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-202 — Deliver vehicles and effective-dated customer association
 
-**Dependencies:** GE-201. **Flows:** F3, F11. **Tracking:** In progress; issue #23; branch `codex/feature/vehicle-customer-association-23`, base `cb6a5b4`; PR pending; QA pending. Migration slot `1800000000017` reserved if needed.
+**Dependencies:** GE-201. **Flows:** F3, F11. **Tracking:** Implemented; issue #23; branch `codex/feature/vehicle-customer-association-23`, refreshed base `a89d107`; PR and CI pending. No migration required. Independent Node 22.19.0/PostgreSQL 16.10 QA: 79 unit tests (97.66% lines, 90.84% branches), 232 full integration tests and subsequent seven-test vehicle suite including soft-deleted exclusion/VIN reuse, format, lint, build and dependency audit passed. Docker image, disposable Compose migration/provisioning, non-root container-local readiness, vehicle route registration and reconciliation passed. Flutter 3.50.1 lockfile, formatting, analysis, 74 tests, six boundary fixtures, Android debug APK and macOS debug builds passed. Documentation checks passed (five fixtures, 19 Markdown files, 23 Mermaid diagrams). Physical-device and host HTTP smoke remain unverified. Actual pickup-versus-edit concurrency remains GE-206/209 QA using the shared vehicle lock order defined in the API contract.
 
-- [ ] Implement `VEHICLE` and `VEHICLE_CUSTOMER`: required free-text plate, optional unique active VIN, one current primary customer, retained prior associations, and post-delivery amendment lock.
-- [ ] Define vehicle search/list/detail/create/pre-delivery update and customer-link operations in OpenAPI; enforce tenant scope and `vehicle.*` keys.
-- [ ] Build vehicle matching, foreign-plate entry, absent-VIN warning, potential duplicates, association confirmation, and history states.
-- [ ] Test active VIN conflicts, nonunique plates, association transition, prior history, soft-deleted exclusion, and update denial after first delivery.
+- [x] Implement `VEHICLE` and `VEHICLE_CUSTOMER`: required free-text plate, optional unique active VIN, one current primary customer, retained prior associations, and post-delivery amendment lock.
+- [x] Define vehicle search/list/detail/create/pre-delivery update and customer-link operations in OpenAPI; enforce tenant scope and `vehicle.*` keys.
+- [x] Build vehicle matching, foreign-plate entry, absent-VIN warning, potential duplicates, association confirmation, and history states.
+- [x] Test active VIN conflicts, nonunique plates, association transition, prior history, soft-deleted exclusion, and update denial after first delivery.
 
 ### GE-203 — Deliver minimal appointments and UTC scheduling
 
@@ -458,7 +458,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-304 — Deliver tenant Admin audit inspection
 
-**Dependencies:** GE-010, GE-104. **Flows:** F15. **Tracking:** Preparatory implementation; issue #38; branch `codex/feature/tenant-audit-inspection-38`, base `cb6a5b4`; PR blocked on GE-104; QA pending. Migration slot `1800000000018` reserved if needed.
+**Dependencies:** GE-010, GE-104. **Flows:** F15. **Tracking:** Preparatory implementation; issue #38; branch `codex/feature/tenant-audit-inspection-38`, base `cb6a5b4`; awaits refreshed integration after GE-202; PR and refreshed QA pending. No migration required.
 
 - [ ] Define tenant-scoped audit list/detail with actor, time, location, subject, action, reason, old/new, and request ID filters in OpenAPI under `audit.read`.
 - [ ] Build filterable audit list and detail with sensitive-field controls, pagination, and local-time display.

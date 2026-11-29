@@ -1,0 +1,225 @@
+import { EntityManager, IsNull } from "typeorm";
+import { VehicleFailure } from "../../../application/vehicle/service";
+import {
+  VehicleInput,
+  normalizeVehicle,
+} from "../../../domain/vehicle/vehicle";
+import { CustomerEntity } from "../orm/customer.entity";
+import { ServiceVisitEntity } from "../orm/service-visit.entity";
+import { VehicleEntity } from "../orm/vehicle.entity";
+import { VehicleCustomerEntity } from "../orm/vehicle-customer.entity";
+import { VisitHandoverEntity } from "../orm/visit-handover.entity";
+import { getVerifiedRepository } from "../orm/tenant-scope";
+import {
+  lockTenantAdministration,
+  permissionAllowed,
+  permissionWriteContext,
+} from "../permissions/orm-permission-security";
+
+export class VehicleRepository {
+  constructor(
+    private readonly manager: EntityManager,
+    private readonly location: string,
+  ) {}
+  private vehicles() {
+    return getVerifiedRepository(this.manager, VehicleEntity);
+  }
+  private links() {
+    return getVerifiedRepository(this.manager, VehicleCustomerEntity);
+  }
+  private async readPermission() {
+    if (!(await permissionAllowed(this.manager, "vehicle.read")))
+      throw new VehicleFailure("forbidden", "Permission denied");
+  }
+  private async writePermission(key: "vehicle.create" | "vehicle.update_open") {
+    const context = await permissionWriteContext(this.manager);
+    await lockTenantAdministration(this.manager, context.tenant);
+    if (!(await permissionAllowed(this.manager, key, this.location)))
+      throw new VehicleFailure("forbidden", "Permission denied");
+    return context;
+  }
+  private async customer(id: string) {
+    const customer = await getVerifiedRepository(
+      this.manager,
+      CustomerEntity,
+    ).findOneBy({ id, deletedAt: IsNull() });
+    if (!customer) throw new VehicleFailure("not_found", "Customer not found");
+  }
+  private async locked(id: string, version: string) {
+    // GE-206/209 delivery must lock this vehicle row first, before locking the
+    // visit or inserting pickup, and hold that lock through commit. After any
+    // lock wait it must recheck visit state and vehicle/customer invariants.
+    // Otherwise a concurrent pickup can commit after our delivered check.
+    const vehicle = await this.vehicles().findOne({
+      where: { id, deletedAt: IsNull() },
+      lock: { mode: "pessimistic_write" },
+    });
+    if (!vehicle) throw new VehicleFailure("not_found", "Vehicle not found");
+    if (vehicle.version !== version)
+      throw new VehicleFailure("conflict", "Version conflict");
+    if (await this.isDelivered(id))
+      throw new VehicleFailure(
+        "conflict",
+        "Delivered vehicle requires amendment",
+      );
+    return vehicle;
+  }
+  private isDelivered(id: string) {
+    return getVerifiedRepository(this.manager, ServiceVisitEntity)
+      .createQueryBuilder("visit")
+      .innerJoin(
+        VisitHandoverEntity,
+        "handover",
+        "handover.tenantId = visit.tenantId AND handover.visitId = visit.id AND handover.kind = :kind",
+        { kind: "pickup" },
+      )
+      .where("visit.vehicleId = :id", { id })
+      .getExists();
+  }
+  async list(search: string, limit: number, offset: number) {
+    await this.readPermission();
+    const query = getVerifiedRepository(this.manager, VehicleEntity)
+      .createQueryBuilder("vehicle")
+      .where("vehicle.deletedAt IS NULL");
+    if (search.trim()) {
+      const escaped = search.trim().replace(/[\\%_]/g, "\\$&");
+      const vin = search.replace(/\s/g, "").replace(/[\\%_]/g, "\\$&");
+      query.andWhere(
+        "(vehicle.plate ILIKE :search ESCAPE '\\' OR regexp_replace(vehicle.vin, '[[:space:]]', '', 'g') ILIKE :vin ESCAPE '\\')",
+        { search: `%${escaped}%`, vin: `%${vin}%` },
+      );
+    }
+    return (
+      await query
+        .orderBy("vehicle.id", "ASC")
+        .take(limit)
+        .skip(offset)
+        .getMany()
+    ).map(publicVehicle);
+  }
+  async detail(id: string) {
+    await this.readPermission();
+    const vehicle = await this.vehicles().findOneBy({
+      id,
+      deletedAt: IsNull(),
+    });
+    if (!vehicle) throw new VehicleFailure("not_found", "Vehicle not found");
+    const links = await getVerifiedRepository(
+      this.manager,
+      VehicleCustomerEntity,
+    )
+      .createQueryBuilder("link")
+      .where("link.vehicleId = :id", { id })
+      .addSelect(
+        `to_char(link.validFrom AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+        "valid_from_utc",
+      )
+      .addSelect(
+        `to_char(link.validTo AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+        "valid_to_utc",
+      )
+      .orderBy("link.validFrom", "DESC")
+      .addOrderBy("link.id", "DESC")
+      .getRawAndEntities<{
+        valid_from_utc: string;
+        valid_to_utc: string | null;
+      }>();
+    return {
+      ...publicVehicle(vehicle),
+      delivered: await this.isDelivered(id),
+      associations: links.entities.map((link, index) => ({
+        id: link.id,
+        customerId: link.customerId,
+        validFrom: links.raw[index].valid_from_utc,
+        validTo: links.raw[index].valid_to_utc,
+      })),
+    };
+  }
+  async create(input: VehicleInput, customerId: string) {
+    const value = normalizeVehicle(input);
+    const context = await this.writePermission("vehicle.create");
+    await this.customer(customerId);
+    const repo = this.vehicles();
+    const vehicle = await repo.save(
+      repo.create({
+        ...value,
+        normalizedPlate: value.plate.toUpperCase(),
+        tenantId: context.tenant,
+        createdAt: context.eventTime,
+        createdBy: context.actor,
+      }),
+    );
+    const links = this.links();
+    await links.save(
+      links.create({
+        tenantId: context.tenant,
+        vehicleId: vehicle.id,
+        customerId,
+        validFrom: context.eventTime,
+        createdAt: context.eventTime,
+        createdBy: context.actor,
+      }),
+    );
+    return publicVehicle(vehicle);
+  }
+  async update(id: string, version: string, input: VehicleInput) {
+    const value = normalizeVehicle(input);
+    const context = await this.writePermission("vehicle.update_open");
+    const vehicle = await this.locked(id, version);
+    Object.assign(vehicle, value, {
+      normalizedPlate: value.plate.toUpperCase(),
+      version: (BigInt(vehicle.version) + 1n).toString(),
+      updatedAt: context.eventTime,
+      updatedBy: context.actor,
+    });
+    return publicVehicle(await this.vehicles().save(vehicle));
+  }
+  async associate(id: string, version: string, customerId: string) {
+    const context = await this.writePermission("vehicle.update_open");
+    const vehicle = await this.locked(id, version);
+    await this.customer(customerId);
+    const links = this.links();
+    const current = await links.findOneBy({ vehicleId: id, validTo: IsNull() });
+    if (current?.customerId === customerId)
+      throw new VehicleFailure("conflict", "Customer already current");
+    if (current) {
+      if (context.eventTime.getTime() <= current.validFrom.getTime())
+        throw new VehicleFailure(
+          "conflict",
+          "Association time must advance; retry",
+        );
+      current.validTo = context.eventTime;
+      current.updatedAt = context.eventTime;
+      current.updatedBy = context.actor;
+      current.version = (BigInt(current.version) + 1n).toString();
+      await links.save(current);
+    }
+    await links.save(
+      links.create({
+        tenantId: context.tenant,
+        vehicleId: id,
+        customerId,
+        validFrom: context.eventTime,
+        createdAt: context.eventTime,
+        createdBy: context.actor,
+      }),
+    );
+    vehicle.version = (BigInt(vehicle.version) + 1n).toString();
+    vehicle.updatedAt = context.eventTime;
+    vehicle.updatedBy = context.actor;
+    return publicVehicle(await this.vehicles().save(vehicle));
+  }
+}
+
+function publicVehicle(vehicle: VehicleEntity) {
+  return {
+    id: vehicle.id,
+    plate: vehicle.plate,
+    plateCountry: vehicle.plateCountry,
+    vin: vehicle.vin,
+    make: vehicle.make,
+    model: vehicle.model,
+    status: vehicle.status,
+    version: vehicle.version,
+  };
+}

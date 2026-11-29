@@ -4,19 +4,29 @@ import '../ui_service/shell_controller.dart';
 import '../ui_service/tenant_administration_controller.dart';
 
 class ActiveContextHeader extends StatelessWidget {
-  const ActiveContextHeader(
-      {super.key, required this.tenant, required this.location});
+  const ActiveContextHeader({
+    super.key,
+    required this.tenant,
+    required this.location,
+  });
   final String tenant;
   final String location;
 
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Tenant: $tenant', maxLines: 1, overflow: TextOverflow.ellipsis),
-          Text('Location: $location',
-              maxLines: 1, overflow: TextOverflow.ellipsis),
-        ]),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Tenant: $tenant',
+                maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(
+              'Location: $location',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
       );
 }
 
@@ -31,6 +41,7 @@ class Shell extends StatelessWidget {
     this.onSignOut,
     this.showTemplates = false,
     this.administration,
+    this.showVehicles = false,
   });
   final ShellController controller;
   final Widget? content;
@@ -40,6 +51,7 @@ class Shell extends StatelessWidget {
   final VoidCallback? onSignOut;
   final bool showTemplates;
   final TenantAdministrationController? administration;
+  final bool showVehicles;
 
   bool _allows(String key) => administration?.allows(key) ?? true;
 
@@ -123,6 +135,12 @@ class Shell extends StatelessWidget {
                                 onPressed: () =>
                                     Navigator.pushNamed(context, '/customers'),
                                 child: const Text('Customers'),
+                              ),
+                            if (showVehicles && _allows('vehicle.read'))
+                              TextButton(
+                                onPressed: () =>
+                                    Navigator.pushNamed(context, '/vehicles'),
+                                child: const Text('Vehicles'),
                               ),
                             if (showTemplates && _allows('template.manage'))
                               TextButton(

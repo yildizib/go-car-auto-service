@@ -33,6 +33,9 @@ import 'ui_service/customer_controller.dart';
 import 'facade/tenant_administration_facade.dart';
 import 'service/tenant_administration_service.dart';
 import 'ui_service/tenant_administration_controller.dart';
+import 'facade/vehicle_facade.dart';
+import 'service/vehicle_service.dart';
+import 'ui_service/vehicle_controller.dart';
 
 // There is no identity integration yet; never invent an authenticated session.
 class UnavailableSession implements SessionFacade {
@@ -81,6 +84,7 @@ void startApp({required bool platform}) {
   StaffContextController? staffContext;
   TenantUsersControllerFactory? tenantUsers;
   CustomerController? customers;
+  VehicleController? vehicles;
   TemplateController? templates;
   TenantAdministrationController? administration;
   if (!platform) {
@@ -111,6 +115,11 @@ void startApp({required bool platform}) {
         CustomerService(CustomerFacade(facade, transport)),
         staffContext,
       );
+      vehicles = VehicleController(
+        VehicleService(VehicleFacade(facade, transport)),
+        CustomerService(CustomerFacade(facade, transport)),
+        staffContext,
+      );
       templates = TemplateController(
         TemplateService(TemplateFacade(facade, transport)),
         staffContext,
@@ -132,6 +141,7 @@ void startApp({required bool platform}) {
       staffContext: staffContext,
       tenantUsers: tenantUsers,
       customers: customers,
+      vehicles: vehicles,
       templates: templates,
       administration: administration,
     ),
