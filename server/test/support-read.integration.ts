@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { Pool } from "pg";
+import { Pool, PoolClient } from "pg";
 import { execFileSync } from "node:child_process";
+import { DEFAULT_ROLE_GRANTS } from "../src/domain/permissions/catalog";
 import { hashToken, newToken } from "../src/domain/platform-auth/crypto";
 import { provisionSupportRole } from "../src/adapters/persistence/provision-support-role";
 import { createSupportSource } from "../src/adapters/persistence/orm/runtime-sources";
@@ -38,7 +39,10 @@ describe("restricted audited support capability", () => {
     login.username = role;
     login.password = password;
     login.searchParams.set("options", `-c search_path=${f.schema}`);
-    pool = new Pool({ connectionString: login.toString() });
+    pool = new Pool({
+      connectionString: login.toString(),
+      application_name: role,
+    });
     system = (
       await f.owner.query("SELECT id FROM actor WHERE system_key='system'")
     )[0].id;
@@ -309,6 +313,316 @@ describe("restricted audited support capability", () => {
         "UPDATE support_session SET ended_at=NULL WHERE id=$1",
         [support],
       );
+    }
+  });
+
+  it("serializes administrator-first changes and rejects stale support proofs", async () => {
+    const scenarios = [
+      "inactive",
+      "rotate",
+      "revoke",
+      "end",
+      "expire",
+    ] as const;
+    for (const scenario of scenarios) {
+      const requestId = randomUUID();
+      await f.owner.startTransaction();
+      let pending: Promise<unknown> | undefined;
+      try {
+        await f.owner.query("SET LOCAL lock_timeout='2s'");
+        await f.owner.query(
+          "SELECT id FROM platform_admin WHERE id=$1 FOR UPDATE",
+          [admin],
+        );
+        pending = pool.query(sql, [token, support, requestId, new Date()]);
+        const rejected = expect(pending).rejects.toThrow();
+        let waiting = false;
+        for (let i = 0; i < 100 && !waiting; i++) {
+          await f.owner.query("SELECT pg_stat_clear_snapshot()");
+          const [row] = await f.owner.query(
+            "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE application_name=$1 AND wait_event_type='Lock') AS waiting",
+            [role],
+          );
+          waiting = row.waiting;
+          if (!waiting) await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        expect(waiting).toBe(true);
+        if (scenario === "inactive")
+          await f.owner.query(
+            "UPDATE platform_admin SET status='inactive' WHERE id=$1",
+            [admin],
+          );
+        if (scenario === "rotate")
+          await f.owner.query(
+            "UPDATE platform_session SET access_token_hash=$2 WHERE id=$1",
+            [session, hashToken(newToken())],
+          );
+        if (scenario === "revoke")
+          await f.owner.query(
+            "UPDATE platform_session SET revoked_at=clock_timestamp() WHERE id=$1",
+            [session],
+          );
+        if (scenario === "end")
+          await f.owner.query(
+            "UPDATE support_session SET ended_at=clock_timestamp() WHERE id=$1",
+            [support],
+          );
+        if (scenario === "expire")
+          await f.owner.query(
+            "UPDATE support_session SET expires_at=clock_timestamp()-interval '1 second' WHERE id=$1",
+            [support],
+          );
+        await f.owner.commitTransaction();
+        await rejected;
+        expect(
+          await f.owner.query(
+            "SELECT id FROM audit_event WHERE request_id=$1",
+            [requestId],
+          ),
+        ).toHaveLength(0);
+      } finally {
+        if (f.owner.isTransactionActive) await f.owner.rollbackTransaction();
+        if (pending) await pending.catch(() => {});
+        await f.owner.query(
+          "UPDATE platform_admin SET status='active' WHERE id=$1",
+          [admin],
+        );
+        await f.owner.query(
+          "UPDATE platform_session SET access_token_hash=$2,revoked_at=NULL WHERE id=$1",
+          [session, hashToken(token)],
+        );
+        await f.owner.query(
+          "UPDATE support_session SET ended_at=NULL,expires_at=clock_timestamp()+interval '1 hour' WHERE id=$1",
+          [support],
+        );
+      }
+    }
+  });
+
+  it("keeps the audit event invisible to other transactions until support read commit", async () => {
+    const client = await pool.connect();
+    const requestId = randomUUID();
+    try {
+      await client.query("BEGIN");
+      await client.query(sql, [token, support, requestId, new Date()]);
+      expect(
+        await f.owner.query("SELECT id FROM audit_event WHERE request_id=$1", [
+          requestId,
+        ]),
+      ).toHaveLength(0);
+      await client.query("COMMIT");
+      expect(
+        await f.owner.query("SELECT id FROM audit_event WHERE request_id=$1", [
+          requestId,
+        ]),
+      ).toHaveLength(1);
+    } finally {
+      await client.query("ROLLBACK").catch(() => undefined);
+      client.release();
+    }
+  });
+
+  it("upgrades GE-021 in place while retaining restricted function grants", async () => {
+    const suffix = randomBytes(5).toString("hex"),
+      schema = `ge022_upgrade_${suffix}`,
+      upgradeRole = `ge022u_${suffix}`;
+    await f.owner.query(`CREATE SCHEMA ${schema}`);
+    const env = {
+      ...process.env,
+      DATABASE_URL: process.env.TEST_DATABASE_URL!,
+      PGOPTIONS: `-c search_path=${schema}`,
+      TEST_MIGRATION_TARGET: "1800000000011",
+    };
+    const ownerUrl = new URL(process.env.TEST_DATABASE_URL!);
+    ownerUrl.searchParams.set("options", `-c search_path=${schema}`);
+    try {
+      execFileSync(
+        process.execPath,
+        [
+          "node_modules/typeorm/cli.js",
+          "migration:run",
+          "-d",
+          "test/historical-data-source.cjs",
+        ],
+        { env, stdio: "pipe" },
+      );
+      await provisionSupportRole(
+        ownerUrl.toString(),
+        upgradeRole,
+        password,
+        ["tenant", "staff", "platform", "worker"],
+        ["tenant-secret", "staff-secret", "platform-secret", "worker-secret"],
+      );
+      const prior = new Pool({ connectionString: ownerUrl.toString() });
+      const candidateToken = newToken();
+      let tenantId: string, supportId: string, platformActor: string;
+      let client: PoolClient | undefined;
+      try {
+        client = await prior.connect();
+        const systemId = (
+          await client.query("SELECT id FROM actor WHERE system_key='system'")
+        ).rows[0].id as string;
+        const at = new Date();
+        await client.query("BEGIN");
+        await client.query(
+          "SELECT set_config('app.actor_id',$1,true),set_config('app.request_id',$2,true),set_config('app.event_time',$3,true),set_config('app.action','fixture',true),set_config('app.tenant_id','',true)",
+          [systemId, randomUUID(), at.toISOString()],
+        );
+        tenantId = (
+          await client.query(
+            "INSERT INTO tenant(name,status,default_locale,created_at,created_by) VALUES ('Upgrade tenant','active','en',$1,$2) RETURNING id",
+            [at, systemId],
+          )
+        ).rows[0].id as string;
+        await client.query("SELECT set_config('app.tenant_id',$1,true)", [
+          tenantId,
+        ]);
+        const userId = (
+          await client.query(
+            "INSERT INTO app_user(login_name,password_hash,must_change_password,status,created_at,created_by) VALUES ('upgrade-user','hash',false,'active',$1,$2) RETURNING id",
+            [at, systemId],
+          )
+        ).rows[0].id as string;
+        const memberId = (
+          await client.query(
+            "INSERT INTO tenant_membership(tenant_id,user_id,display_name,status,created_at,created_by) VALUES ($1,$2,'Admin','active',$3,$4) RETURNING id",
+            [tenantId, userId, at, systemId],
+          )
+        ).rows[0].id as string;
+        const roleId = (
+          await client.query(
+            "INSERT INTO tenant_role(tenant_id,name,protected_admin,status,created_at,created_by) VALUES ($1,'Tenant Admin',true,'active',$2,$3) RETURNING id",
+            [tenantId, at, systemId],
+          )
+        ).rows[0].id as string;
+        for (const key of DEFAULT_ROLE_GRANTS["Tenant Admin"])
+          await client.query(
+            "INSERT INTO role_permission(tenant_id,role_id,permission_key,created_at,created_by) VALUES ($1,$2,$3,$4,$5)",
+            [tenantId, roleId, key, at, systemId],
+          );
+        await client.query(
+          "INSERT INTO membership_role(tenant_id,membership_id,role_id,created_at,created_by) VALUES ($1,$2,$3,$4,$5)",
+          [tenantId, memberId, roleId, at, systemId],
+        );
+        await client.query("SELECT set_config('app.tenant_id','',true)");
+        const platformId = (
+          await client.query(
+            "INSERT INTO platform_admin(login_name,password_hash,status,created_at,created_by) VALUES ('upgrade-platform','hash','active',$1,$2) RETURNING id",
+            [at, systemId],
+          )
+        ).rows[0].id as string;
+        platformActor = (
+          await client.query(
+            "INSERT INTO actor(kind,platform_admin_id,created_at) VALUES ('platform_admin',$1,$2) RETURNING id",
+            [platformId, at],
+          )
+        ).rows[0].id as string;
+        await client.query(
+          "INSERT INTO platform_session(platform_admin_id,refresh_token_hash,access_token_hash,access_expires_at,expires_at,created_at,created_by) VALUES ($1,'upgrade-refresh',$2,clock_timestamp()+interval '1 hour',clock_timestamp()+interval '2 hours',$3,$4)",
+          [platformId, hashToken(candidateToken), at, systemId],
+        );
+        await client.query("SELECT set_config('app.tenant_id',$1,true)", [
+          tenantId,
+        ]);
+        supportId = (
+          await client.query(
+            "INSERT INTO support_session(tenant_id,platform_admin_id,reason,expires_at,created_at,created_by) VALUES ($1,$2,'upgrade proof',clock_timestamp()+interval '1 hour',$3,$4) RETURNING id",
+            [tenantId, platformId, at, systemId],
+          )
+        ).rows[0].id as string;
+        await client.query("COMMIT");
+      } catch (error) {
+        if (client) await client.query("ROLLBACK").catch(() => undefined);
+        throw error;
+      } finally {
+        client?.release();
+        await prior.end();
+      }
+      const acl = () =>
+        f.owner.query(
+          "SELECT p.proowner::regrole::text AS owner,p.proacl::text AS acl,p.oid::text AS oid FROM pg_proc p WHERE p.oid=$1::regprocedure",
+          [`${schema}.support_tenant_summary(text,bigint,uuid,timestamptz)`],
+        );
+      const before = await acl();
+      execFileSync(
+        process.execPath,
+        [
+          "node_modules/typeorm/cli.js",
+          "migration:run",
+          "-d",
+          "dist/adapters/persistence/data-source.js",
+        ],
+        { env, stdio: "pipe" },
+      );
+      expect(await acl()).toEqual(before);
+      const login = new URL(ownerUrl);
+      login.username = upgradeRole;
+      login.password = password;
+      const restricted = new Pool({ connectionString: login.toString() });
+      try {
+        await expect(
+          restricted.query("SELECT * FROM platform_session"),
+        ).rejects.toThrow();
+        await expect(
+          restricted.query(sql, [newToken(), "1", randomUUID(), new Date()]),
+        ).rejects.toThrow("Support session unavailable");
+        const requestId = randomUUID();
+        const eventTime = new Date();
+        const result = await restricted.query(sql, [
+          candidateToken,
+          supportId,
+          requestId,
+          eventTime,
+        ]);
+        expect(result.rows).toEqual([
+          {
+            id: tenantId,
+            name: "Upgrade tenant",
+            status: "active",
+            default_locale: "en",
+          },
+        ]);
+        const events = await f.owner.query(
+          `SELECT tenant_id,support_session_id,action,subject_type,subject_id,reason,actor_name_snapshot,request_id,created_at,created_by FROM ${schema}.audit_event WHERE request_id=$1`,
+          [requestId],
+        );
+        expect(events).toEqual([
+          {
+            tenant_id: tenantId,
+            support_session_id: supportId,
+            action: "support.read",
+            subject_type: "tenant",
+            subject_id: tenantId,
+            reason: "upgrade proof",
+            actor_name_snapshot: "upgrade-platform",
+            request_id: requestId,
+            created_at: eventTime,
+            created_by: platformActor,
+          },
+        ]);
+        expect(
+          (
+            await restricted.query(
+              "SELECT has_function_privilege(current_user,$1::regprocedure,'EXECUTE') AS allowed",
+              [
+                `${schema}.support_tenant_summary(text,bigint,uuid,timestamptz)`,
+              ],
+            )
+          ).rows[0].allowed,
+        ).toBe(true);
+      } finally {
+        await restricted.end();
+      }
+    } finally {
+      const exists = await f.owner.query(
+        "SELECT 1 FROM pg_roles WHERE rolname=$1",
+        [upgradeRole],
+      );
+      if (exists.length) {
+        await f.owner.query(`DROP OWNED BY ${upgradeRole}`);
+        await f.owner.query(`DROP ROLE ${upgradeRole}`);
+      }
+      await f.owner.query(`DROP SCHEMA ${schema} CASCADE`);
     }
   });
 

@@ -24,8 +24,7 @@ Migration `1800000000011-SupportReadCapability.ts` adds the fixed
 separately provisioned support role has schema usage and this function's
 execute privilege only; it has no business-table or sequence access. The
 function validates a raw platform access token by hashing it inside PostgreSQL,
-derives the administrator and tenant from the matching rows, and locks platform
-session, administrator, then support session before checking expiry using the
+derives the administrator and tenant from the matching rows, and locks administrator, platform session, then support session before checking expiry using the
 wall clock. The application supplies the audit event time; the function rejects
 non-finite times or times more than five minutes from the post-lock database
 clock. This bounds untrusted timestamp skew and fails closed after an excessive
@@ -36,6 +35,8 @@ return the summary only after a successful commit. The separate support role
 prevents its database credential from reading or changing stored token hashes;
 the platform-auth role retains its existing session-update privileges and is a
 separate trust boundary.
+
+Migration `1800000000012-SupportLockOrder.ts` replaces the function in place, preserving its existing owner and grants while enforcing that order. The preliminary token lookup identifies only the lock target; the locked session must still match the hashed token and administrator. GE-015 waits for GE-022 before wiring this capability.
 
 The fixed function is a PostgreSQL-specific exception: an ordinary RLS-scoped
 repository cannot read the support session or append the privileged audit event
