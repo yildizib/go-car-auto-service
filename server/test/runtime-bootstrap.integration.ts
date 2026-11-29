@@ -296,6 +296,9 @@ describe("scoped ORM runtime bootstrap", () => {
         .expect(401);
       await request(app.getHttpServer()).get("/api/v1/customers").expect(401);
       await request(app.getHttpServer()).get("/api/v1/vehicles").expect(401);
+      await request(app.getHttpServer())
+        .get("/api/v1/appointments")
+        .expect(401);
       await request(app.getHttpServer()).get("/api/v1/templates").expect(401);
       await request(app.getHttpServer()).get("/api/v1/audit").expect(401);
       await request(app.getHttpServer())
