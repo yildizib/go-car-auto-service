@@ -200,7 +200,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-020 — Convert tenant permission and media persistence to scoped TypeORM
 
-**Dependencies:** GE-013, GE-014, GE-017. **Flows:** F4, F5, F9, F14, F17. **Tracking:** Manager review and independent QA passed after refresh onto `a7b7238`; issue #70; branch `codex/feature/permission-media-orm-70`; PR —; PR and merged-commit checks remain pending. Node 22.19.0 LTS/PostgreSQL 16.10 checks passed: format/lint, 42 unit tests (97.08% line, 89.36% branch coverage), all 164 PostgreSQL/HTTP tests, build, zero dependency-audit findings, non-root Docker/Compose startup, readiness and reconciliation smoke, five documentation fixtures and 19 Markdown/23 Mermaid checks. Review corrected the worker race-test hook and strengthened architecture negative fixtures; the corrected 20-test permission/media suite and architecture/unit checks passed independently, and mutation testing proves the post-query source-health guard prevents file deletion. Existing runtime adapters remain in use until GE-015.
+**Dependencies:** GE-013, GE-014, GE-017. **Flows:** F4, F5, F9, F14, F17. **Tracking:** Closed; issue #70; branch `codex/feature/permission-media-orm-70`; PR #80 merged into `develop` (`eac2aed`); merged Server, Client (Android and macOS), and Documentation CI passed; issue #70 closed. Manager review and independent QA passed after refresh onto `a7b7238`. Node 22.19.0 LTS/PostgreSQL 16.10 checks passed: format/lint, 42 unit tests (97.08% line, 89.36% branch coverage), all 164 PostgreSQL/HTTP tests, build, zero dependency-audit findings, non-root Docker/Compose startup, readiness and reconciliation smoke, five documentation fixtures and 19 Markdown/23 Mermaid checks. Review corrected the worker race-test hook and strengthened architecture negative fixtures; the corrected 20-test permission/media suite and architecture/unit checks passed independently, and mutation testing proves the post-query source-health guard prevents file deletion. Existing runtime adapters remain in use until GE-015.
 
 - [x] Implement tenant-scoped TypeORM adapters for grant changes and media catalog CRUD and a separate restricted worker QueryRunner adapter for reconciliation; leave root wiring and shared source registration to GE-015.
 - [x] Preserve composite tenant keys, last-admin and immediate revocation rules, active media filtering, audit/optimistic metadata, advisory lock order, post-lock permission checks, rollback versus ambiguous commit file handling and worker no-table privileges. Keep only justified parameterized SQL exceptions.
@@ -218,11 +218,11 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-022 — Align audited support-read lock order
 
-**Dependencies:** GE-021. **Flows:** F16. **Tracking:** In progress; issue #76; branch `codex/feature/support-lock-order-76`; PR —; evidence pending.
+**Dependencies:** GE-021. **Flows:** F16. **Tracking:** Manager review and independent QA passed after refresh onto verified `eac2aed`; issue #76; branch `codex/feature/support-lock-order-76`; PR —; PR and merged-commit checks remain pending. Node 22.19.0 LTS/PostgreSQL 16.10 checks passed: format/lint, 42 unit tests (97.08% line, 89.36% branch coverage), all 167 PostgreSQL/HTTP tests in one run, build, zero dependency-audit findings, non-root Docker image, isolated Compose migration/readiness, reconciliation and support-role privilege checks, five documentation fixtures and 19 Markdown/23 Mermaid checks.
 
-- [ ] Replace the support-read function through forward-only migration `1800000000012` with administrator, platform-session, then support-session locks; revalidate the token and identity after locking without widening grants.
-- [ ] Verify concurrent account and session changes, post-lock expiry, atomic audit/rollback, restricted-role access and the historical GE-021 upgrade.
-- [ ] Run the server, PostgreSQL, container and documentation gates before manager review; GE-015 waits for this issue.
+- [x] Replace the support-read function through forward-only migration `1800000000012` with administrator, platform-session, then support-session locks; revalidate the token and identity after locking without widening grants.
+- [x] Verify concurrent account and session changes, post-lock expiry, atomic audit/rollback, restricted-role access and the historical GE-021 upgrade.
+- [x] Run the server, PostgreSQL, container and documentation gates before manager review; GE-015 waits for this issue.
 
 ### GE-015 — Integrate scoped TypeORM adapters and remove legacy CRUD
 
