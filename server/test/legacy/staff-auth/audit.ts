@@ -1,5 +1,5 @@
 import { Pool } from "pg";
-import { StaffAuthAudit } from "../../../ports/staff-auth/store";
+import { StaffAuthAudit } from "../../../src/ports/staff-auth/store";
 
 // Caller is the trusted auth service; actor IDs never come from HTTP payloads.
 export class PgStaffAuthAudit implements StaffAuthAudit {

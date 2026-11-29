@@ -4,7 +4,7 @@ import {
   StaffAuthTransaction,
   StaffSession,
   StaffUser,
-} from "../../../ports/staff-auth/store";
+} from "../../../src/ports/staff-auth/store";
 
 function user(row: Record<string, unknown>): StaffUser {
   return {

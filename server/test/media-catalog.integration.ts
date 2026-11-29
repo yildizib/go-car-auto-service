@@ -4,12 +4,13 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdtemp, readdir, rm, utimes } from "node:fs/promises";
 import { join } from "node:path";
 import { Pool } from "pg";
+import { DataSource } from "typeorm";
 import { SharpMediaValidator } from "../src/adapters/media/sharp-media-validator";
 import { PrivateFilesystem } from "../src/adapters/persistence/media/private-filesystem";
-import { PostgresMediaCatalog } from "../src/adapters/persistence/media/postgres-media-catalog";
-import { PostgresMediaWorker } from "../src/adapters/persistence/media/postgres-media-worker";
-import { setGrant } from "../src/adapters/persistence/permissions/permission-repository";
-import { withTenantTransaction } from "../src/adapters/persistence/tenant-transaction";
+import { PostgresMediaCatalog } from "./legacy/media/postgres-media-catalog";
+import { OrmMediaWorker } from "../src/adapters/persistence/media/orm-media-worker";
+import { setGrant } from "./legacy/permissions/permission-repository";
+import { withTenantTransaction } from "./legacy/tenant-transaction";
 import {
   MediaReconciler,
   MediaService,
@@ -32,13 +33,13 @@ const auth: MediaAuthorizer = {
 describe("PostgreSQL media catalog and restricted reconciliation worker", () => {
   let fixture: TwoTenantFixture;
   let secondPool: Pool;
-  let workerPool: Pool;
+  let workerDb: DataSource;
   let root: string;
   let firstStorage: PrivateFilesystem;
   let secondStorage: PrivateFilesystem;
   let first: PostgresMediaCatalog;
   let second: PostgresMediaCatalog;
-  let worker: PostgresMediaWorker;
+  let worker: OrmMediaWorker;
   const suffix = randomBytes(8).toString("hex");
   const secondRole = `ge302_tenant_${suffix}`;
   const workerRole = `ge302_worker_${suffix}`;
@@ -127,13 +128,17 @@ describe("PostgreSQL media catalog and restricted reconciliation worker", () => 
     const workerUrl = new URL(url);
     workerUrl.username = workerRole;
     workerUrl.password = workerPassword;
-    workerPool = new Pool({
-      connectionString: workerUrl.toString(),
-      options: `-c search_path=${fixture.schema}`,
-      max: 2,
-      application_name: workerRole,
+    workerDb = new DataSource({
+      type: "postgres",
+      url: workerUrl.toString(),
+      extra: {
+        options: `-c search_path=${fixture.schema}`,
+        max: 2,
+        application_name: workerRole,
+      },
     });
-    worker = new PostgresMediaWorker(workerPool);
+    await workerDb.initialize();
+    worker = new OrmMediaWorker({ role: "worker", dataSource: workerDb });
     first = new PostgresMediaCatalog(fixture.pool, {
       tenantId: fixture.a.id,
       actorId: fixture.a.actor,
@@ -150,7 +155,7 @@ describe("PostgreSQL media catalog and restricted reconciliation worker", () => 
 
   afterAll(async () => {
     if (secondPool) await secondPool.end();
-    if (workerPool) await workerPool.end();
+    if (workerDb?.isInitialized) await workerDb.destroy();
     if (fixture) {
       if (secondRoleCreated)
         await fixture.owner.query(`DROP OWNED BY ${secondRole}`);
@@ -257,6 +262,7 @@ describe("PostgreSQL media catalog and restricted reconciliation worker", () => 
         env: {
           ...process.env,
           MEDIA_WORKER_DATABASE_URL: connection,
+          MEDIA_WORKER_DB_ROLE: workerRole,
           MEDIA_ROOT: root,
           PGOPTIONS: `-c search_path=${fixture.schema}`,
         },
@@ -294,6 +300,7 @@ describe("PostgreSQL media catalog and restricted reconciliation worker", () => 
         env: {
           ...process.env,
           MEDIA_WORKER_DATABASE_URL: workerUrl.toString(),
+          MEDIA_WORKER_DB_ROLE: workerRole,
           MEDIA_ROOT: root,
           PGOPTIONS: `-c search_path=${fixture.schema}`,
         },
@@ -329,9 +336,7 @@ describe("PostgreSQL media catalog and restricted reconciliation worker", () => 
     await expect(
       b.download("untrusted", fixture.b.id, assetB.id),
     ).rejects.toThrow("denied");
-    await expect(
-      workerPool.query("SELECT * FROM media_asset"),
-    ).rejects.toThrow();
+    await expect(workerDb.query("SELECT * FROM media_asset")).rejects.toThrow();
     const recordA = (await first.findById(fixture.a.id, assetA.id))!;
     const recordB = (await second.findById(fixture.b.id, assetB.id))!;
     // A separate process with its own adapter reads the same private mount.
@@ -381,10 +386,23 @@ describe("PostgreSQL media catalog and restricted reconciliation worker", () => 
     expect((await readdir(root)).sort()).toEqual(
       [recordA.storageKey, recordB.storageKey].sort(),
     );
-    const unsafe = new PostgresMediaWorker(fixture.pool);
-    await expect(
-      unsafe.withKeyLock(recordA.storageKey, async () => true),
-    ).rejects.toThrow("unavailable");
+    const ownerSource = new DataSource({
+      type: "postgres",
+      url: process.env.TEST_DATABASE_URL,
+      extra: { options: `-c search_path=${fixture.schema}` },
+    });
+    await ownerSource.initialize();
+    try {
+      const unsafe = new OrmMediaWorker({
+        role: "worker",
+        dataSource: ownerSource,
+      });
+      await expect(
+        unsafe.withKeyLock(recordA.storageKey, async () => true),
+      ).rejects.toThrow("unavailable");
+    } finally {
+      await ownerSource.destroy();
+    }
     const denied = new PostgresMediaCatalog(fixture.pool, {
       tenantId: fixture.a.id,
       actorId: fixture.a.readerActor,

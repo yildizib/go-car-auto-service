@@ -7,7 +7,7 @@ import {
 import { ScopedDataSource } from "../orm/runtime-sources";
 import { getVerifiedRepository } from "../orm/tenant-scope";
 import { MediaAssetEntity } from "../orm/work-media.entity";
-import { TenantContext } from "../tenant-transaction";
+import { TenantContext } from "../../../ports/tenant-context";
 import { keyPattern } from "./media-lock";
 import {
   lockMediaKey,

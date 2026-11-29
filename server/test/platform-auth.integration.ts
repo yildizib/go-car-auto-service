@@ -10,8 +10,8 @@ import {
   hashToken,
 } from "../src/domain/platform-auth/crypto";
 import { totp } from "../src/domain/platform-auth/totp";
-import { PostgresPlatformAuth } from "../src/adapters/persistence/platform-auth/platform-auth";
-import { PlatformIpLimiter } from "../src/adapters/persistence/platform-auth/platform-ip-limiter";
+import { PostgresPlatformAuth } from "./legacy/platform-auth/platform-auth";
+import { PlatformIpLimiter } from "./legacy/platform-auth/platform-ip-limiter";
 import { provisionPlatformAuthRole } from "../src/adapters/persistence/platform-auth/provision-platform-auth-role";
 
 describe("platform authentication with PostgreSQL", () => {

@@ -1,3 +1,4 @@
+// Historical migration test contract; excluded from production.
 export interface PlatformAuthorizer {
   authorize(
     action: "global_admin.tenant.inspect",

@@ -32,6 +32,22 @@ export interface PlatformConfig {
   rateKey: Buffer;
   trustedProxies: string;
 }
+
+export type RuntimeDatabaseConfig = {
+  databaseUrl: string;
+  role: string;
+};
+
+export interface RuntimeConfig {
+  port: number;
+  tenant: RuntimeDatabaseConfig;
+  staff: RuntimeDatabaseConfig;
+  platform: RuntimeDatabaseConfig;
+  support: RuntimeDatabaseConfig;
+  platformMfaKey: Buffer;
+  platformRateKey: Buffer;
+  trustedProxies: string;
+}
 export function readPlatformConfig(
   env: NodeJS.ProcessEnv,
   tenantUrl: string,
@@ -73,5 +89,73 @@ export function readPlatformConfig(
     mfaKey,
     rateKey,
     trustedProxies: env.PLATFORM_TRUSTED_PROXIES ?? "",
+  };
+}
+
+function runtimeDatabase(
+  env: NodeJS.ProcessEnv,
+  name: string,
+  expectedRoleName?: string,
+): RuntimeDatabaseConfig {
+  const databaseUrl = env[name];
+  if (!databaseUrl) throw new Error(`${name} is required`);
+  readConfig({ DATABASE_URL: databaseUrl });
+  const parsed = new URL(databaseUrl);
+  if (
+    ["user", "username", "password"].some((name) =>
+      parsed.searchParams.has(name),
+    )
+  )
+    throw new Error(`${name} must not override URL credentials`);
+  const role = decodeURIComponent(parsed.username);
+  const password = decodeURIComponent(parsed.password);
+  if (!role || !password)
+    throw new Error(`${name} requires database credentials`);
+  if (
+    expectedRoleName &&
+    (!/^[a-z][a-z0-9_]{0,62}$/.test(expectedRoleName) ||
+      role !== expectedRoleName)
+  )
+    throw new Error(`${name} role does not match its configured role name`);
+  return { databaseUrl, role };
+}
+
+// API runtime roles are configured independently from migration and worker
+// credentials. The reconciliation CLI owns its worker source lifecycle.
+export function readRuntimeConfig(env: NodeJS.ProcessEnv): RuntimeConfig {
+  const base = readConfig(env);
+  const tenant = runtimeDatabase(env, "DATABASE_URL");
+  const staff = runtimeDatabase(env, "STAFF_AUTH_DATABASE_URL");
+  const platform = runtimeDatabase(env, "PLATFORM_AUTH_DATABASE_URL");
+  if (!env.SUPPORT_DB_ROLE) throw new Error("SUPPORT_DB_ROLE is required");
+  const support = runtimeDatabase(
+    env,
+    "SUPPORT_DATABASE_URL",
+    env.SUPPORT_DB_ROLE,
+  );
+  const platformConfig = readPlatformConfig(
+    env,
+    tenant.databaseUrl,
+    staff.databaseUrl,
+  );
+  if (
+    platform.role !== platformConfig.role ||
+    new Set([tenant.role, staff.role, platform.role, support.role]).size !== 4
+  )
+    throw new Error("Runtime database roles must be distinct");
+  const passwords = [tenant, staff, platform, support].map(({ databaseUrl }) =>
+    decodeURIComponent(new URL(databaseUrl).password),
+  );
+  if (new Set(passwords).size !== passwords.length)
+    throw new Error("Runtime database credentials must be distinct");
+  return {
+    port: base.port,
+    tenant,
+    staff,
+    platform,
+    support,
+    platformMfaKey: platformConfig.mfaKey,
+    platformRateKey: platformConfig.rateKey,
+    trustedProxies: platformConfig.trustedProxies,
   };
 }

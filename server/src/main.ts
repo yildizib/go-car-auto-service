@@ -1,73 +1,144 @@
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
+import { randomUUID } from "node:crypto";
 import { AppModule } from "./app.module";
 import { configureApp } from "./app";
-import { readConfig, readPlatformConfig } from "./config";
-import { createPool } from "./adapters/persistence/create-pool";
-import { PgStaffAuthStore } from "./adapters/persistence/staff-auth/store";
-import { PgStaffAuthAudit } from "./adapters/persistence/staff-auth/audit";
+import { readRuntimeConfig } from "./config";
+import {
+  createRuntimeSources,
+  createSupportSource,
+  ScopedDataSource,
+} from "./adapters/persistence/orm/runtime-sources";
+import {
+  OrmStaffAuthAudit,
+  OrmStaffAuthStore,
+} from "./adapters/persistence/staff-auth/orm-store";
 import { StaffAuthService } from "./application/staff-auth/service";
-async function bootstrap() {
-  const config = readConfig(process.env);
-  const authUrl = process.env.STAFF_AUTH_DATABASE_URL;
-  if (!authUrl) throw new Error("STAFF_AUTH_DATABASE_URL is required");
-  readConfig({ DATABASE_URL: authUrl });
-  const tenantRole = new URL(config.databaseUrl).username;
-  const staffRole = new URL(authUrl).username;
-  if (!staffRole || staffRole === tenantRole)
-    throw new Error("Staff auth requires a distinct database role");
-  const platform = readPlatformConfig(process.env, config.databaseUrl, authUrl);
-  const authPool = createPool(authUrl);
-  const platformPool = createPool(platform.databaseUrl);
+import { ActorEntity } from "./adapters/persistence/orm/actor.entity";
+import {
+  staffRepository,
+  withStaffTransaction,
+} from "./adapters/persistence/staff-auth/orm-scope";
+import { PlatformAuth } from "./application/platform-auth/platform-auth";
+import { OrmPlatformAuth } from "./adapters/persistence/platform-auth/orm-platform-auth";
+import { OrmPlatformIpLimiter } from "./adapters/persistence/platform-auth/orm-platform-ip-limiter";
+import { OrmSupportRead } from "./adapters/persistence/support-read/orm-support-read";
+import { withPlatformScope } from "./adapters/persistence/platform-auth/orm-platform-scope";
+
+async function systemActor(
+  source: ScopedDataSource<"staff">,
+  role: string,
+): Promise<string> {
+  return withStaffTransaction(source, role, async (manager) => {
+    const actor = await staffRepository(manager, ActorEntity).findOne({
+      select: { id: true },
+      where: { kind: "system", systemKey: "system" },
+    });
+    if (!actor) throw new Error("System audit actor is unavailable");
+    return actor.id;
+  });
+}
+
+async function platformSystemActor(
+  source: ScopedDataSource<"platform">,
+  role: string,
+): Promise<void> {
+  await withPlatformScope(
+    source,
+    role,
+    randomUUID(),
+    "platform.runtime.bootstrap",
+    () => new Date(),
+    async () => undefined,
+  );
+}
+
+async function destroySources(
+  sources: Array<ScopedDataSource<"tenant" | "staff" | "platform" | "support">>,
+): Promise<void> {
+  await Promise.allSettled(
+    sources.map(async ({ dataSource }) => {
+      if (dataSource.isInitialized) await dataSource.destroy();
+    }),
+  );
+}
+
+export async function bootstrap(
+  env: NodeJS.ProcessEnv = process.env,
+  listen = true,
+) {
+  const config = readRuntimeConfig(env);
+  const acquired: Array<
+    ScopedDataSource<"tenant" | "staff" | "platform" | "support">
+  > = [];
+  let sources:
+    | {
+        tenant: ScopedDataSource<"tenant">;
+        staff: ScopedDataSource<"staff">;
+        platform: ScopedDataSource<"platform">;
+        support: ScopedDataSource<"support">;
+      }
+    | undefined;
+  let app: Awaited<ReturnType<typeof NestFactory.create>> | undefined;
   try {
-    const system = await authPool.query(
-      "SELECT id::text AS id FROM actor WHERE kind='system' AND system_key='system'",
+    const apiSources = await createRuntimeSources(
+      {
+        tenant: config.tenant.databaseUrl,
+        staff: config.staff.databaseUrl,
+        platform: config.platform.databaseUrl,
+      },
+      {
+        tenant: config.tenant.role,
+        staff: config.staff.role,
+        platform: config.platform.role,
+      },
     );
-    if (system.rowCount !== 1)
-      throw new Error("System audit actor is unavailable to staff auth role");
-    const check =
-      await platformPool.query(`SELECT current_user AS name,r.rolsuper,r.rolbypassrls,
-      has_table_privilege(current_user,'customer','SELECT') AS tenant_read,
-      has_table_privilege(current_user,'actor','SELECT') AS actor_read,
-      EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=current_schema() AND c.relname='platform_admin' AND pg_has_role(current_user,c.relowner,'USAGE')) AS owner
-      FROM pg_roles r WHERE r.rolname=current_user`);
-    const platformRole = check.rows[0];
-    if (
-      !platformRole ||
-      platformRole.name !== platform.role ||
-      platformRole.rolsuper ||
-      platformRole.rolbypassrls ||
-      platformRole.tenant_read ||
-      platformRole.actor_read ||
-      platformRole.owner
-    )
-      throw new Error("Invalid platform auth database role");
-    if (
-      (
-        await platformPool.query(
-          "SELECT id FROM platform_auth_actor WHERE kind='system' AND system_key='system'",
-        )
-      ).rowCount !== 1
-    )
-      throw new Error("Platform system actor unavailable");
+    acquired.push(...Object.values(apiSources));
+    const supportSource = await createSupportSource(
+      config.support.databaseUrl,
+      config.support.role,
+    );
+    acquired.push(supportSource);
+    sources = { ...apiSources, support: supportSource };
+    const system = await systemActor(sources.staff, config.staff.role);
+    await platformSystemActor(sources.platform, config.platform.role);
     const service = new StaffAuthService(
-      new PgStaffAuthStore(authPool),
-      new PgStaffAuthAudit(authPool, system.rows[0].id as string),
+      new OrmStaffAuthStore(sources.staff, config.staff.role),
+      new OrmStaffAuthAudit(sources.staff, config.staff.role, system),
     );
-    const app = await NestFactory.create(
-      AppModule.withStaffAuth(service, authPool, {
-        pool: platformPool,
-        role: platform.role,
-        mfaKey: platform.mfaKey,
-        rateKey: platform.rateKey,
-        trustedProxies: platform.trustedProxies,
-      }),
+    const platform = new PlatformAuth(
+      new OrmPlatformAuth(sources.platform, config.platform.role),
+      config.platformMfaKey,
+    );
+    const support = new OrmSupportRead(sources.support, config.support.role);
+    app = await NestFactory.create(
+      AppModule.withRuntime(
+        sources,
+        service,
+        {
+          auth: platform,
+          limiter: new OrmPlatformIpLimiter(
+            sources.platform,
+            config.platform.role,
+            config.platformRateKey,
+          ),
+          trustedProxies: config.trustedProxies,
+        },
+        support,
+      ),
+      { abortOnError: false },
     );
     configureApp(app);
-    await app.listen(config.port, "0.0.0.0");
+    if (listen) await app.listen(config.port, "0.0.0.0");
+    return app;
   } catch (error) {
-    await Promise.allSettled([authPool.end(), platformPool.end()]);
+    if (app) await app.close().catch(() => undefined);
+    await destroySources(acquired);
     throw error;
   }
 }
-void bootstrap();
+if (require.main === module)
+  void bootstrap().catch(() => {
+    console.error("API startup failed");
+    process.exitCode = 1;
+  });

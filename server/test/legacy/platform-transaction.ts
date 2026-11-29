@@ -3,7 +3,7 @@ import {
   PlatformAuthorizer,
   PlatformTenantInspector,
   PlatformTenantMetadata,
-} from "../../ports/platform-transaction";
+} from "./ports/platform-transaction";
 
 // This capability deliberately exposes a fixed metadata query only; it is not
 // registered with HTTP and does not authorize tenant support access.

@@ -13,7 +13,7 @@ import {
   hashToken,
 } from "../src/domain/platform-auth/crypto";
 import { totp } from "../src/domain/platform-auth/totp";
-import { PostgresPlatformAuth } from "../src/adapters/persistence/platform-auth/platform-auth";
+import { PostgresPlatformAuth } from "./legacy/platform-auth/platform-auth";
 import { OrmPlatformAuth } from "../src/adapters/persistence/platform-auth/orm-platform-auth";
 import {
   PlatformAuthActorEntity,

@@ -3,7 +3,7 @@ import {
   PlatformOperation,
   PlatformTransaction,
   PlatformTransactionPort,
-} from "../../../ports/platform-auth/platform-auth";
+} from "../../../src/ports/platform-auth/platform-auth";
 const requestFormat =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

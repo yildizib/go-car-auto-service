@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { DataSource } from "typeorm";
-import { LocationEntity } from "./location.entity";
+import { runtimeEntities } from "./runtime-entities";
 
 export type RuntimeRole =
   | "tenant"
@@ -12,6 +12,18 @@ export type ScopedDataSource<R extends RuntimeRole> = {
   readonly role: R;
   readonly dataSource: DataSource;
 };
+const verifiedSupportSources = new WeakMap<DataSource, string>();
+
+export function isVerifiedSupportSource(
+  source: ScopedDataSource<"support">,
+  expectedRole: string,
+): boolean {
+  return (
+    source.role === "support" &&
+    source.dataSource.isInitialized &&
+    verifiedSupportSources.get(source.dataSource) === expectedRole
+  );
+}
 
 // Runtime connections are distinct from the owner migration source. The fixed
 // PostgreSQL catalog query below rejects unsafe role capabilities at startup.
@@ -35,6 +47,7 @@ export async function createSupportSource(
     { support: url },
     { support: expectedRole },
   );
+  verifiedSupportSources.set(sources.support!.dataSource, expectedRole);
   return sources.support as ScopedDataSource<"support">;
 }
 export async function createWorkerSource(
@@ -79,7 +92,7 @@ async function createSources(
     dataSource: new DataSource({
       type: "postgres",
       url: urls[role]!,
-      entities: role === "tenant" ? [LocationEntity] : [],
+      entities: [...runtimeEntities[role]],
       synchronize: false,
       migrationsRun: false,
       migrations: [],
@@ -92,7 +105,7 @@ async function createSources(
     for (const source of Object.values(sources)) {
       await source.dataSource.initialize();
       const [role] = await source.dataSource
-        .query(`SELECT r.rolsuper,r.rolbypassrls,r.rolcreaterole,r.rolcreatedb,r.rolinherit,
+        .query(`SELECT current_user AS name,r.rolsuper,r.rolbypassrls,r.rolcreaterole,r.rolcreatedb,r.rolinherit,
         EXISTS (SELECT 1 FROM pg_auth_members m WHERE m.member=r.oid OR m.roleid=r.oid) AS has_memberships,
         EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
           WHERE n.nspname=current_schema() AND pg_has_role(current_user,c.relowner,'USAGE')) AS owns_tables,
@@ -102,6 +115,7 @@ async function createSources(
         FROM pg_roles r WHERE r.rolname=current_user`);
       if (
         !role ||
+        role.name !== expectedRoles[source.role] ||
         role.rolsuper ||
         role.rolbypassrls ||
         role.rolcreaterole ||

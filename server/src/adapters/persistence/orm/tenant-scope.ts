@@ -5,7 +5,7 @@ import {
   QueryRunner,
   Repository,
 } from "typeorm";
-import { TenantContext } from "../tenant-transaction";
+import { TenantContext } from "../../../ports/tenant-context";
 import { ScopedDataSource } from "./runtime-sources";
 
 import { isSourcePoisoned, poisonSource } from "./source-health";

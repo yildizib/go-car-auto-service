@@ -12,8 +12,8 @@ import {
 } from "./fixtures/two-tenant";
 import { hashPassword } from "../src/domain/staff-auth/password";
 import { StaffAuthService } from "../src/application/staff-auth/service";
-import { PgStaffAuthStore } from "../src/adapters/persistence/staff-auth/store";
-import { PgStaffAuthAudit } from "../src/adapters/persistence/staff-auth/audit";
+import { PgStaffAuthStore } from "./legacy/staff-auth/store";
+import { PgStaffAuthAudit } from "./legacy/staff-auth/audit";
 
 describe("staff auth with a dedicated nonowner database role", () => {
   let f: TwoTenantFixture;

@@ -1,3 +1,4 @@
+// Legacy reference adapter for regression tests only.
 import { createHmac } from "node:crypto";
 import { isIP } from "node:net";
 import { Pool } from "pg";

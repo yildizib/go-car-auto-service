@@ -48,6 +48,8 @@ services:
       STAFF_AUTH_DATABASE_URL: postgresql://go_electric_staff_auth:${STAFF_AUTH_DB_PASSWORD:?Set STAFF_AUTH_DB_PASSWORD}@db:5432/go_electric
       PLATFORM_TRUSTED_PROXIES: ${PLATFORM_TRUSTED_PROXIES:-}
       PLATFORM_AUTH_DATABASE_URL: postgresql://go_electric_platform_auth:${PLATFORM_AUTH_DB_PASSWORD:?Set PLATFORM_AUTH_DB_PASSWORD}@db:5432/go_electric
+      SUPPORT_DATABASE_URL: postgresql://go_electric_support:${SUPPORT_DB_PASSWORD:?Set SUPPORT_DB_PASSWORD}@db:5432/go_electric
+      SUPPORT_DB_ROLE: go_electric_support
       PLATFORM_MFA_KEY: ${PLATFORM_MFA_KEY:?Set PLATFORM_MFA_KEY}
       PLATFORM_RATE_HMAC_KEY: ${PLATFORM_RATE_HMAC_KEY:?Set PLATFORM_RATE_HMAC_KEY}
       MEDIA_ROOT: /var/lib/go-electric/media

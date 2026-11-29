@@ -1,9 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { Pool } from "pg";
+import { DataSource } from "typeorm";
 import {
   encryptSecret,
   hashPassword,
 } from "../../../domain/platform-auth/crypto";
+import { ActorEntity } from "../orm/actor.entity";
+import { PlatformAdminEntity } from "../orm/platform-admin.entity";
+import { PlatformMfaChallengeEntity } from "../orm/platform-mfa-challenge.entity";
+import { PlatformSessionEntity } from "../orm/platform-session.entity";
 
 export type PlatformOperatorInput = {
   action: "bootstrap" | "rotate";
@@ -29,7 +33,7 @@ function secretFromBase64(value: string): Buffer {
 }
 /** Offline only, using a separately controlled schema-owner connection. */
 export async function provisionPlatformAdmin(
-  pool: Pool,
+  source: DataSource,
   key: Buffer,
   input: PlatformOperatorInput,
 ): Promise<void> {
@@ -55,29 +59,26 @@ export async function provisionPlatformAdmin(
   secret.fill(0);
   const passwordHash =
     input.action === "bootstrap" ? await hashPassword(input.password!) : null;
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
+  if (!source.isInitialized) throw new Error("Operator database unavailable");
+  await source.transaction(async (manager) => {
     const owner = (
-      await client.query(
+      (await manager.query(
         `SELECT r.rolsuper OR EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=current_schema() AND c.relname='platform_admin' AND pg_has_role(current_user,c.relowner,'USAGE')) AS authorized FROM pg_roles r WHERE r.rolname=current_user`,
-      )
-    ).rows[0]?.authorized;
+      )) as Array<{ authorized?: boolean }>
+    )[0]?.authorized;
     if (!owner) throw new Error("Operator database role required");
-    await client.query(
+    await manager.query(
       "SELECT pg_advisory_xact_lock(hashtextextended('go-electric-platform-enrollment',0))",
     );
-    const system = (
-      await client.query(
-        "SELECT id FROM actor WHERE kind='system' AND system_key='system'",
-      )
-    ).rows[0]?.id;
+    const system = await manager
+      .getRepository(ActorEntity)
+      .findOneBy({ kind: "system", systemKey: "system" });
     if (!system) throw new Error("System actor unavailable");
     const now = new Date().toISOString();
-    await client.query(
+    await manager.query(
       "SELECT set_config('app.actor_id',$1,true),set_config('app.request_id',$2,true),set_config('app.event_time',$3,true),set_config('app.action',$4,true),set_config('app.tenant_id','',true)",
       [
-        system,
+        system.id,
         randomUUID(),
         now,
         input.action === "bootstrap"
@@ -86,61 +87,77 @@ export async function provisionPlatformAdmin(
       ],
     );
     if (input.action === "bootstrap") {
-      if ((await client.query("SELECT 1 FROM platform_admin LIMIT 1")).rowCount)
+      const admins = manager.getRepository(PlatformAdminEntity);
+      if (await admins.existsBy({}))
         throw new Error("Platform bootstrap already completed");
-      const admin = (
-        await client.query(
-          "INSERT INTO platform_admin(login_name,password_hash,status,mfa_secret_ciphertext,mfa_secret_nonce,mfa_secret_tag,created_at,created_by) VALUES ($1,$2,'active',$3,$4,$5,$6,$7) RETURNING id",
-          [
-            input.login,
-            passwordHash,
-            encrypted.ciphertext,
-            encrypted.nonce,
-            encrypted.tag,
-            now,
-            system,
-          ],
-        )
-      ).rows[0].id;
-      await client.query(
-        "INSERT INTO actor(kind,platform_admin_id,created_at) VALUES ('platform_admin',$1,$2)",
-        [admin, now],
+      const admin = await admins.save(
+        admins.create({
+          loginName: input.login,
+          passwordHash: passwordHash!,
+          status: "active",
+          mfaSecretCiphertext: encrypted.ciphertext,
+          mfaSecretNonce: encrypted.nonce,
+          mfaSecretTag: encrypted.tag,
+          createdAt: new Date(now),
+          createdBy: system.id,
+        }),
+      );
+      await manager.getRepository(ActorEntity).save(
+        manager.getRepository(ActorEntity).create({
+          kind: "platform_admin",
+          appUserId: null,
+          platformAdminId: admin.id,
+          systemKey: null,
+          createdAt: new Date(now),
+        }),
       );
     } else {
-      const admin = (
-        await client.query(
-          "SELECT id FROM platform_admin WHERE login_name=$1 AND status='active' FOR UPDATE",
-          [input.login],
-        )
-      ).rows[0]?.id;
+      const admins = manager.getRepository(PlatformAdminEntity);
+      const admin = await admins
+        .createQueryBuilder("admin")
+        .setLock("pessimistic_write")
+        .where("admin.loginName = :login", { login: input.login })
+        .andWhere("admin.status = :status", { status: "active" })
+        .getOne();
       if (!admin) throw new Error("Platform identity unavailable");
-      await client.query(
-        "UPDATE platform_admin SET mfa_secret_ciphertext=$2,mfa_secret_nonce=$3,mfa_secret_tag=$4,mfa_last_step=NULL,mfa_failures=0,mfa_locked_until=NULL,updated_at=$5,updated_by=$6,version=version+1 WHERE id=$1",
-        [
-          admin,
-          encrypted.ciphertext,
-          encrypted.nonce,
-          encrypted.tag,
-          now,
-          system,
-        ],
-      );
-      await client.query(
-        "UPDATE platform_session SET revoked_at=$2,updated_at=$2,updated_by=$3,version=version+1 WHERE platform_admin_id=$1 AND revoked_at IS NULL",
-        [admin, now, system],
-      );
-      await client.query(
-        "UPDATE platform_mfa_challenge SET consumed_at=$2,updated_at=$2,updated_by=$3,version=version+1 WHERE platform_admin_id=$1 AND consumed_at IS NULL",
-        [admin, now, system],
-      );
+      const time = new Date(now);
+      await admins
+        .createQueryBuilder()
+        .update()
+        .set({
+          mfaSecretCiphertext: encrypted.ciphertext,
+          mfaSecretNonce: encrypted.nonce,
+          mfaSecretTag: encrypted.tag,
+          mfaLastStep: null,
+          mfaFailures: 0,
+          mfaLockedUntil: null,
+          updatedAt: time,
+          updatedBy: system.id,
+          version: () => '"version" + 1',
+        })
+        .where("id = :id", { id: admin.id })
+        .execute();
+      for (const [entity, field] of [
+        [PlatformSessionEntity, "revokedAt"],
+        [PlatformMfaChallengeEntity, "consumedAt"],
+      ] as const)
+        await manager
+          .getRepository(entity)
+          .createQueryBuilder()
+          .update()
+          .set({
+            [field]: time,
+            updatedAt: time,
+            updatedBy: system.id,
+            version: () => '"version" + 1',
+          })
+          .where("platform_admin_id = :id", { id: admin.id })
+          .andWhere(
+            `${field === "revokedAt" ? "revoked_at" : "consumed_at"} IS NULL`,
+          )
+          .execute();
     }
-    await client.query("COMMIT");
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release(true);
-  }
+  });
 }
 
 if (require.main === module) {
@@ -163,12 +180,25 @@ if (require.main === module) {
     const key = Buffer.from(encodedKey, "base64");
     if (key.length !== 32 || key.toString("base64") !== encodedKey)
       throw new Error("Configuration unavailable");
-    const pool = new Pool({ connectionString: url });
+    const source = new DataSource({
+      type: "postgres",
+      url,
+      entities: [
+        ActorEntity,
+        PlatformAdminEntity,
+        PlatformSessionEntity,
+        PlatformMfaChallengeEntity,
+      ],
+      synchronize: false,
+      migrationsRun: false,
+      migrations: [],
+    });
     try {
-      await provisionPlatformAdmin(pool, key, input);
+      await source.initialize();
+      await provisionPlatformAdmin(source, key, input);
     } finally {
       key.fill(0);
-      await pool.end();
+      if (source.isInitialized) await source.destroy();
     }
     console.log("Platform operator operation completed");
   })().catch(() => {

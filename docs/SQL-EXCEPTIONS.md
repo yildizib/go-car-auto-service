@@ -9,13 +9,15 @@ For each retained runtime statement, record its source file, purpose, why the eq
 | RLS policies, audit triggers, constraints, indexes, and grants in versioned migrations and role-provisioning CLI | PostgreSQL DDL has no entity CRUD equivalent. Schema synchronization and automatic runtime migrations remain disabled. | GE-013–GE-015 retain migration, role, RLS, and audit upgrade tests. |
 | `server/src/adapters/persistence/orm/tenant-scope.ts`: transaction-local RLS/audit settings, membership/location security functions, read-only transaction mode, and pooled-connection cleanup | PostgreSQL transaction/session settings and the existing security-definer predicates have no TypeORM repository operation. The shared tenant QueryRunner uses parameterized values, explicit READ COMMITTED and a single verified-manager capability; it proves cleanup or fail-closed eviction without private driver APIs. The outcome wrapper distinguishes confirmed commit/rollback from ambiguous outcomes for file-backed writes. | `server/test/orm-tenant.integration.ts` and the existing RLS/audit suites. |
 | `server/src/adapters/persistence/orm/runtime-sources.ts`: role identity and privilege inspection | PostgreSQL role flags, schema ownership, table grants, and security-definer function grants are catalog privileges, not mapped business rows. The fixed catalog queries must not expose credentials and must reject wrong or overprivileged runtime roles. | `server/test/orm-tenant.integration.ts` role separation cases. |
+| `server/src/adapters/persistence/support-read/orm-support-read.ts`: audited support scope | The factory records the privilege-verified support source; each checked-out QueryRunner also checks fixed `current_user` against its expected role before invoking only the parameterized `support_tenant_summary` function for business data. PostgreSQL session identity, transaction control, and `DISCARD ALL` cleanup have no entity CRUD equivalent. A response remains hidden until COMMIT and cleanup succeed; uncertain outcomes poison the source. | `server/test/orm-support-read.integration.ts`: restricted role, forged source, commit/cleanup failures and concurrent poison handling. |
 | `server/src/adapters/persistence/permissions/orm-permission-security.ts`: tenant grant authorization and audit context | On the verified tenant transaction, fixed `current_setting`/`set_config` calls read or temporarily set audit context; parameterized `tenant_has_permission` enforces the security-definer predicate, and a parameterized transaction advisory lock serializes administration. PostgreSQL GUCs, security functions and advisory locks have no equivalent repository operation. | `server/test/orm-permission-media.integration.ts`: revoke/regrant, tenant isolation, revocation during upload and last-admin race. |
 | `server/src/adapters/persistence/media/orm-media-scope.ts` and `media-lock.ts`: upload authorization and per-key locking | On the verified tenant transaction, fixed GUC reads verify the tenant and active location; parameterized admin advisory lock, `tenant_has_permission`, and media-key advisory lock preserve authorization and uploader/reconciler lock order. These PostgreSQL transaction/security operations have no repository equivalent. | `server/test/orm-permission-media.integration.ts`: post-lock revocation, shared key-lock visibility, forged/escaped manager denial and ambiguous outcomes. |
 | `server/src/adapters/persistence/media/orm-media-worker.ts`: restricted reconciliation boundary | The worker's own QueryRunner uses fixed role/privilege catalog inspection and `DISCARD ALL`, starts READ COMMITTED, takes the parameterized media-key advisory lock and invokes only parameterized `media_key_is_referenced(text)`. TypeORM cannot express PostgreSQL privilege inspection, connection settings, advisory locking or the security-definer predicate as ordinary entity CRUD. | `server/test/orm-permission-media.integration.ts`: denied extra grants and overloads, missing function grant, reference/orphan handling, concurrent upload, fail-closed worker cleanup and source poisoning during an awaited reference query before file removal. |
-| Existing direct `pg` runtime calls in staff/platform authentication, permissions/audit, and media | Transitional code, **not** a permanent exception. GE-015 must replace normal row access with scoped repositories or QueryBuilder. | GE-015 adapter review and full regression suite. |
-| Advisory locks, security-definer calls, atomic rate limits, and specialized row locks | Provisional only. GE-015 must first try TypeORM's transaction-bound APIs and retain a native statement only with a specific concurrency/security reason and test. | GE-015 per-statement review and PostgreSQL race tests. |
+| `server/test/legacy/`: historical direct PostgreSQL implementations | Test-only fixtures for historical migration and adapter comparison coverage; excluded from the production build and image. This is not a runtime SQL exception. Production imports of these fixtures are forbidden. | Historical migration suites, staff/platform adapter comparison suites, and the architecture boundary guard. |
+| `server/src/adapters/persistence/platform-auth/provision-platform-admin.ts`: offline owner verification, enrollment lock and audit context | The separately invoked operator uses one owner-scoped TypeORM transaction. Its fixed role/ownership catalog check, transaction advisory enrollment lock and parameterized audit `set_config` statements are PostgreSQL-specific. Ordinary actor, administrator, challenge and session operations use the transaction manager's repositories/QueryBuilder, including administrator-first locking and version increments. It is never an API provider. | `server/test/platform-operator.integration.ts`: bootstrap/rotation, session/challenge revocation, metadata and audit redaction; architecture checks reject dynamic native SQL. |
+| `server/src/adapters/persistence/postgres-health.ts`: readiness probe | Fixed `SELECT 1` on the verified tenant source's checked-out QueryRunner probes connection availability without reading any business table or needing tenant context. It cannot use an entity lookup as a tenant-independent health probe. | `server/test/postgres-health.spec.ts` and assembled runtime/container readiness checks. |
 
-Do not interpret this table as approval for broad raw SQL in future features. After GE-015, replace the transitional and provisional rows with specific source locations and test references for each surviving exception.
+Do not interpret this table as approval for broad raw SQL in future features. Each surviving runtime exception needs a specific source location and regression test; test-only legacy implementations cannot authorize a runtime exception.
 
 ## Audited support summary capability
 
@@ -36,7 +38,7 @@ prevents its database credential from reading or changing stored token hashes;
 the platform-auth role retains its existing session-update privileges and is a
 separate trust boundary.
 
-Migration `1800000000012-SupportLockOrder.ts` replaces the function in place, preserving its existing owner and grants while enforcing that order. The preliminary token lookup identifies only the lock target; the locked session must still match the hashed token and administrator. GE-015 waits for GE-022 before wiring this capability.
+Migration `1800000000012-SupportLockOrder.ts`, delivered by GE-022, replaces the function in place, preserving its existing owner and grants while enforcing that order. The preliminary token lookup identifies only the lock target; the locked session must still match the hashed token and administrator. GE-015 integrates this migrated capability.
 
 The fixed function is a PostgreSQL-specific exception: an ordinary RLS-scoped
 repository cannot read the support session or append the privileged audit event
@@ -63,16 +65,15 @@ become identifiers or SQL fragments. Ordinary user and session reads/writes in
 QueryBuilder, including row locks. The membership security function is checked
 again in a fresh READ COMMITTED statement after the user or session lock is
 acquired, so a membership revoked during a lock wait cannot authorize the
-request. Function privileges are checked by exact signature. The transitional
-`staff-auth/store.ts` retains the same parameterized post-lock function check
-on its existing transaction until GE-015 removes the legacy `pg` adapter.
+request. Function privileges are checked by exact signature. The old
+`staff-auth/store.ts` implementation is retained only under `server/test/legacy/`
+for reference and historical tests.
 
 `server/test/staff-auth-orm.integration.ts` checks the restricted role, wrong
 grants, active membership, lock targets and waits, session replay/revocation,
 global audit scope, rollback, and pooled-connection cleanup.
 `server/test/orm-architecture.spec.ts` limits imports and native statements to
-the fixed capability. GE-015 owns runtime wiring and removal of the
-transitional `pg` adapter.
+the fixed capability and rejects runtime access to the test-only legacy adapter.
 
 ## Platform authentication transaction capability
 
@@ -94,32 +95,28 @@ The role can write only its provisioned platform tables; addresses are HMACed
 before persistence. `server/test/orm-platform-auth.integration.ts` verifies
 role and privilege drift, generated lock targets, audit redaction and rollback,
 replay, lock-wait expiry, pooled cleanup, rate limiting and a comparison with
-the TypeORM conflict builder. The legacy `pg` adapters remain transitional
-until GE-015 switches the runtime and removes ordinary SQL CRUD.
+the TypeORM conflict builder. The legacy `pg` adapters are isolated under
+`server/test/legacy/` for comparison and historical tests.
 
-For MFA verification, both adapters use a candidate challenge lookup only to
+For MFA verification, the scoped adapter uses a candidate challenge lookup only to
 identify the administrator, lock that administrator first and then reselect and
 lock the challenge by token and administrator. This matches factor rotation's
 lock order; challenge expiry and consumption are checked after lock waits. The
-ORM uses TypeORM pessimistic locks; the legacy adapter's parameterized SQL
-remains transitional until GE-015. A poisoned platform source refuses new
+ORM uses TypeORM pessimistic locks. A poisoned platform source refuses new
 capabilities and commits; its destruction waits for checked-out scopes to clean
 up so a separately confirmed commit is not reclassified as a failure.
 
-For refresh, current-session reads and sign-out, both the scoped ORM adapter and transitional
-`platform-auth/platform-auth.ts` use READ COMMITTED and identify the candidate
+For refresh, current-session reads and sign-out, the scoped ORM adapter
+uses READ COMMITTED and identifies the candidate
 administrator from the token without treating that lookup as authorization.
-They lock the administrator first, then reselect and lock the session with its
+It locks the administrator first, then reselects and locks the session with its
 current token and administrator ID. Current-session reads use a shared session
 lock; refresh and sign-out use an update lock. This preserves immediate account
 inactivation and rotation checks while matching administrator provisioning's
-lock order. The ORM uses TypeORM pessimistic locks; the legacy adapter's
-parameterized SQL remains transitional until GE-015.
+lock order. The ORM uses TypeORM pessimistic locks.
 
-GE-021's support function currently locks session then administrator. A
-concurrent support read and administrator operation that locks administrator
-then session can deadlock; PostgreSQL aborts one transaction without returning an
-unaudited result. GE-015 must add a reviewed migration that uses
-administrator-then-session-then-support lock order, revalidates token and
-session after locking, and tests concurrent support reads, refresh and
-administrator deactivation before this path is wired to the API.
+GE-022's migration replaces GE-021's original session-first locking with
+administrator-then-session-then-support order and post-lock token/session
+revalidation. `server/test/support-read.integration.ts` covers concurrent
+support reads, administrator deactivation, session rotation/revocation and
+support ending, along with historical upgrade and audit visibility.
