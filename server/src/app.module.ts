@@ -35,6 +35,9 @@ import { OrmPlatformDirectory } from "./adapters/persistence/platform-tenants/or
 import { AppointmentModule } from "./adapters/http/appointment/module";
 import { AppointmentService } from "./application/appointment/service";
 import { ScopedAppointments } from "./adapters/persistence/appointment/scoped-appointments";
+import { SupportSessionsModule } from "./adapters/http/support-sessions/module";
+import { SupportSessionsService } from "./application/support-sessions/service";
+import { OrmSupportSessions } from "./adapters/persistence/support-sessions/orm-support-sessions";
 
 export const SUPPORT_READ_PORT = Symbol("SUPPORT_READ_PORT");
 
@@ -44,6 +47,7 @@ export type ApiRuntimeSources = {
   platform: ScopedDataSource<"platform">;
   support: ScopedDataSource<"support">;
   directory: ScopedDataSource<"directory">;
+  supportLifecycle: ScopedDataSource<"supportLifecycle">;
 };
 
 @Module({
@@ -61,6 +65,7 @@ export class AppModule {
     support: SupportReadPort,
     contextService: StaffContextService,
     directoryRole: string,
+    supportLifecycleRole: string,
   ): DynamicModule {
     return {
       module: AppModule,
@@ -74,6 +79,15 @@ export class AppModule {
         PlatformTenantsModule.register(
           new PlatformTenantsService(
             new OrmPlatformDirectory(sources.directory, directoryRole),
+          ),
+        ),
+        SupportSessionsModule.register(
+          new SupportSessionsService(
+            new OrmSupportSessions(
+              sources.supportLifecycle,
+              supportLifecycleRole,
+            ),
+            support,
           ),
         ),
         StaffContextModule.register(contextService),

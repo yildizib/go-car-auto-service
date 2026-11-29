@@ -8,6 +8,7 @@ export type RuntimeRole =
   | "platform"
   | "worker"
   | "support"
+  | "supportLifecycle"
   | "directory";
 export type ScopedDataSource<R extends RuntimeRole> = {
   readonly role: R;
@@ -15,6 +16,18 @@ export type ScopedDataSource<R extends RuntimeRole> = {
 };
 const verifiedSupportSources = new WeakMap<DataSource, string>();
 const verifiedDirectorySources = new WeakMap<DataSource, string>();
+const verifiedLifecycleSources = new WeakMap<DataSource, string>();
+
+export function isVerifiedSupportLifecycleSource(
+  source: ScopedDataSource<"supportLifecycle">,
+  role: string,
+): boolean {
+  return (
+    source.role === "supportLifecycle" &&
+    source.dataSource.isInitialized &&
+    verifiedLifecycleSources.get(source.dataSource) === role
+  );
+}
 
 export function isVerifiedDirectorySource(
   source: ScopedDataSource<"directory">,
@@ -40,7 +53,10 @@ export function isVerifiedSupportSource(
 
 // Runtime connections are distinct from the owner migration source. The fixed
 // PostgreSQL catalog query below rejects unsafe role capabilities at startup.
-export type ApiRole = Exclude<RuntimeRole, "worker" | "support" | "directory">;
+export type ApiRole = Exclude<
+  RuntimeRole,
+  "worker" | "support" | "directory" | "supportLifecycle"
+>;
 export async function createRuntimeSources(
   urls: Record<ApiRole, string>,
   expectedRoles: Record<ApiRole, string>,
@@ -64,6 +80,21 @@ export async function createSupportSource(
   );
   verifiedSupportSources.set(sources.support!.dataSource, expectedRole);
   return sources.support as ScopedDataSource<"support">;
+}
+export async function createSupportLifecycleSource(
+  url: string,
+  expectedRole: string,
+): Promise<ScopedDataSource<"supportLifecycle">> {
+  const sources = await createSources(
+    ["supportLifecycle"],
+    { supportLifecycle: url },
+    { supportLifecycle: expectedRole },
+  );
+  verifiedLifecycleSources.set(
+    sources.supportLifecycle!.dataSource,
+    expectedRole,
+  );
+  return sources.supportLifecycle as ScopedDataSource<"supportLifecycle">;
 }
 export async function createDirectorySource(
   url: string,
@@ -191,6 +222,7 @@ async function createSources(
         ],
         worker: [],
         support: [],
+        supportLifecycle: [],
         directory: [],
       };
       const permittedFunctions: Record<RuntimeRole, string[]> = {
@@ -215,6 +247,7 @@ async function createSources(
         platform: ["record_platform_authentication_event"],
         worker: ["media_key_is_referenced"],
         support: ["support_tenant_summary"],
+        supportLifecycle: ["support_session_lifecycle"],
         directory: ["platform_tenant_directory", "platform_tenant_create"],
       };
       const [grants] = await source.dataSource.query(
@@ -254,6 +287,17 @@ async function createSources(
         );
         if (!capability?.allowed || capability.extra_overload)
           throw new Error("Support capability unavailable");
+      }
+      if (source.role === "supportLifecycle") {
+        const [capability] = await source.dataSource.query(
+          `SELECT has_function_privilege(current_user, to_regprocedure(current_schema() || '.support_session_lifecycle(text,text,bigint,bigint,text,integer,integer,integer,uuid,timestamptz)'), 'EXECUTE') AS allowed,
+          EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+            WHERE n.nspname=current_schema() AND p.proname='support_session_lifecycle'
+            AND p.oid <> to_regprocedure(current_schema() || '.support_session_lifecycle(text,text,bigint,bigint,text,integer,integer,integer,uuid,timestamptz)')
+            AND has_function_privilege(current_user,p.oid,'EXECUTE')) AS extra_overload`,
+        );
+        if (!capability?.allowed || capability.extra_overload)
+          throw new Error("Support lifecycle capability unavailable");
       }
       if (source.role === "directory") {
         const [capability] = await source.dataSource.query(
@@ -397,6 +441,7 @@ async function createSources(
         },
         worker: {},
         support: {},
+        supportLifecycle: {},
         directory: {},
       };
       const rows: Array<{
@@ -439,6 +484,7 @@ async function createSources(
         ],
         worker: [],
         support: [],
+        supportLifecycle: [],
         directory: [],
       };
       const sequences: Array<{

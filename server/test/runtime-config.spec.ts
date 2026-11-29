@@ -13,6 +13,9 @@ function environment(): NodeJS.ProcessEnv {
     DIRECTORY_DATABASE_URL:
       "postgresql://directory:directory-secret@db/go_electric",
     DIRECTORY_DB_ROLE: "directory",
+    SUPPORT_LIFECYCLE_DATABASE_URL:
+      "postgresql://lifecycle:lifecycle-secret@db/go_electric",
+    SUPPORT_LIFECYCLE_DB_ROLE: "lifecycle",
     PLATFORM_MFA_KEY: key,
     PLATFORM_RATE_HMAC_KEY: Buffer.alloc(32, 8).toString("base64"),
     PLATFORM_TRUSTED_PROXIES: "127.0.0.1",
@@ -29,6 +32,7 @@ describe("API runtime configuration", () => {
       platform: { role: "platform" },
       support: { role: "support" },
       directory: { role: "directory" },
+      supportLifecycle: { role: "lifecycle" },
       trustedProxies: "127.0.0.1",
     });
     expect(config.platformMfaKey).toEqual(Buffer.alloc(32, 7));
@@ -36,6 +40,42 @@ describe("API runtime configuration", () => {
   });
 
   it.each([
+    [
+      "missing lifecycle URL",
+      (env: NodeJS.ProcessEnv) => delete env.SUPPORT_LIFECYCLE_DATABASE_URL,
+    ],
+    [
+      "missing lifecycle role",
+      (env: NodeJS.ProcessEnv) => delete env.SUPPORT_LIFECYCLE_DB_ROLE,
+    ],
+    [
+      "lifecycle role mismatch",
+      (env: NodeJS.ProcessEnv) => {
+        env.SUPPORT_LIFECYCLE_DB_ROLE = "other";
+      },
+    ],
+    [
+      "lifecycle shares directory password",
+      (env: NodeJS.ProcessEnv) => {
+        env.SUPPORT_LIFECYCLE_DATABASE_URL =
+          "postgresql://lifecycle:directory-secret@db/go_electric";
+      },
+    ],
+    [
+      "lifecycle shares support identity",
+      (env: NodeJS.ProcessEnv) => {
+        env.SUPPORT_LIFECYCLE_DB_ROLE = "support";
+        env.SUPPORT_LIFECYCLE_DATABASE_URL =
+          "postgresql://support:lifecycle-secret@db/go_electric";
+      },
+    ],
+    [
+      "lifecycle query overrides credentials",
+      (env: NodeJS.ProcessEnv) => {
+        env.SUPPORT_LIFECYCLE_DATABASE_URL =
+          "postgresql://lifecycle:lifecycle-secret@db/go_electric?user=tenant";
+      },
+    ],
     [
       "missing directory URL",
       (env: NodeJS.ProcessEnv) => delete env.DIRECTORY_DATABASE_URL,

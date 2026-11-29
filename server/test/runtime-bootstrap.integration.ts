@@ -11,6 +11,7 @@ import {
 } from "../src/adapters/persistence/orm/runtime-sources";
 import { provisionSupportRole } from "../src/adapters/persistence/provision-support-role";
 import { provisionDirectoryRole } from "../src/adapters/persistence/provision-directory-role";
+import { provisionSupportLifecycleRole } from "../src/adapters/persistence/provision-support-lifecycle-role";
 import { MediaAssetEntity } from "../src/adapters/persistence/orm/work-media.entity";
 import { PlatformAuthActorEntity } from "../src/adapters/persistence/platform-auth/orm-platform-scope";
 import * as platformScope from "../src/adapters/persistence/platform-auth/orm-platform-scope";
@@ -40,7 +41,7 @@ describe("scoped ORM runtime bootstrap", () => {
     if (!ownerUrl) throw new Error("TEST_DATABASE_URL required");
     fixture = await createTwoTenantFixture(ownerUrl);
     const suffix = randomBytes(6).toString("hex");
-    roles = ["staff", "platform", "support", "directory"].map(
+    roles = ["staff", "platform", "support", "directory", "lifecycle"].map(
       (kind) => `ge015_runtime_${kind}_${suffix}`,
     );
     const tenant = new URL(fixture.pool.options.connectionString!);
@@ -97,6 +98,20 @@ describe("scoped ORM runtime bootstrap", () => {
         "worker-secret",
       ],
     );
+    await provisionSupportLifecycleRole(
+      supportOwner.toString(),
+      roles[4],
+      password(4),
+      [tenantRole, roles[0], roles[1], roles[2], roles[3], "worker"],
+      [
+        decodeURIComponent(tenant.password),
+        password(0),
+        password(1),
+        password(2),
+        password(3),
+        "worker-secret",
+      ],
+    );
     const url = (role: string, secret: string) => {
       const value = new URL(ownerUrl);
       value.username = role;
@@ -113,6 +128,8 @@ describe("scoped ORM runtime bootstrap", () => {
       SUPPORT_DB_ROLE: roles[2],
       DIRECTORY_DATABASE_URL: url(roles[3], password(3)),
       DIRECTORY_DB_ROLE: roles[3],
+      SUPPORT_LIFECYCLE_DATABASE_URL: url(roles[4], password(4)),
+      SUPPORT_LIFECYCLE_DB_ROLE: roles[4],
       PLATFORM_MFA_KEY: Buffer.alloc(32, 3).toString("base64"),
       PLATFORM_RATE_HMAC_KEY: Buffer.alloc(32, 4).toString("base64"),
     };
@@ -203,6 +220,21 @@ describe("scoped ORM runtime bootstrap", () => {
     await expectDestroyed(
       () => bootstrap(failed, false),
       [tenantRole, ...roles.slice(0, 3)],
+    );
+  });
+
+  it("destroys acquired sources if lifecycle startup fails", async () => {
+    const failed = {
+      ...runtimeEnv,
+      SUPPORT_LIFECYCLE_DATABASE_URL:
+        runtimeEnv.SUPPORT_LIFECYCLE_DATABASE_URL!.replace(
+          "RuntimeRolePassword412345",
+          "WrongLifecyclePassword123",
+        ),
+    };
+    await expectDestroyed(
+      () => bootstrap(failed, false),
+      [tenantRole, ...roles.slice(0, 4)],
     );
   });
 
@@ -304,6 +336,9 @@ describe("scoped ORM runtime bootstrap", () => {
       await request(app.getHttpServer())
         .get("/api/v1/platform/tenants")
         .expect(401);
+      await request(app.getHttpServer())
+        .get("/api/v1/platform/support-sessions")
+        .expect(401);
     } finally {
       await expectDestroyed(() => app.close(), [tenantRole, ...roles], false);
     }
@@ -354,6 +389,58 @@ describe("scoped ORM runtime bootstrap", () => {
         .get(`/api/v1/platform/tenants/${created.body.tenant.id}`)
         .set("authorization", auth)
         .expect(200);
+      const opened = await request(app.getHttpServer())
+        .post("/api/v1/platform/support-sessions")
+        .set("authorization", auth)
+        .send({
+          tenantId: fixture.a.id,
+          reason: "Bootstrap support",
+          durationMinutes: 10,
+        })
+        .expect(201);
+      const sessions = await request(app.getHttpServer())
+        .get("/api/v1/platform/support-sessions")
+        .set("authorization", auth)
+        .expect(200);
+      expect(sessions.body.items).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id: opened.body.id }),
+        ]),
+      );
+      await request(app.getHttpServer())
+        .get(`/api/v1/platform/support-sessions/${opened.body.id}/summary`)
+        .set("authorization", auth)
+        .expect(200)
+        .expect(({ body }) => expect(body.id).toBe(fixture.a.id));
+      await request(app.getHttpServer())
+        .post(`/api/v1/platform/support-sessions/${opened.body.id}/summary`)
+        .set("authorization", auth)
+        .expect(404);
+      await request(app.getHttpServer())
+        .post("/api/v1/appointments")
+        .set("authorization", auth)
+        .set("X-Tenant-Id", fixture.a.id)
+        .set("X-Location-Id", fixture.a.location)
+        .send({
+          appointment: {
+            contactName: "Example",
+            contactPhone: "123",
+            reason: "Service",
+            scheduledAt: "2026-11-30T10:00:00Z",
+          },
+        })
+        .expect(401);
+      expect(
+        await fixture.owner.query(
+          "SELECT id FROM audit_event WHERE support_session_id=$1 AND action='support.read'",
+          [opened.body.id],
+        ),
+      ).toHaveLength(1);
+      await request(app.getHttpServer())
+        .post(`/api/v1/platform/support-sessions/${opened.body.id}/end`)
+        .set("authorization", auth)
+        .expect(201)
+        .expect(({ body }) => expect(body.endedAt).toEqual(expect.any(String)));
     } finally {
       await app.close();
     }

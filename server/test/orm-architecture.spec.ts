@@ -26,6 +26,7 @@ function violations(name: string, source: string): string[] {
     "/src/adapters/persistence/staff-auth/orm-scope.ts",
     "/src/adapters/persistence/platform-auth/orm-platform-scope.ts",
     "/src/adapters/persistence/support-read/orm-support-read.ts",
+    "/src/adapters/persistence/support-sessions/orm-support-sessions.ts",
     "/src/adapters/persistence/platform-tenants/orm-platform-directory.ts",
   ].some((path) => normalized.endsWith(path));
   const permissionSecurity = normalized.endsWith(
@@ -79,6 +80,7 @@ function violations(name: string, source: string): string[] {
   const offlineProvisioner = [
     "/src/adapters/persistence/provision-tenant-role.ts",
     "/src/adapters/persistence/provision-support-role.ts",
+    "/src/adapters/persistence/provision-support-lifecycle-role.ts",
     "/src/adapters/persistence/provision-directory-role.ts",
     "/src/adapters/persistence/staff-auth/provision-staff-role.ts",
     "/src/adapters/persistence/media/provision-media-worker-role.ts",

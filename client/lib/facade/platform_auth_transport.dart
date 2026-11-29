@@ -55,7 +55,23 @@ class PlatformHttpTransport implements PlatformAuthTransport {
                 RegExp(r'^/api/v1/platform/tenants/[1-9][0-9]{0,18}$')
                     .hasMatch(path))) ||
         (method == 'POST' && path == '/api/v1/platform/tenants');
-    if (!operations.contains('$method $path') && !tenantOperation) {
+    final supportList = RegExp(
+            r'^/api/v1/platform/support-sessions\?limit=25&offset=(0|[1-9][0-9]{0,6})(?:&tenantId=([1-9][0-9]{0,18}))?$')
+        .firstMatch(path);
+    final supportPage = supportList != null &&
+        int.parse(supportList.group(1)!) <= 1000000 &&
+        int.parse(supportList.group(1)!) % 25 == 0;
+    final supportOperation = (method == 'GET' && supportPage) ||
+        (method == 'POST' && path == '/api/v1/platform/support-sessions') ||
+        (method == 'POST' &&
+            RegExp(r'^/api/v1/platform/support-sessions/[1-9][0-9]{0,18}/end$')
+                .hasMatch(path)) ||
+        (method == 'GET' &&
+            RegExp(r'^/api/v1/platform/support-sessions/[1-9][0-9]{0,18}/summary$')
+                .hasMatch(path));
+    if (!operations.contains('$method $path') &&
+        !tenantOperation &&
+        !supportOperation) {
       throw ArgumentError('Invalid platform API operation');
     }
     try {

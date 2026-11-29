@@ -6,6 +6,8 @@ import '../ui_service/platform_auth_controller.dart';
 import 'platform_auth/platform_login.dart';
 import 'platform_auth/platform_tenants_screen.dart';
 import '../ui_service/platform_tenants_controller.dart';
+import '../ui_service/platform_support_controller.dart';
+import 'platform_auth/platform_support_screen.dart';
 import '../ui_service/staff_context_controller.dart';
 import '../ui_service/template_controller.dart';
 import 'templates.dart';
@@ -41,6 +43,7 @@ class FoundationApp extends StatelessWidget {
     this.staffAuth,
     this.platformAuth,
     this.platformTenants,
+    this.platformSupport,
     this.staffContext,
     this.tenantUsers,
     this.customers,
@@ -55,6 +58,7 @@ class FoundationApp extends StatelessWidget {
   final StaffAuthController? staffAuth;
   final PlatformAuthController? platformAuth;
   final PlatformTenantsController? platformTenants;
+  final PlatformSupportController? platformSupport;
   final StaffContextController? staffContext;
   final TenantUsersControllerFactory? tenantUsers;
   final CustomerController? customers;
@@ -76,11 +80,17 @@ class FoundationApp extends StatelessWidget {
         : (staffAuth == null ? null : StaffAuthScreen(controller: staffAuth!));
     void signOut() {
       platformTenants?.clear();
+      platformSupport?.clear();
       platformAuth?.signOut();
     }
 
     final routes = <String, AppDestination>{
       ...destinations,
+      if (controller.isPlatform && platformSupport != null)
+        '/platform/support': AppDestination(
+          requiresSession: true,
+          builder: (_) => PlatformSupportScreen(controller: platformSupport!),
+        ),
       if (!controller.isPlatform) ...{
         if (administration != null) ...{
           '/roles': AppDestination(
@@ -198,7 +208,9 @@ class FoundationApp extends StatelessWidget {
                 controller: controller,
                 content: platformTenants == null
                     ? null
-                    : PlatformTenantsScreen(controller: platformTenants!),
+                    : PlatformTenantsScreen(
+                        controller: platformTenants!,
+                        showSupport: platformSupport != null),
                 signedOutContent: signedOut(),
                 onPlatformSignOut: signOut,
               ),
