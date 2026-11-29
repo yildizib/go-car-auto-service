@@ -1,6 +1,6 @@
 # GE-009 permission catalog and protected grants
 
-Status: implementation under review; no HTTP authorization or platform provisioning flow is wired yet. The fixed catalog is version 1; default mappings are tenant provisioning defaults, never authorization by role name. Platform identity and rights remain separate.
+Status: GE-009's permission catalog and protected-grant foundation merged through PR #55 and issue #9 is closed. Tenant business HTTP authorization and platform tenant provisioning remain future work. The fixed catalog is version 1; default mappings are tenant provisioning defaults, never authorization by role name. Platform identity and rights remain separate.
 
 Tenant creation, role and grant seeding, initial protected role membership and location assignment must commit atomically. An admin membership must never be absent at commit. The authorization query must read active membership, active user, unrevoked membership-role and role-permission rows, active nondeleted role and, for location-scoped writes, active location and unrevoked assignment. Check the permission key and object state on every request with no cached grants. A revocation becomes effective after its transaction commits; in-flight transactions require an explicit concurrency policy. The repository calls a narrow, schema-bound security-definer permission predicate rather than reading global identity tables directly. The tenant-role provisioner grants EXECUTE on that predicate without granting identity-table access.
 

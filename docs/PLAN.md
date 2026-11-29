@@ -1,6 +1,6 @@
 # Go Electric V1 plan
 
-Status: agreed planning baseline. No application behavior is implemented yet.
+Status: agreed V1 product baseline. Server and Flutter client foundations, authentication, database schema, tenant RLS, auditing, and internal media storage are implemented. Most business workflows and the scoped TypeORM runtime integration remain incomplete; the [task ledger](TASKS.md) records implementation progress and verification limits.
 
 This is the entry point for the product plan. The [screen flows](FLOWS.md), [database design](ERD.md), and [development and release workflow](WORKFLOW.md) are normative parts of this plan. A change to one of these decisions must update all affected documents in the same review.
 
