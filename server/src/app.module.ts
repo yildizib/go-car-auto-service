@@ -14,6 +14,9 @@ import { PlatformAuth } from "./application/platform-auth/platform-auth";
 import { OrmPlatformIpLimiter } from "./adapters/persistence/platform-auth/orm-platform-ip-limiter";
 import { ScopedDataSource } from "./adapters/persistence/orm/runtime-sources";
 import { SupportReadPort } from "./ports/support-read";
+import { CustomerModule } from "./adapters/http/customer/module";
+import { CustomerService } from "./application/customer/service";
+import { ScopedCustomers } from "./adapters/persistence/customer/scoped-customers";
 
 export const SUPPORT_READ_PORT = Symbol("SUPPORT_READ_PORT");
 
@@ -49,6 +52,11 @@ export class AppModule {
           platform.trustedProxies,
         ),
         StaffContextModule.register(contextService),
+        CustomerModule.register(
+          new CustomerService(
+            new ScopedCustomers(contextService, sources.tenant),
+          ),
+        ),
         TenantUsersModule.register(
           new TenantUsersService(
             new OrmTenantUsers(contextService, sources.tenant),

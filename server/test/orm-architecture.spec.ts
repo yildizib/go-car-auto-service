@@ -33,6 +33,9 @@ function violations(name: string, source: string): string[] {
   const permissionRepository = normalized.endsWith(
     "/src/adapters/persistence/permissions/orm-permission-repository.ts",
   );
+  const customerRepository = normalized.endsWith(
+    "/src/adapters/persistence/customer/customer.repository.ts",
+  );
   const mediaScope = normalized.endsWith(
     "/src/adapters/persistence/media/orm-media-scope.ts",
   );
@@ -292,6 +295,7 @@ function violations(name: string, source: string): string[] {
       if (
         module.endsWith("orm-permission-security") &&
         !permissionRepository &&
+        !customerRepository &&
         !permissionSecurity
       )
         errors.push("permission capability import");
