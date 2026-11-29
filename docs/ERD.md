@@ -540,6 +540,7 @@ erDiagram
     bigint operation_id FK
     bigint asset_id FK
     text purpose
+    uuid upload_key "Nullable for existing/internal links"
     bigint version
     timestamptz created_at
     bigint created_by FK
@@ -564,7 +565,7 @@ erDiagram
 
 `TEMPLATE_REVISION.status` is `draft` or `published`. Publishing changes that status, writes an audit event, and freezes the revision and its items; the event time replaces `published_at`. `SERVICE_OPERATION.kind` is `maintenance` or `free`. Maintenance requires a published revision; free work requires a title and at least one note or image. Applying a revision copies its item labels into `OPERATION_CHECKLIST_ITEM`; later template edits cannot change a historical visit. Checklist states are `pending`, `done`, `not_applicable`; the last state requires a reason. Every item mutation updates its last actor/time and creates an audit event from which the timeline is rendered. Parts belong to operations, not individual checklist items. `OPERATION_PART.quantity > 0`; no stock or pricing relationships exist. On an open visit, operation, part, and media-link removal uses `deleted_at`/`deleted_by` rather than a separate `voided_at`.
 
-`MEDIA_ASSET` contains only metadata and a private storage key, never a public path. `VISIT_MEDIA` links it to intake or an operation; an operation link must point to the same visit. Uploaded files are validated, stored under opaque keys, and reconciled against DB metadata so failed writes do not leave permanent orphan files. `INTAKE_CAPTURE` is created only after manual entry or OCR confirmation/correction; its `created_at`/`created_by` are the confirmation time/actor, replacing duplicate `confirmed_at`/`confirmed_by` fields. `ocr_candidate` and `asset_id` may be null for manual entry. The confirmed value is what updates the actual vehicle/visit field.
+`MEDIA_ASSET` contains only metadata and a private storage key, never a public path. `VISIT_MEDIA` links it to intake or an operation; an operation link must point to the same visit. Uploaded files are validated, stored under opaque keys, and reconciled against DB metadata so failed writes do not leave permanent orphan files. An intake upload's `upload_key` is unique per tenant and visit when present, including soft-deleted links; the asset and link are inserted in one transaction, and a retry with the same key and content returns the existing link. `INTAKE_CAPTURE` is created only after manual entry or OCR confirmation/correction; its `created_at`/`created_by` are the confirmation time/actor, replacing duplicate `confirmed_at`/`confirmed_by` fields. `ocr_candidate` and `asset_id` may be null for manual entry. The confirmed value is what updates the actual vehicle/visit field.
 
 ## D. Canonical audit events and derived timeline
 

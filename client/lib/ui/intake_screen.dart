@@ -9,6 +9,7 @@ import 'vehicle_screen.dart';
 import 'shell.dart';
 import 'intake_copy.dart';
 import 'visit_copy.dart';
+import 'visit_media_widget.dart';
 
 class IntakeScreen extends StatefulWidget {
   const IntakeScreen({
@@ -51,6 +52,9 @@ class _IntakeScreenState extends State<IntakeScreen> {
               widget.administration!.allows('appointment.read')));
   bool get conversionAllowed =>
       widget.administration?.allows('appointment.update') ?? true;
+  bool get mediaRead => widget.administration?.allows('visit.read') ?? false;
+  bool get mediaWrite =>
+      mediaRead && (widget.administration?.allows('media.add') ?? false);
   List<TextEditingController> get fields => [
         customerQuery,
         vehicleQuery,
@@ -68,7 +72,13 @@ class _IntakeScreenState extends State<IntakeScreen> {
     widget.controller.reset();
     revision = widget.controller.revision;
     widget.controller.addListener(changed);
+    widget.administration?.addListener(accessChanged);
+    accessChanged();
     if (widget.appointmentId != null) loadPreview();
+  }
+
+  void accessChanged() {
+    widget.controller.media?.setAccess(read: mediaRead, write: mediaWrite);
   }
 
   Future<void> loadPreview() async {
@@ -98,6 +108,7 @@ class _IntakeScreenState extends State<IntakeScreen> {
   @override
   void dispose() {
     widget.controller.removeListener(changed);
+    widget.administration?.removeListener(accessChanged);
     widget.controller.reset();
     for (final field in fields) {
       field.dispose();
@@ -169,13 +180,16 @@ class _IntakeScreenState extends State<IntakeScreen> {
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: Listenable.merge([
           widget.controller,
+          if (widget.controller.media != null) widget.controller.media!,
           if (widget.administration != null) widget.administration!,
         ]),
         builder: (context, _) {
           final c = widget.controller, p = c.preview;
-          final blocked = c.busy || c.mutating || c.uncertain;
+          final mediaBusy =
+              (c.media?.picking ?? false) || (c.media?.uploading ?? false);
+          final blocked = c.busy || c.mutating || c.uncertain || mediaBusy;
           return PopScope(
-            canPop: !c.mutating,
+            canPop: !c.mutating && !mediaBusy,
             child: Scaffold(
               appBar: AppBar(
                 title: Text(intakeCopy(context, IntakeCopy.title)),
@@ -225,7 +239,7 @@ class _IntakeScreenState extends State<IntakeScreen> {
                               (widget.administration?.allows('visit.read') ??
                                   true))
                             TextButton(
-                              onPressed: c.busy
+                              onPressed: c.busy || mediaBusy
                                   ? null
                                   : () => Navigator.pushNamed(
                                       context, '/visits',
@@ -233,6 +247,14 @@ class _IntakeScreenState extends State<IntakeScreen> {
                               child:
                                   Text(visitCopy(context, VisitCopy.openVisit)),
                             ),
+                          if (c.media != null && mediaRead) ...[
+                            IntakeMediaSelection(
+                                controller: c.media!,
+                                enabled: mediaWrite && !mediaBusy,
+                                visitId: c.createdId),
+                            VisitMediaGallery(
+                                controller: c.media!, visitId: c.createdId!),
+                          ],
                         ] else if (c.uncertain)
                           Text(intakeCopy(context, IntakeCopy.doNotRetry))
                         else if (widget.appointmentId != null && p == null) ...[
@@ -286,6 +308,10 @@ class _IntakeScreenState extends State<IntakeScreen> {
                                 context, IntakeCopy.nationalProvided)),
                           if (email.text.isNotEmpty)
                             Text(intakeCopy(context, IntakeCopy.emailProvided)),
+                          if (c.media != null)
+                            IntakeMediaSelection(
+                                controller: c.media!,
+                                enabled: !blocked && mediaWrite),
                           TextButton(
                             onPressed: blocked || !allowed ? null : submit,
                             child:
@@ -449,6 +475,10 @@ class _IntakeScreenState extends State<IntakeScreen> {
                                   intakeCopy(context, IntakeCopy.emailOptional),
                             ),
                           ),
+                          if (c.media != null)
+                            IntakeMediaSelection(
+                                controller: c.media!,
+                                enabled: !blocked && mediaWrite),
                           TextButton(
                             onPressed: blocked ? null : toReview,
                             child: Text(intakeCopy(context, IntakeCopy.review)),

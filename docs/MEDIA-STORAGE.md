@@ -1,11 +1,11 @@
 # Private media storage boundary
 
-Status: internal service, PostgreSQL catalog, restricted reconciliation worker,
-and private filesystem adapter. No upload or download HTTP
-route or authenticated transport is exposed by this issue's isolated code.
-The owning API issues must bind authenticated tenant, actor, permission,
-location, and object state on the server; a client-supplied tenant or actor ID
-is never an authorization source. Platform and tenant access remain separate.
+The private media foundation provides an internal service, PostgreSQL catalog,
+restricted reconciliation worker, and private filesystem adapter. GE-207
+defines authenticated intake-media routes on visits. The server binds
+authenticated tenant, actor, permission, location, and object state; a
+client-supplied tenant or actor ID is never an authorization source. Platform
+and tenant access remain separate.
 
 The `MediaStorage` port uses random 256-bit opaque internal keys. The initial
 filesystem implementation requires `MEDIA_ROOT` to name an existing absolute
@@ -18,27 +18,46 @@ port is the seam for a later S3-compatible adapter; no S3 adapter is
 implemented here. Storage operators must provide encrypted off-site backup and
 test restoration of media alongside the database before production.
 
-## Application and future HTTP contract
+## Application and visit-media HTTP contract
 
 The application boundary supports JPEG and PNG with a 10 MiB compressed limit,
 a 16-million-pixel decoded limit, at most four channels and one frame. It checks
 the detected format against the declared MIME, fully decodes with warnings treated
-as errors, and stores SHA-256 metadata. This is not malware scanning. The future upload endpoint must enforce the
+as errors, and stores SHA-256 metadata. This is not malware scanning. The upload endpoint must enforce the
 10 MiB byte limit while streaming, before buffering in application memory,
 and authenticate and authorize the target context before accepting content.
-Successful creation returns an opaque decimal-string media ID, MIME type, byte
-size, and lowercase SHA-256 digest; never the internal storage key. Future
-owning APIs must define route/method, input encoding, duplicate/idempotency,
-OpenAPI schemas and 401/403/404/413/415/503 behavior against the agreed API
-contract. Client input must not set actor, tenant, lifecycle time or storage key.
+`POST /api/v1/visits/{visitId}/media` accepts raw JPEG or PNG bytes and a
+canonical UUID in `Idempotency-Key`. Creation requires `visit.read` and
+`media.add`, an open visit, and selection of its actual assigned location.
+The asset and intake link commit atomically. The returned representation has
+separate decimal-string link and asset IDs, visit ID, version, MIME type,
+integer `sizeBytes`, lowercase SHA-256 digest, and UTC creation instant.
+Identical replays return the existing link; mismatched or deleted links
+conflict. The nullable upload key introduced by migration
+`1800000000022-VisitMediaUploadKey.ts` is unique per tenant and visit,
+including previously soft-deleted links. Existing links without an upload key
+remain compatible. Client input must not set actor, tenant, lifecycle time or
+storage key.
 
-A download resolves metadata within the authenticated tenant, checks access to
-the actual resource and location, and verifies size and digest before returning
-bytes. Future HTTP adapters must set the stored content type and byte length,
+The list and content routes (`GET /api/v1/visits/{visitId}/media` and
+`GET /api/v1/visits/{visitId}/media/{linkId}/content`) require `visit.read`
+with verified active staff context. A download resolves metadata within the
+authenticated tenant, checks the link to the visit, and verifies size and
+digest before returning bytes. HTTP adapters must set the stored content type and byte length,
 use a private no-store cache policy and `X-Content-Type-Options: nosniff`, and
 never expose raw storage exceptions. Authenticated policy determines whether a
 missing or forbidden record is returned as 404 or 403. Corrupt or unavailable
 storage is an operational failure; do not return its bytes.
+
+The intake client previews and removes up to three local images with a combined
+10 MiB temporary selection limit before creating the visit.
+After a verified visit response, each image is uploaded independently. A failed
+attachment can be retried explicitly with the same upload key and bytes, without
+replaying visit creation. The gallery requests metadata first and retains at
+most one explicitly viewed original at a time, outside Flutter's shared image
+cache. A context change or relevant permission loss clears temporary client
+attachment state. OCR provenance and operation attachments belong to separate
+issues.
 
 ## Commit outcomes and reconciliation
 
@@ -78,8 +97,8 @@ the migration job. The VPS example mounts the same operator-provided private
 directory into API and worker containers; its host permissions must allow the
 non-root runtime user to read and write before starting either service.
 Schedule this restricted command separately from the API once the deployment
-mount and backup operations are in place. HTTP/auth integration remains future
-work. The fixture catalog in unit tests is not a production persistence backend.
+mount and backup operations are in place. The fixture catalog in unit tests is
+not a production persistence backend.
 
 The reverse case—a committed metadata row whose file is missing—is detected by
 the download path; restoration or repair needs an operator workflow and must

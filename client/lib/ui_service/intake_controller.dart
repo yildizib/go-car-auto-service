@@ -4,6 +4,7 @@ import '../service/intake_service.dart';
 import '../service/customer_service.dart';
 import '../service/vehicle_service.dart';
 import 'staff_context_controller.dart';
+import 'visit_media_controller.dart';
 
 enum IntakeError {
   invalid,
@@ -20,14 +21,16 @@ class IntakeController extends ChangeNotifier {
     this._service,
     this._customers,
     this._vehicles,
-    this._context,
-  ) {
+    this._context, {
+    this.media,
+  }) {
     _context.addListener(_changed);
   }
   final IntakeService _service;
   final CustomerService _customers;
   final VehicleService _vehicles;
   final StaffContextController _context;
+  final VisitMediaController? media;
   IntakePreview? preview;
   IntakeResolution? resolution;
   List<Customer> customers = [];
@@ -65,6 +68,7 @@ class IntakeController extends ChangeNotifier {
   void reset() {
     if (mutating) return;
     _changed();
+    media?.clear();
   }
 
   @override
@@ -72,6 +76,7 @@ class IntakeController extends ChangeNotifier {
     _disposed = true;
     _generation++;
     _context.removeListener(_changed);
+    media?.dispose();
     super.dispose();
   }
 
@@ -103,6 +108,7 @@ class IntakeController extends ChangeNotifier {
         _ => 0,
       };
       if (status == 401 || status == 403) {
+        media?.clear();
         preview = null;
         resolution = null;
         customers = [];
@@ -225,7 +231,8 @@ class IntakeController extends ChangeNotifier {
     }
   }
 
-  Future<bool> create(Map<String, Object?> values) {
+  Future<bool> create(Map<String, Object?> values) async {
+    if (media?.picking ?? false) return false;
     final p = preview;
     final customer = customerId, vehicle = vehicleId;
     final appointment = p != null && !direct ? p.appointmentId : null;
@@ -238,9 +245,9 @@ class IntakeController extends ChangeNotifier {
         (p != null &&
             !direct &&
             (!p.canConvert || p.locationId != locationId))) {
-      return Future.value(false);
+      return false;
     }
-    return _run((t, l, g) async {
+    final created = await _run((t, l, g) async {
       final result = await _service.create(t, l, {
         ...values,
         'customerId': customer,
@@ -259,5 +266,13 @@ class IntakeController extends ChangeNotifier {
       }
       createdId = result.id;
     }, mutation: true);
+    final visit = createdId;
+    if (created && visit != null && media != null) {
+      for (final image in List<SelectedImage>.of(media!.selected)) {
+        if (createdId != visit) break;
+        await media!.upload(visit, image);
+      }
+    }
+    return created;
   }
 }

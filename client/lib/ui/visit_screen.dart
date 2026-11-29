@@ -1,18 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 import '../ui_service/tenant_administration_controller.dart';
 import '../ui_service/visit_controller.dart';
+import '../ui_service/visit_media_controller.dart';
 import 'shell.dart';
 import 'visit_copy.dart';
+import 'visit_media_widget.dart';
 
 class VisitScreen extends StatefulWidget {
   const VisitScreen(
       {super.key,
       required this.controller,
+      this.media,
       this.administration,
       this.initialId,
       this.onChangeLocation,
       this.onSignOut});
   final VisitController controller;
+  final VisitMediaController? media;
   final TenantAdministrationController? administration;
   final String? initialId;
   final VoidCallback? onChangeLocation, onSignOut;
@@ -45,6 +49,7 @@ class _VisitScreenState extends State<VisitScreen> {
     super.initState();
     revision = widget.controller.revision;
     readAllowed = allows('visit.read');
+    widget.media?.setAccess(read: readAllowed, write: false);
     pendingInitial = widget.initialId != null;
     widget.controller.addListener(changed);
     widget.administration?.addListener(accessChanged);
@@ -76,6 +81,7 @@ class _VisitScreenState extends State<VisitScreen> {
   void accessChanged() {
     if (!mounted) return;
     final canRead = allows('visit.read');
+    widget.media?.setAccess(read: canRead, write: false);
     if (!canRead && readAllowed) {
       widget.controller.clearAccess();
     }
@@ -285,7 +291,10 @@ class _VisitScreenState extends State<VisitScreen> {
         Text(
             '${label(handover.kind == 'dropoff' ? VisitCopy.dropoff : VisitCopy.pickup)}: ${handover.personName} ${handover.personPhone ?? ''} · ${DateTime.parse(handover.createdAt).toLocal()}'),
       Text(label(VisitCopy.workPending)),
-      Text(label(VisitCopy.mediaPending)),
+      if (widget.media != null && allows('visit.read'))
+        VisitMediaGallery(controller: widget.media!, visitId: value.id)
+      else
+        Text(label(VisitCopy.mediaPending)),
       Text(label(VisitCopy.timelinePending)),
       if (value.status == 'open' &&
           value.locationId == widget.controller.activeLocationId &&

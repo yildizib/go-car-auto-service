@@ -352,6 +352,9 @@ export class VisitMediaEntity {
   @Column({ name: "purpose", type: "text" })
   purpose!: string;
 
+  @Column({ name: "upload_key", type: "uuid", nullable: true })
+  uploadKey!: string | null;
+
   @Column({ name: "version", type: "bigint", default: 1 })
   version!: string;
 

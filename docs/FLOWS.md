@@ -66,6 +66,8 @@ flowchart LR
 
 Appointment details carry forward without duplicate entry when the active location matches the appointment location; walk-ins start from an empty intake. An arrival at another location uses direct intake and the appointment is managed separately. Require the drop-off person's full name and phone. National ID/email are optional. Resolve customer/vehicle, capture the complaint and current odometer or a reason it is unavailable, and review before opening one visit at the active location. The receiving staff member and UTC time are recorded from the authenticated request and server application clock; the client sends no event time.
 
+Staff with visit read and media add permissions can preview/remove optional intake images before confirming. After the server confirms the new visit, upload each selected image independently. Display attachment progress and allow explicit same-key retry of an unsuccessful attachment without resubmitting the visit.
+
 ```mermaid
 flowchart LR
   A["Appointment arrival or walk-in"] --> B["Resolve customer and vehicle"]
@@ -73,6 +75,14 @@ flowchart LR
   C --> D["Drop-off person and intake images"]
   D --> E["Review intake"]
   E --> F["Open visit at fixed location"]
+  F --> K{"Images selected?"}
+  K -->|No| I["View visit"]
+  K -->|Yes| G["Upload selected images to confirmed visit"]
+  G --> H{"Attachment confirmed?"}
+  H -->|Yes| I
+  H -->|No| J["Retry attachment explicitly"]
+  J --> G
+  H -->|Leave visit intact| I
 ```
 
 ## F6. Visit list and detail

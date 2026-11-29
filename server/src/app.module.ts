@@ -44,6 +44,10 @@ import { ScopedIntake } from "./adapters/persistence/intake/intake.repository";
 import { VisitModule } from "./adapters/http/visit/module";
 import { VisitService } from "./application/visit/service";
 import { ScopedVisits } from "./adapters/persistence/visit/scoped-visits";
+import { VisitMediaModule } from "./adapters/http/visit-media/module";
+import { ScopedVisitMedia } from "./adapters/persistence/media/scoped-visit-media";
+import { PrivateFilesystem } from "./adapters/persistence/media/private-filesystem";
+import { SharpMediaValidator } from "./adapters/media/sharp-media-validator";
 
 export const SUPPORT_READ_PORT = Symbol("SUPPORT_READ_PORT");
 
@@ -72,6 +76,7 @@ export class AppModule {
     contextService: StaffContextService,
     directoryRole: string,
     supportLifecycleRole: string,
+    mediaEnvironment: NodeJS.ProcessEnv = process.env,
   ): DynamicModule {
     return {
       module: AppModule,
@@ -134,6 +139,14 @@ export class AppModule {
         ),
         VisitModule.register(
           new VisitService(new ScopedVisits(contextService, sources.tenant)),
+        ),
+        VisitMediaModule.register(
+          new ScopedVisitMedia(
+            contextService,
+            sources.tenant,
+            () => PrivateFilesystem.fromEnvironment(mediaEnvironment),
+            new SharpMediaValidator(),
+          ),
         ),
         TenantUsersModule.register(
           new TenantUsersService(
