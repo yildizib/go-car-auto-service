@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../ui_service/shell_controller.dart';
 import '../ui_service/staff_auth_controller.dart';
 import '../ui_service/staff_context_controller.dart';
@@ -8,18 +9,21 @@ import 'staff_auth_screen.dart';
 import 'staff_context_screen.dart';
 
 class StaffFlow extends StatefulWidget {
-  const StaffFlow(
-      {super.key,
-      required this.auth,
-      required this.contextController,
-      required this.shell,
-      this.showTemplates = false,
-      this.administration});
+  const StaffFlow({
+    super.key,
+    required this.auth,
+    required this.contextController,
+    required this.shell,
+    this.showTemplates = false,
+    this.showVehicles = false,
+    this.administration,
+  });
   final StaffAuthController auth;
   final StaffContextController contextController;
   final ShellController shell;
   final bool showTemplates;
   final TenantAdministrationController? administration;
+  final bool showVehicles;
   @override
   State<StaffFlow> createState() => _StaffFlowState();
 }
@@ -56,8 +60,10 @@ class _StaffFlowState extends State<StaffFlow> with WidgetsBindingObserver {
     if (selection == null) {
       if (widget.shell.hasSession) widget.shell.clearStaffSelection();
     } else {
-      widget.shell
-          .applyStaffSelection(selection.tenant.name, selection.location.name);
+      widget.shell.applyStaffSelection(
+        selection.tenant.name,
+        selection.location.name,
+      );
     }
     if (mounted) setState(() {});
   }
@@ -85,19 +91,26 @@ class _StaffFlowState extends State<StaffFlow> with WidgetsBindingObserver {
     }
     if (widget.contextController.state != StaffContextView.ready) {
       return Scaffold(
-          appBar: AppBar(title: const Text('Go Electric'), actions: [
+        appBar: AppBar(
+          title: const Text('Go Electric'),
+          actions: [
             IconButton(
-                onPressed: widget.auth.signOut,
-                icon: const Icon(Icons.logout),
-                tooltip: 'Sign out')
-          ]),
-          body: StaffContextScreen(controller: widget.contextController));
+              onPressed: widget.auth.signOut,
+              icon: const Icon(Icons.logout),
+              tooltip: 'Sign out',
+            ),
+          ],
+        ),
+        body: StaffContextScreen(controller: widget.contextController),
+      );
     }
     return Shell(
-        controller: widget.shell,
-        showTemplates: widget.showTemplates,
-        administration: widget.administration,
-        onChangeLocation: widget.contextController.start,
-        onSignOut: widget.auth.signOut);
+      controller: widget.shell,
+      showTemplates: widget.showTemplates,
+      showVehicles: widget.showVehicles,
+      administration: widget.administration,
+      onChangeLocation: widget.contextController.start,
+      onSignOut: widget.auth.signOut,
+    );
   }
 }

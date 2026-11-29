@@ -15,7 +15,7 @@ The current and previous deployed client minor versions must remain supported wi
 Future owning issues define and add OpenAPI operations for:
 
 - Platform tenant provisioning and support sessions are separate from the implemented platform authentication path.
-- Vehicles, associations, and appointments.
+- Appointments.
 - Visits, handovers, operations, checklists, parts, and media.
 - Audit, timeline, trash, and the separate platform tenant/support path.
 
@@ -75,6 +75,22 @@ The `/api/v1/customers` routes require an active staff bearer token and selected
 | `PATCH /{id}/contacts/{contactId}` | Update a contact with its current decimal-string `version`. |
 
 Search matches names and phone numbers of customers and nondeleted contacts case-insensitively. National and tax IDs are accepted as optional write fields but excluded from list, suggestion and detail responses; omission on update preserves stored values. The person form requires first name, last name and phone; the organization form requires its name and exactly one nondeleted primary contact with name and phone. Existing primary-contact reassignment is atomic. Missing accessible records return `404`; malformed data returns `400`; stale versions and incompatible primary-contact changes return `409`. IDs and versions remain decimal strings. General trash and restore are tracked separately.
+
+## Vehicles and primary-customer associations
+
+The `/api/v1/vehicles` routes require an active staff bearer token and verified selected tenant/location. Vehicle data and committed delivery history are tenant-wide across locations. Reads require `vehicle.read`, creation requires `vehicle.create`, and ordinary changes require `vehicle.update_open` and the assigned selected location. Responses use `Cache-Control: no-store`.
+
+| Method and relative path | Operation |
+| --- | --- |
+| `GET /` | List nondeleted vehicles by ascending ID, optionally matching plate or VIN using `search`, `limit` and `offset`. |
+| `GET /{id}` | Return vehicle detail, `delivered` state and effective-dated customer associations ordered newest first. |
+| `POST /` | Create a vehicle and its first primary-customer association atomically. |
+| `PATCH /{id}` | Update vehicle master data before its first delivered visit. |
+| `POST /{id}/customer` | End the current association and create the new one in the same transaction. |
+
+Creation accepts `vehicle` (plate, optional plate country, VIN, make and model, active/inactive status) and `customerId`. Updates accept the current vehicle `version` and `vehicle`; reassociation accepts `version` and `customerId`. Plates are free text and nonunique. VIN is optional; nondeleted VIN conflicts return `409`. Search supplies possible matches without merging, ignoring case for plate and VIN and whitespace in VIN. The association history includes decimal-string IDs, customer IDs, UTC `validFrom` and nullable `validTo` with six fractional digits; a null end identifies the current customer. Association transitions must advance the effective time and are atomic with version checks and audit events. Once a committed pickup exists at any tenant location, `delivered` is true and both ordinary mutations return `409`. Reasoned vehicle amendments remain GE-210.
+
+The vehicle mutation transaction locks the vehicle row before checking delivered history. GE-206/209 delivery must acquire the same vehicle lock before locking the visit or inserting pickup, hold it through commit and recheck visit and vehicle/customer invariants after waiting. That future workflow must verify pickup-versus-edit concurrency before it is delivered.
 
 ## Maintenance templates
 

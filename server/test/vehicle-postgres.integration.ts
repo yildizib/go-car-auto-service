@@ -1,0 +1,416 @@
+import "reflect-metadata";
+import { randomBytes, randomUUID } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { INestApplication } from "@nestjs/common";
+import { Test } from "@nestjs/testing";
+import { DataSource } from "typeorm";
+import request from "supertest";
+import { configureApp } from "../src/app";
+import { VehicleService } from "../src/application/vehicle/service";
+import { ScopedVehicles } from "../src/adapters/persistence/vehicle/scoped-vehicles";
+import { VehicleModule } from "../src/adapters/http/vehicle/module";
+import { StaffAuthService } from "../src/application/staff-auth/service";
+import { StaffContextService } from "../src/application/staff-context/service";
+import { hashPassword } from "../src/domain/staff-auth/password";
+import {
+  OrmStaffAuthAudit,
+  OrmStaffAuthStore,
+} from "../src/adapters/persistence/staff-auth/orm-store";
+import { OrmStaffContextStore } from "../src/adapters/persistence/staff-context/store";
+import { runtimeEntities } from "../src/adapters/persistence/orm/runtime-entities";
+import {
+  createTwoTenantFixture,
+  TwoTenantFixture,
+} from "./fixtures/two-tenant";
+
+describe("vehicle API on PostgreSQL", () => {
+  jest.setTimeout(60000);
+  let f: TwoTenantFixture,
+    staffDb: DataSource,
+    tenantDb: DataSource,
+    app: INestApplication;
+  let auth: StaffAuthService,
+    tokenA: string,
+    tokenB: string,
+    readerToken: string;
+  const role = `vehicle_staff_${randomBytes(8).toString("hex")}`;
+  let roleCreated = false;
+  beforeAll(async () => {
+    const url = process.env.TEST_DATABASE_URL;
+    if (!url) throw new Error("TEST_DATABASE_URL required");
+    f = await createTwoTenantFixture(url);
+    execFileSync(
+      process.execPath,
+      ["dist/adapters/persistence/staff-auth/provision-staff-role.js"],
+      {
+        env: {
+          ...process.env,
+          DATABASE_URL: url,
+          PGOPTIONS: `-c search_path=${f.schema}`,
+          STAFF_AUTH_DB_ROLE: role,
+          STAFF_AUTH_DB_PASSWORD: "StaffTestPassword1234",
+          TENANT_DB_PASSWORD: "TestOnlyPassword1234",
+        },
+        stdio: "pipe",
+      },
+    );
+    roleCreated = true;
+    const login = new URL(url);
+    login.username = role;
+    login.password = "StaffTestPassword1234";
+    staffDb = new DataSource({
+      type: "postgres",
+      url: login.toString(),
+      entities: [...runtimeEntities.staff],
+      extra: { options: `-c search_path=${f.schema}` },
+    });
+    tenantDb = new DataSource({
+      type: "postgres",
+      url: f.pool.options.connectionString,
+      entities: [...runtimeEntities.tenant],
+      extra: { options: `-c search_path=${f.schema}` },
+    });
+    await staffDb.initialize();
+    await tenantDb.initialize();
+    const staff = { role: "staff" as const, dataSource: staffDb };
+    auth = new StaffAuthService(
+      new OrmStaffAuthStore(staff, role),
+      new OrmStaffAuthAudit(staff, role, f.system),
+    );
+    const context = new StaffContextService(
+      auth,
+      new OrmStaffContextStore(staff, role),
+    );
+    await f.owner.query(
+      "SELECT set_config('app.actor_id',$1,false),set_config('app.tenant_id',$2,false),set_config('app.request_id',$3,false),set_config('app.event_time',$4,false),set_config('app.action','fixture',false)",
+      [f.system, f.a.id, randomUUID(), new Date().toISOString()],
+    );
+    const hash = await hashPassword("ExamplePassword123!");
+    await f.owner.query(
+      "UPDATE app_user SET password_hash=$1,updated_at=now(),updated_by=$2 WHERE login_name IN ('fixture-A','fixture-B','reader-A')",
+      [hash, f.system],
+    );
+    const member = (
+      await f.owner.query(
+        "SELECT m.id FROM tenant_membership m JOIN actor a ON a.app_user_id=m.user_id WHERE m.tenant_id=$1 AND a.id=$2",
+        [f.a.id, f.a.actor],
+      )
+    )[0].id;
+    await f.owner.query(
+      "INSERT INTO membership_location (tenant_id,membership_id,location_id,created_at,created_by) VALUES ($1,$2,$3,now(),$4)",
+      [f.a.id, member, f.a.otherLocation, f.system],
+    );
+    for (const key of ["vehicle.read", "vehicle.create", "vehicle.update_open"])
+      await f.owner.query(
+        "INSERT INTO role_permission (tenant_id,role_id,permission_key,created_at,created_by) VALUES ($1,$2,$3,now(),$4)",
+        [f.a.id, f.a.customRole, key, f.system],
+      );
+    tokenA = (
+      await auth.signIn("fixture-A", "ExamplePassword123!", randomUUID())
+    ).accessToken;
+    tokenB = (
+      await auth.signIn("fixture-B", "ExamplePassword123!", randomUUID())
+    ).accessToken;
+    readerToken = (
+      await auth.signIn("reader-A", "ExamplePassword123!", randomUUID())
+    ).accessToken;
+    const module = await Test.createTestingModule({
+      imports: [
+        VehicleModule.register(
+          new VehicleService(
+            new ScopedVehicles(context, {
+              role: "tenant",
+              dataSource: tenantDb,
+            }),
+          ),
+        ),
+      ],
+    }).compile();
+    app = module.createNestApplication();
+    configureApp(app);
+    await app.init();
+  });
+  afterAll(async () => {
+    if (app) await app.close();
+    if (staffDb?.isInitialized) await staffDb.destroy();
+    if (tenantDb?.isInitialized) await tenantDb.destroy();
+    if (f) {
+      if (roleCreated) {
+        await f.owner.query(`DROP OWNED BY ${role}`);
+        await f.owner.query(`DROP ROLE ${role}`);
+      }
+      await f.cleanup();
+    }
+  });
+  function api(
+    method: "get" | "post" | "patch",
+    path: string,
+    token = tokenA,
+    tenant = f.a.id,
+    location = f.a.location,
+  ) {
+    const agent = request(app.getHttpServer());
+    return agent[method](path)
+      .set("Authorization", `Bearer ${token}`)
+      .set("X-Tenant-Id", tenant)
+      .set("X-Location-Id", location);
+  }
+  async function customer(name: string) {
+    const rows = await f.owner.query(
+      "INSERT INTO customer (tenant_id,kind,first_name,last_name,phone,status,created_at,created_by) VALUES ($1,'person',$2,'Test','123','active',now(),$3) RETURNING id",
+      [f.a.id, name, f.system],
+    );
+    return rows[0].id as string;
+  }
+  const vehicle = { plate: "GB / 12-ABC", status: "active" };
+  async function create(customerId: string, values: object = {}) {
+    return api("post", "/api/v1/vehicles")
+      .send({
+        customerId,
+        vehicle: { ...vehicle, ...values },
+      })
+      .expect(201);
+  }
+  it("creates duplicate foreign plates without VIN and reads across locations, not tenants", async () => {
+    const customerId = await customer("First");
+    const first = await create(customerId);
+    const second = await create(customerId);
+    expect(first.body.id).not.toBe(second.body.id);
+    expect(first.body.vin).toBeNull();
+    const list = await api(
+      "get",
+      "/api/v1/vehicles?search=GB",
+      tokenA,
+      f.a.id,
+      f.a.otherLocation,
+    ).expect(200);
+    expect(list.body.items.map((x: { id: string }) => x.id)).toEqual(
+      expect.arrayContaining([first.body.id, second.body.id]),
+    );
+    const detail = await api(
+      "get",
+      `/api/v1/vehicles/${first.body.id}`,
+      tokenA,
+      f.a.id,
+      f.a.otherLocation,
+    ).expect(200);
+    expect(detail.body.delivered).toBe(false);
+    expect(detail.body.associations).toEqual([
+      expect.objectContaining({ customerId, validTo: null }),
+    ]);
+    const [history] = await f.owner.query(
+      `SELECT to_char(valid_from AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS instant FROM vehicle_customer WHERE vehicle_id=$1`,
+      [first.body.id],
+    );
+    expect(detail.body.associations[0].validFrom).toBe(history.instant);
+    await api(
+      "get",
+      `/api/v1/vehicles/${first.body.id}`,
+      tokenB,
+      f.b.id,
+      f.b.location,
+    ).expect(404);
+    await api("get", "/api/v1/vehicles", tokenA, f.a.id, f.b.location).expect(
+      403,
+    );
+    const rows = await f.owner.query(
+      "SELECT created_by,request_id FROM audit_event WHERE tenant_id=$1 AND subject_type='vehicle' AND subject_id=$2",
+      [f.a.id, first.body.id],
+    );
+    expect(rows).toEqual([
+      expect.objectContaining({
+        created_by: f.a.actor,
+        request_id: first.headers["x-request-id"],
+      }),
+    ]);
+  });
+  it("rejects VIN conflicts and rolls back both vehicle and link", async () => {
+    const customerId = await customer("Vin");
+    const existing = await create(customerId, { vin: "VIN 123" });
+    const suggestions = await api(
+      "get",
+      "/api/v1/vehicles?search=vin123",
+    ).expect(200);
+    expect(suggestions.body.items).toEqual([
+      expect.objectContaining({ id: existing.body.id, vin: "VIN 123" }),
+    ]);
+    const before = await f.owner.query(
+      "SELECT count(*)::int AS n FROM vehicle WHERE tenant_id=$1",
+      [f.a.id],
+    );
+    const conflict = await api("post", "/api/v1/vehicles")
+      .send({ customerId, vehicle: { ...vehicle, vin: "vin123" } })
+      .expect(409);
+    expect(
+      await f.owner.query(
+        "SELECT id FROM audit_event WHERE tenant_id=$1 AND request_id=$2",
+        [f.a.id, conflict.headers["x-request-id"]],
+      ),
+    ).toEqual([]);
+    const after = await f.owner.query(
+      "SELECT count(*)::int AS n FROM vehicle WHERE tenant_id=$1",
+      [f.a.id],
+    );
+    expect(after).toEqual(before);
+    await api("post", "/api/v1/vehicles")
+      .send({ customerId: "999999999", vehicle })
+      .expect(404);
+    expect(
+      await f.owner.query(
+        "SELECT count(*)::int AS n FROM vehicle WHERE tenant_id=$1",
+        [f.a.id],
+      ),
+    ).toEqual(before);
+  });
+  it("excludes soft-deleted vehicles and permits reuse of their VIN", async () => {
+    const customerId = await customer("Archived vehicle");
+    const archived = await create(customerId, {
+      plate: "ARCHIVED-PLATE",
+      vin: "ARCHIVED-VIN",
+    });
+    await f.owner.query(
+      "UPDATE vehicle SET deleted_at=now(),deleted_by=$1,updated_at=now(),updated_by=$1 WHERE tenant_id=$2 AND id=$3",
+      [f.system, f.a.id, archived.body.id],
+    );
+    const list = await api(
+      "get",
+      "/api/v1/vehicles?search=ARCHIVED-PLATE",
+    ).expect(200);
+    expect(list.body.items).toEqual([]);
+    await api("get", `/api/v1/vehicles/${archived.body.id}`).expect(404);
+    const replacement = await create(customerId, { vin: "archived-vin" });
+    expect(replacement.body.id).not.toBe(archived.body.id);
+  });
+  it("keeps effective dated history and serializes competing association changes", async () => {
+    const firstCustomer = await customer("Original");
+    const secondCustomer = await customer("Next");
+    const thirdCustomer = await customer("Other");
+    const created = await create(firstCustomer);
+    const id = created.body.id as string;
+    const result = await Promise.all(
+      [secondCustomer, thirdCustomer].map((customerId) =>
+        api("post", `/api/v1/vehicles/${id}/customer`).send({
+          version: created.body.version,
+          customerId,
+        }),
+      ),
+    );
+    expect(result.map((x) => x.status).sort()).toEqual([201, 409]);
+    const detail = await api("get", `/api/v1/vehicles/${id}`).expect(200);
+    expect(detail.body.version).toBe("2");
+    expect(detail.body.associations).toHaveLength(2);
+    const old = detail.body.associations.find(
+      (x: { customerId: string }) => x.customerId === firstCustomer,
+    );
+    const current = detail.body.associations.find(
+      (x: { validTo: string | null }) => x.validTo === null,
+    );
+    expect(new Date(old.validTo).getTime()).toBeGreaterThan(
+      new Date(old.validFrom).getTime(),
+    );
+    expect(current.validFrom).toBe(old.validTo);
+    const events = await f.owner.query(
+      "SELECT action,created_by,request_id FROM audit_event WHERE tenant_id=$1 AND subject_type='vehicle_customer' AND request_id=$2 ORDER BY id",
+      [f.a.id, result.find((x) => x.status === 201)!.headers["x-request-id"]],
+    );
+    expect(events).toHaveLength(2);
+    expect(
+      events.every(
+        (row: { created_by: string }) => row.created_by === f.a.actor,
+      ),
+    ).toBe(true);
+    await api("patch", `/api/v1/vehicles/${id}`)
+      .send({ version: "1", vehicle })
+      .expect(409);
+    await api("patch", `/api/v1/vehicles/${id}`)
+      .send({ version: "2", vehicle: { ...vehicle, plate: "CH-123" } })
+      .expect(200);
+  });
+  it("enforces each permission and immediately reflects revocation", async () => {
+    const customerId = await customer("Permission");
+    const created = await create(customerId);
+    const id = created.body.id as string;
+    await api("get", "/api/v1/vehicles", readerToken).expect(200);
+    await api("get", `/api/v1/vehicles/${id}`, readerToken).expect(200);
+    for (const [key, method, path, body] of [
+      ["vehicle.read", "get", `/api/v1/vehicles/${id}`, null],
+      ["vehicle.read", "get", "/api/v1/vehicles", null],
+      ["vehicle.create", "post", "/api/v1/vehicles", { customerId, vehicle }],
+      [
+        "vehicle.update_open",
+        "patch",
+        `/api/v1/vehicles/${id}`,
+        { version: "1", vehicle },
+      ],
+      [
+        "vehicle.update_open",
+        "post",
+        `/api/v1/vehicles/${id}/customer`,
+        { version: "1", customerId },
+      ],
+    ] as const) {
+      await f.owner.query(
+        "UPDATE role_permission SET deleted_at=now(),deleted_by=$1,updated_at=now(),updated_by=$1 WHERE tenant_id=$2 AND role_id=$3 AND permission_key=$4",
+        [f.system, f.a.id, f.a.customRole, key],
+      );
+      const req = api(method, path, readerToken);
+      await (body ? req.send(body) : req).expect(403);
+      await f.owner.query(
+        "UPDATE role_permission SET deleted_at=NULL,deleted_by=NULL,updated_at=now(),updated_by=$1 WHERE tenant_id=$2 AND role_id=$3 AND permission_key=$4",
+        [f.system, f.a.id, f.a.customRole, key],
+      );
+    }
+  });
+  it("rejects invalid or unauthenticated requests and stale association versions", async () => {
+    const customerId = await customer("Validation");
+    const created = await create(customerId);
+    await request(app.getHttpServer()).get("/api/v1/vehicles").expect(401);
+    await api("post", "/api/v1/vehicles")
+      .send({ customerId, vehicle: { ...vehicle, plate: " " } })
+      .expect(400);
+    await api("post", `/api/v1/vehicles/${created.body.id}/customer`)
+      .send({ customerId, version: "99" })
+      .expect(409);
+    await api("get", `/api/v1/vehicles/${created.body.id}`)
+      .set("X-Tenant-Id", "01")
+      .expect(400);
+  });
+  it("rejects ordinary changes after a completed pickup", async () => {
+    const customerId = await customer("Delivered");
+    const other = await customer("Replacement");
+    const created = await create(customerId);
+    const user = (
+      await f.owner.query("SELECT app_user_id FROM actor WHERE id=$1", [
+        f.a.actor,
+      ])
+    )[0].app_user_id;
+    await f.owner.startTransaction();
+    try {
+      const [visit] = await f.owner.query(
+        "INSERT INTO service_visit (tenant_id,location_id,customer_id,vehicle_id,customer_name_snapshot,plate_snapshot,odometer_km,complaint,result_summary,status,closed_at,created_at,created_by) VALUES ($1,$2,$3,$4,'Delivered','GB / 12-ABC',1,'Service','Done','closed',now(),now(),$5) RETURNING id",
+        [f.a.id, f.a.otherLocation, customerId, created.body.id, f.system],
+      );
+      await f.owner.query(
+        "INSERT INTO visit_handover (tenant_id,visit_id,kind,person_name,person_phone,staff_user_id,created_at,created_by) VALUES ($1,$2,'dropoff','Dropoff','123',$3,now(),$4),($1,$2,'pickup','Pickup',NULL,$3,now(),$4)",
+        [f.a.id, visit.id, user, f.system],
+      );
+      await f.owner.commitTransaction();
+    } catch (error) {
+      await f.owner.rollbackTransaction();
+      throw error;
+    }
+    await api("patch", `/api/v1/vehicles/${created.body.id}`)
+      .send({ version: created.body.version, vehicle })
+      .expect(409);
+    await api("post", `/api/v1/vehicles/${created.body.id}/customer`)
+      .send({ version: created.body.version, customerId: other })
+      .expect(409);
+    const result = await api(
+      "get",
+      `/api/v1/vehicles/${created.body.id}`,
+    ).expect(200);
+    expect(result.body.version).toBe(created.body.version);
+    expect(result.body.delivered).toBe(true);
+    expect(result.body.associations).toHaveLength(1);
+  });
+});

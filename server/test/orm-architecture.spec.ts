@@ -36,6 +36,9 @@ function violations(name: string, source: string): string[] {
   const customerRepository = normalized.endsWith(
     "/src/adapters/persistence/customer/customer.repository.ts",
   );
+  const vehicleRepository = normalized.endsWith(
+    "/src/adapters/persistence/vehicle/vehicle.repository.ts",
+  );
   const templateRepository = normalized.endsWith(
     "/src/adapters/persistence/templates/template.repository.ts",
   );
@@ -309,6 +312,7 @@ function violations(name: string, source: string): string[] {
         module.endsWith("orm-permission-security") &&
         !permissionRepository &&
         !customerRepository &&
+        !vehicleRepository &&
         !templateRepository &&
         !permissionSecurity
       )

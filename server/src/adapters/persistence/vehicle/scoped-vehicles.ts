@@ -1,0 +1,89 @@
+import { QueryFailedError } from "typeorm";
+import { VehicleFailure } from "../../../application/vehicle/service";
+import { StaffContextService } from "../../../application/staff-context/service";
+import { VehicleInput } from "../../../domain/vehicle/vehicle";
+import { VehicleSelection, VehiclesPort } from "../../../ports/vehicle";
+import { ScopedDataSource } from "../orm/runtime-sources";
+import { withStaffContextRead } from "../staff-context/read";
+import { withStaffContextWrite } from "../staff-context/write";
+import { VehicleRepository } from "./vehicle.repository";
+
+export class ScopedVehicles implements VehiclesPort {
+  constructor(
+    private readonly context: StaffContextService,
+    private readonly source: ScopedDataSource<"tenant">,
+  ) {}
+  private read<T>(
+    s: VehicleSelection,
+    work: (repo: VehicleRepository) => Promise<T>,
+  ) {
+    return withStaffContextRead(
+      this.context,
+      this.source,
+      s.token,
+      s.tenant,
+      s.location,
+      s.request,
+      (manager) => work(new VehicleRepository(manager, s.location)),
+    );
+  }
+  private async write<T>(
+    s: VehicleSelection,
+    action: string,
+    work: (repo: VehicleRepository) => Promise<T>,
+  ) {
+    try {
+      return await withStaffContextWrite(
+        this.context,
+        this.source,
+        s.token,
+        s.tenant,
+        s.location,
+        s.request,
+        action,
+        (manager) => work(new VehicleRepository(manager, s.location)),
+      );
+    } catch (error) {
+      if (
+        error instanceof QueryFailedError &&
+        (error.driverError as { code?: string; constraint?: string }).code ===
+          "23505" &&
+        (error.driverError as { constraint?: string }).constraint ===
+          "vehicle_active_vin"
+      )
+        throw new VehicleFailure("conflict", "VIN already in use");
+      throw error;
+    }
+  }
+  list(s: VehicleSelection, search: string, limit: number, offset: number) {
+    return this.read(s, (repo) => repo.list(search, limit, offset));
+  }
+  detail(s: VehicleSelection, id: string) {
+    return this.read(s, (repo) => repo.detail(id));
+  }
+  create(s: VehicleSelection, input: VehicleInput, customerId: string) {
+    return this.write(s, "vehicle.create", (repo) =>
+      repo.create(input, customerId),
+    );
+  }
+  update(
+    s: VehicleSelection,
+    id: string,
+    version: string,
+    input: VehicleInput,
+  ) {
+    return this.write(s, "vehicle.update", (repo) =>
+      repo.update(id, version, input),
+    );
+  }
+  associate(
+    s: VehicleSelection,
+    id: string,
+    version: string,
+    customerId: string,
+  ) {
+    return this.write(s, "vehicle.associate", (repo) =>
+      repo.associate(id, version, customerId),
+    );
+  }
+}

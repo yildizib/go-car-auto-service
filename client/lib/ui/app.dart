@@ -18,6 +18,8 @@ import '../ui_service/customer_controller.dart';
 import 'customer_screen.dart';
 import '../ui_service/tenant_administration_controller.dart';
 import 'tenant_administration_screen.dart';
+import '../ui_service/vehicle_controller.dart';
+import 'vehicle_screen.dart';
 
 /// A presentation route contract; the server remains the authorization boundary.
 class AppDestination {
@@ -35,6 +37,7 @@ class FoundationApp extends StatelessWidget {
     this.staffContext,
     this.tenantUsers,
     this.customers,
+    this.vehicles,
     this.templates,
     this.administration,
     this.destinations = const {},
@@ -45,6 +48,7 @@ class FoundationApp extends StatelessWidget {
   final StaffContextController? staffContext;
   final TenantUsersControllerFactory? tenantUsers;
   final CustomerController? customers;
+  final VehicleController? vehicles;
   final TemplateController? templates;
   final TenantAdministrationController? administration;
 
@@ -104,6 +108,15 @@ class FoundationApp extends StatelessWidget {
             requiresSession: true,
             builder: (_) => CustomerScreen(controller: customers!),
           ),
+        if (vehicles != null)
+          '/vehicles': AppDestination(
+            requiresSession: true,
+            builder: (_) => VehicleScreen(
+              controller: vehicles!,
+              onChangeLocation: staffContext?.start,
+              onSignOut: staffAuth?.signOut,
+            ),
+          ),
         if (templates != null)
           '/templates': AppDestination(
             requiresSession: true,
@@ -143,6 +156,7 @@ class FoundationApp extends StatelessWidget {
                 contextController: staffContext!,
                 showTemplates: templates != null,
                 administration: administration,
+                showVehicles: vehicles != null,
                 shell: controller,
               )
             : Shell(

@@ -54,8 +54,9 @@ class StaffHttpTransport implements StaffAuthTransport {
       throw ArgumentError('Invalid selection');
     }
     final allowed = method == 'GET' &&
-            RegExp(r'^/api/v1/staff/users(?:\?limit=25&offset=(?:0|[1-9][0-9]*))?$')
-                .hasMatch(path) ||
+            RegExp(
+              r'^/api/v1/staff/users(?:\?limit=25&offset=(?:0|[1-9][0-9]*))?$',
+            ).hasMatch(path) ||
         method == 'GET' &&
             RegExp(r'^/api/v1/staff/users/[1-9][0-9]*$').hasMatch(path) ||
         method == 'GET' && path == '/api/v1/staff/users/options' ||
@@ -65,8 +66,9 @@ class StaffHttpTransport implements StaffAuthTransport {
             RegExp(r'^/api/v1/staff/users(?:/[1-9][0-9]*/credentials)?$')
                 .hasMatch(path) ||
         method == 'PUT' &&
-            RegExp(r'^/api/v1/staff/users/[1-9][0-9]*/assignments/(?:role|location)/[1-9][0-9]*$')
-                .hasMatch(path);
+            RegExp(
+              r'^/api/v1/staff/users/[1-9][0-9]*/assignments/(?:role|location)/[1-9][0-9]*$',
+            ).hasMatch(path);
     if (!allowed) throw ArgumentError('Invalid API operation');
     return _send(
       method,
@@ -141,9 +143,9 @@ class StaffHttpTransport implements StaffAuthTransport {
         RegExp(r'^/api/v1/customers/[1-9][0-9]*$').hasMatch(uri.path);
     final contacts =
         RegExp(r'^/api/v1/customers/[1-9][0-9]*/contacts$').hasMatch(uri.path);
-    final contact =
-        RegExp(r'^/api/v1/customers/[1-9][0-9]*/contacts/[1-9][0-9]*$')
-            .hasMatch(uri.path);
+    final contact = RegExp(
+      r'^/api/v1/customers/[1-9][0-9]*/contacts/[1-9][0-9]*$',
+    ).hasMatch(uri.path);
     final allowed = !uri.hasAuthority &&
         !uri.hasScheme &&
         !uri.hasFragment &&
@@ -153,8 +155,46 @@ class StaffHttpTransport implements StaffAuthTransport {
                 (uri.path == '/api/v1/customers' || contacts)) ||
             (method == 'PATCH' && !uri.hasQuery && (detail || contact)));
     if (!allowed) throw ArgumentError('Invalid API operation');
-    return _send(method, path,
-        body: body, bearer: bearer, tenantId: tenantId, locationId: locationId);
+    return _send(
+      method,
+      path,
+      body: body,
+      bearer: bearer,
+      tenantId: tenantId,
+      locationId: locationId,
+    );
+  }
+
+  Future<Map<String, Object?>> sendVehicle(
+    String method,
+    String path, {
+    Map<String, Object?>? body,
+    required String bearer,
+    required String tenantId,
+    required String locationId,
+  }) {
+    DecimalId(tenantId);
+    DecimalId(locationId);
+    final uri = Uri.parse(path);
+    final list = uri.path == '/api/v1/vehicles';
+    final detail = RegExp(r'^/api/v1/vehicles/[1-9][0-9]*$').hasMatch(uri.path);
+    final association =
+        RegExp(r'^/api/v1/vehicles/[1-9][0-9]*/customer$').hasMatch(uri.path);
+    final allowed = !uri.hasAuthority &&
+        !uri.hasScheme &&
+        !uri.hasFragment &&
+        ((method == 'GET' && (list || detail) && (list || !uri.hasQuery)) ||
+            (method == 'POST' && !uri.hasQuery && (list || association)) ||
+            (method == 'PATCH' && !uri.hasQuery && detail));
+    if (!allowed) throw ArgumentError('Invalid API operation');
+    return _send(
+      method,
+      path,
+      body: body,
+      bearer: bearer,
+      tenantId: tenantId,
+      locationId: locationId,
+    );
   }
 
   Future<Map<String, Object?>> sendAdministration(

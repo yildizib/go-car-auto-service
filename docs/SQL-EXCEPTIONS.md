@@ -1,5 +1,7 @@
 # PostgreSQL SQL exception register
 
+Vehicle search uses the existing PostgreSQL `ILIKE` QueryBuilder pattern with escaped wildcard characters and bound search parameters on the verified tenant manager; fixed `regexp_replace` aligns VIN matching with the whitespace-insensitive VIN uniqueness constraint. Delivery detection is a tenant-scoped QueryBuilder existence check and the vehicle write uses a TypeORM pessimistic row lock. Association detail uses fixed UTC `to_char` QueryBuilder projections to retain database microseconds that JavaScript Dates cannot represent. GE-202 adds no native runtime statement or new database role grants. See `server/test/vehicle-postgres.integration.ts`.
+
 The default server data path is a TypeORM entity repository or QueryBuilder obtained from the current transaction's `EntityManager`. A native statement is allowed only when a PostgreSQL-specific security, transaction, or concurrency invariant cannot be expressed safely through that path. Run it with parameters on the same role-scoped `QueryRunner`; do not make an alternate connection or interpolate request values into SQL identifiers.
 
 For each retained runtime statement, record its source file, purpose, why the equivalent TypeORM API is insufficient, parameterization and role, and the integration test that protects its invariant. Review the generated SQL of TypeORM lock/query-builder operations before classifying them as equivalent. A server PR updates this register or explicitly reports that it adds no native SQL.
