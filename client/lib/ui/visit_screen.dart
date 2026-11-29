@@ -1,0 +1,385 @@
+import 'package:material_ui/material_ui.dart';
+import '../ui_service/tenant_administration_controller.dart';
+import '../ui_service/visit_controller.dart';
+import 'shell.dart';
+import 'visit_copy.dart';
+
+class VisitScreen extends StatefulWidget {
+  const VisitScreen(
+      {super.key,
+      required this.controller,
+      this.administration,
+      this.initialId,
+      this.onChangeLocation,
+      this.onSignOut});
+  final VisitController controller;
+  final TenantAdministrationController? administration;
+  final String? initialId;
+  final VoidCallback? onChangeLocation, onSignOut;
+  @override
+  State<VisitScreen> createState() => _VisitScreenState();
+}
+
+class _VisitScreenState extends State<VisitScreen> {
+  final start = TextEditingController(),
+      end = TextEditingController(),
+      locationId = TextEditingController();
+  final complaint = TextEditingController(),
+      odometer = TextEditingController(),
+      reason = TextEditingController();
+  String? location, status;
+  String page = 'list';
+  late int revision;
+  late bool readAllowed;
+  late bool pendingInitial;
+  bool allows(String permission) =>
+      widget.administration?.allows(permission) ?? true;
+  String label(VisitCopy key) => visitCopy(context, key);
+  String statusLabel(String value) => label(switch (value) {
+        'open' => VisitCopy.open,
+        'closed' => VisitCopy.closedStatus,
+        _ => VisitCopy.canceled,
+      });
+  @override
+  void initState() {
+    super.initState();
+    revision = widget.controller.revision;
+    readAllowed = allows('visit.read');
+    pendingInitial = widget.initialId != null;
+    widget.controller.addListener(changed);
+    widget.administration?.addListener(accessChanged);
+    if (!readAllowed) {
+      return;
+    } else if (widget.initialId == null) {
+      widget.controller.search();
+    } else {
+      pendingInitial = false;
+      open(widget.initialId!);
+    }
+  }
+
+  void changed() {
+    if (revision == widget.controller.revision) return;
+    revision = widget.controller.revision;
+    pendingInitial = false;
+    for (final field in [start, end, locationId, complaint, odometer, reason]) {
+      field.clear();
+    }
+    if (mounted) {
+      setState(() {
+        page = 'list';
+        location = status = null;
+      });
+    }
+  }
+
+  void accessChanged() {
+    if (!mounted) return;
+    final canRead = allows('visit.read');
+    if (!canRead && readAllowed) {
+      widget.controller.clearAccess();
+    }
+    if (canRead && !readAllowed) {
+      if (!pendingInitial) {
+        widget.controller.search();
+      } else {
+        pendingInitial = false;
+        open(widget.initialId!);
+      }
+    }
+    readAllowed = canRead;
+    if (!allows('visit.read') || !allows('visit.update_open')) {
+      complaint.clear();
+      odometer.clear();
+      reason.clear();
+      if (page == 'edit') setState(() => page = 'detail');
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(changed);
+    widget.administration?.removeListener(accessChanged);
+    widget.controller.cancelPending();
+    for (final field in [start, end, locationId, complaint, odometer, reason]) {
+      field.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> open(String id) async {
+    if (await widget.controller.open(id) && mounted) {
+      setState(() => page = 'detail');
+    }
+  }
+
+  void edit() {
+    final value = widget.controller.selected;
+    if (value == null ||
+        !allows('visit.read') ||
+        !allows('visit.update_open') ||
+        value.status != 'open' ||
+        value.locationId != widget.controller.activeLocationId) {
+      return;
+    }
+    complaint.text = value.complaint ?? '';
+    odometer.text = value.odometerKm?.toString() ?? '';
+    reason.text = value.odometerUnavailableReason ?? '';
+    setState(() => page = 'edit');
+  }
+
+  Future<void> save() async {
+    final value = widget.controller.selected;
+    if (value == null ||
+        !allows('visit.read') ||
+        !allows('visit.update_open')) {
+      return;
+    }
+    final text = odometer.text.trim();
+    final km = int.tryParse(text);
+    if (complaint.text.trim().isEmpty ||
+        complaint.text.length > 5000 ||
+        (text.isEmpty
+            ? reason.text.trim().isEmpty || reason.text.length > 5000
+            : km == null ||
+                km < 0 ||
+                km > 2147483647 ||
+                reason.text.trim().isNotEmpty)) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(label(VisitCopy.required))));
+      return;
+    }
+    final ok = await widget.controller
+        .save(value, complaint.text, km, text.isEmpty ? reason.text : null);
+    if (mounted && ok) setState(() => page = 'detail');
+    if (mounted && !ok && widget.controller.reloadId != null) {
+      setState(() => page = 'detail');
+    }
+  }
+
+  void back() {
+    if (widget.controller.mutating) return;
+    widget.controller.cancelPending();
+    setState(() => page = 'list');
+    widget.controller.refreshList();
+  }
+
+  Widget list() =>
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label(VisitCopy.filter)),
+        DropdownButton<String>(
+            value: location ?? '',
+            items: [
+              DropdownMenuItem(
+                  value: '', child: Text(label(VisitCopy.allLocations))),
+              for (final item in widget.controller.locations)
+                DropdownMenuItem(value: item.id, child: Text(item.name)),
+            ],
+            onChanged: widget.controller.busy
+                ? null
+                : (value) =>
+                    setState(() => location = value == '' ? null : value)),
+        TextField(
+            controller: locationId,
+            keyboardType: TextInputType.number,
+            decoration:
+                InputDecoration(labelText: label(VisitCopy.locationId))),
+        DropdownButton<String>(
+            value: status ?? '',
+            items: [
+              DropdownMenuItem(
+                  value: '', child: Text(label(VisitCopy.allStatuses))),
+              for (final value in ['open', 'closed', 'canceled'])
+                DropdownMenuItem(value: value, child: Text(statusLabel(value))),
+            ],
+            onChanged: widget.controller.busy
+                ? null
+                : (value) =>
+                    setState(() => status = value == '' ? null : value)),
+        TextField(
+            controller: start,
+            decoration: InputDecoration(labelText: label(VisitCopy.from))),
+        TextField(
+            controller: end,
+            decoration: InputDecoration(labelText: label(VisitCopy.to))),
+        TextButton(
+            onPressed: widget.controller.busy
+                ? null
+                : () => widget.controller.search(
+                    locationId: locationId.text.trim().isEmpty
+                        ? location
+                        : locationId.text.trim(),
+                    status: status,
+                    start: start.text.trim().isEmpty ? null : start.text.trim(),
+                    end: end.text.trim().isEmpty ? null : end.text.trim()),
+            child: Text(label(VisitCopy.apply))),
+        if (!widget.controller.busy &&
+            widget.controller.items.isEmpty &&
+            widget.controller.error == null)
+          Text(label(VisitCopy.empty)),
+        for (final item in widget.controller.items)
+          ListTile(
+              title: Text('${item.customerName} · ${item.plate}'),
+              subtitle: Text(
+                  '${item.localCreatedAt} · ${statusLabel(item.status)} · ${label(VisitCopy.location)}: ${widget.controller.locationLabel(item.locationId)}'),
+              onTap: widget.controller.busy ? null : () => open(item.id)),
+        Wrap(children: [
+          TextButton(
+              onPressed: widget.controller.busy || widget.controller.offset == 0
+                  ? null
+                  : widget.controller.previousPage,
+              child: Text(label(VisitCopy.previous))),
+          TextButton(
+              onPressed: widget.controller.busy || !widget.controller.canNext
+                  ? null
+                  : widget.controller.nextPage,
+              child: Text(label(VisitCopy.next))),
+        ]),
+      ]);
+  Widget detail() {
+    final value = widget.controller.selected;
+    final reload = widget.controller.reloadId;
+    if (value == null) {
+      return Column(children: [
+        if (reload != null)
+          TextButton(
+              onPressed: widget.controller.busy ? null : () => open(reload),
+              child: Text(label(VisitCopy.reload))),
+        TextButton(
+            onPressed: widget.controller.busy ? null : back,
+            child: Text(label(VisitCopy.back))),
+      ]);
+    }
+    Widget row(VisitCopy key, Object? text) =>
+        text == null ? const SizedBox.shrink() : Text('${label(key)}: $text');
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('${value.customerName} · ${value.plate}',
+          style: Theme.of(context).textTheme.headlineSmall),
+      row(VisitCopy.location,
+          widget.controller.locationLabel(value.locationId)),
+      row(VisitCopy.customer, '${value.customerName} (#${value.customerId})'),
+      row(VisitCopy.vehicle, '${value.plate} (#${value.vehicleId})'),
+      row(VisitCopy.status, statusLabel(value.status)),
+      row(VisitCopy.created, value.localCreatedAt),
+      row(
+          VisitCopy.closed,
+          value.closedAt == null
+              ? null
+              : DateTime.parse(value.closedAt!).toLocal()),
+      row(
+          VisitCopy.updated,
+          value.updatedAt == null
+              ? null
+              : DateTime.parse(value.updatedAt!).toLocal()),
+      row(VisitCopy.appointment, value.appointmentId),
+      row(VisitCopy.previousVisit, value.previousVisitId),
+      row(VisitCopy.complaint, value.complaint),
+      row(VisitCopy.odometer, value.odometerKm),
+      row(VisitCopy.reason, value.odometerUnavailableReason),
+      row(VisitCopy.result, value.resultSummary),
+      row(VisitCopy.pendingReason, value.pendingItemsReason),
+      row(VisitCopy.cancellationReason, value.cancellationReason),
+      row(VisitCopy.transferReason, value.transferReason),
+      Text(label(VisitCopy.handovers)),
+      for (final handover in value.handovers ?? [])
+        Text(
+            '${label(handover.kind == 'dropoff' ? VisitCopy.dropoff : VisitCopy.pickup)}: ${handover.personName} ${handover.personPhone ?? ''} · ${DateTime.parse(handover.createdAt).toLocal()}'),
+      Text(label(VisitCopy.workPending)),
+      Text(label(VisitCopy.mediaPending)),
+      Text(label(VisitCopy.timelinePending)),
+      if (value.status == 'open' &&
+          value.locationId == widget.controller.activeLocationId &&
+          allows('visit.read') &&
+          allows('visit.update_open'))
+        TextButton(
+            onPressed: widget.controller.busy ? null : edit,
+            child: Text(label(VisitCopy.edit))),
+      TextButton(
+          onPressed: widget.controller.busy ? null : back,
+          child: Text(label(VisitCopy.back))),
+    ]);
+  }
+
+  Widget form() => Column(children: [
+        TextField(
+            controller: complaint,
+            maxLength: 5000,
+            decoration: InputDecoration(labelText: label(VisitCopy.complaint))),
+        TextField(
+            controller: odometer,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(labelText: label(VisitCopy.odometer))),
+        TextField(
+            controller: reason,
+            maxLength: 5000,
+            decoration: InputDecoration(labelText: label(VisitCopy.reason))),
+        TextButton(
+            onPressed: widget.controller.busy ? null : save,
+            child: Text(label(VisitCopy.save))),
+        TextButton(
+            onPressed: widget.controller.busy
+                ? null
+                : () => setState(() => page = 'detail'),
+            child: Text(label(VisitCopy.back))),
+      ]);
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: Listenable.merge([
+        widget.controller,
+        if (widget.administration != null) widget.administration!
+      ]),
+      builder: (context, _) {
+        final c = widget.controller;
+        final error = switch (c.error) {
+          VisitError.contextRequired ||
+          VisitError.forbidden =>
+            VisitCopy.forbidden,
+          VisitError.sessionExpired => VisitCopy.expired,
+          VisitError.notFound => VisitCopy.notFound,
+          VisitError.conflict => VisitCopy.conflict,
+          VisitError.invalid => VisitCopy.invalid,
+          VisitError.unavailable => VisitCopy.unavailable,
+          VisitError.unknownOutcome => VisitCopy.unknown,
+          null => null,
+        };
+        return PopScope(
+            canPop: !c.mutating,
+            child: Scaffold(
+                appBar: AppBar(
+                    title: Text(label(VisitCopy.visits)),
+                    actions: [
+                      if (widget.onChangeLocation != null)
+                        IconButton(
+                            onPressed: widget.onChangeLocation,
+                            icon: const Icon(Icons.swap_horiz)),
+                      if (widget.onSignOut != null)
+                        IconButton(
+                            onPressed: widget.onSignOut,
+                            icon: const Icon(Icons.logout)),
+                    ],
+                    bottom: PreferredSize(
+                        preferredSize: Size.fromHeight(
+                            MediaQuery.textScalerOf(context).scale(20) * 2 + 8),
+                        child: ActiveContextHeader(
+                            tenant: c.tenantName, location: c.locationName))),
+                body: !allows('visit.read')
+                    ? Center(child: Text(label(VisitCopy.forbidden)))
+                    : SingleChildScrollView(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (c.busy) const LinearProgressIndicator(),
+                              if (error != null)
+                                Semantics(
+                                    liveRegion: true,
+                                    child: Text(label(error))),
+                              if (page == 'list')
+                                list()
+                              else if (page == 'edit')
+                                form()
+                              else
+                                detail(),
+                            ]))));
+      });
+}

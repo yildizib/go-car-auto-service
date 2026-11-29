@@ -12,6 +12,9 @@ import { AppointmentModule } from "../src/adapters/http/appointment/module";
 import { IntakeModule } from "../src/adapters/http/intake/module";
 import { IntakeService } from "../src/application/intake/service";
 import { ScopedIntake } from "../src/adapters/persistence/intake/intake.repository";
+import { VisitModule } from "../src/adapters/http/visit/module";
+import { VisitService } from "../src/application/visit/service";
+import { ScopedVisits } from "../src/adapters/persistence/visit/scoped-visits";
 import { StaffAuthService } from "../src/application/staff-auth/service";
 import { StaffContextService } from "../src/application/staff-context/service";
 import { hashPassword } from "../src/domain/staff-auth/password";
@@ -121,6 +124,14 @@ describe("appointment API on restricted PostgreSQL", () => {
     ).accessToken;
     const module = await Test.createTestingModule({
       imports: [
+        VisitModule.register(
+          new VisitService(
+            new ScopedVisits(context, {
+              role: "tenant",
+              dataSource: tenantDb,
+            }),
+          ),
+        ),
         IntakeModule.register(
           new IntakeService(
             new ScopedIntake(context, auth, {
@@ -437,6 +448,79 @@ describe("appointment API on restricted PostgreSQL", () => {
       status: "open",
     });
     expect(visit).not.toHaveProperty("nationalId");
+    const detail = await api("get", `/api/v1/visits/${visit.id}`).expect(200);
+    expect(detail.body).toMatchObject({
+      id: visit.id,
+      locationId: f.a.location,
+      customerName: "Test Person",
+      plate: "ABC",
+      handovers: [
+        { kind: "dropoff", personName: "Person", personPhone: "123" },
+      ],
+    });
+    expect(detail.body.handovers[0]).not.toHaveProperty("nationalId");
+    expect(detail.body.handovers[0]).not.toHaveProperty("email");
+    await api(
+      "get",
+      `/api/v1/visits/${visit.id}`,
+      tokenB,
+      f.b.id,
+      f.b.location,
+    ).expect(404);
+    await api(
+      "get",
+      `/api/v1/visits/${visit.id}`,
+      tokenA,
+      f.a.id,
+      f.a.otherLocation,
+    ).expect(200);
+    await api(
+      "patch",
+      `/api/v1/visits/${visit.id}`,
+      tokenA,
+      f.a.id,
+      f.a.otherLocation,
+    )
+      .send({ version: visit.version, complaint: "Changed", odometerKm: 11 })
+      .expect(403);
+    const updated = await api("patch", `/api/v1/visits/${visit.id}`)
+      .send({ version: visit.version, complaint: "Changed", odometerKm: 11 })
+      .expect(200);
+    expect(updated.body).toMatchObject({
+      complaint: "Changed",
+      odometerKm: 11,
+      version: "2",
+    });
+    await api("patch", `/api/v1/visits/${visit.id}`)
+      .send({ version: visit.version, complaint: "Stale", odometerKm: 12 })
+      .expect(409);
+    await api("get", `/api/v1/visits/${visit.id}`, readerToken).expect(403);
+    await api("get", "/api/v1/visits?status=invalid").expect(400);
+    await api("get", "/api/v1/visits?from=2026-11-26T11:30:00").expect(400);
+    await api(
+      "get",
+      `/api/v1/visits?from=${encodeURIComponent(visit.createdAt)}`,
+    )
+      .expect(200)
+      .expect(({ body: list }) =>
+        expect(
+          list.items.some((item: { id: string }) => item.id === visit.id),
+        ).toBe(true),
+      );
+    await api("get", `/api/v1/visits?to=${encodeURIComponent(visit.createdAt)}`)
+      .expect(200)
+      .expect(({ body: list }) =>
+        expect(
+          list.items.some((item: { id: string }) => item.id === visit.id),
+        ).toBe(false),
+      );
+    await api("get", `/api/v1/visits?locationId=${f.a.location}&status=open`)
+      .expect(200)
+      .expect(({ body: list }) =>
+        expect(
+          list.items.some((item: { id: string }) => item.id === visit.id),
+        ).toBe(true),
+      );
     const [metadata] = await f.owner.query(
       `SELECT to_char(v.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created,
         to_char(a.updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated,
@@ -468,7 +552,126 @@ describe("appointment API on restricted PostgreSQL", () => {
       await f.owner.query("SELECT id FROM audit_event WHERE visit_id=$1", [
         visit.id,
       ]),
-    ).toHaveLength(2);
+    ).toHaveLength(3);
+    // A custom edit grant alone must not expose the detail projection.
+    await f.owner.query(
+      "INSERT INTO role_permission (tenant_id,role_id,permission_key,created_at,created_by) VALUES ($1,$2,'visit.update_open',now(),$3)",
+      [f.a.id, f.a.customRole, f.system],
+    );
+    await api("patch", `/api/v1/visits/${visit.id}`, readerToken)
+      .send({
+        version: updated.body.version,
+        complaint: "Denied",
+        odometerKm: 12,
+      })
+      .expect(403);
+    const edits = await Promise.all([
+      api("patch", `/api/v1/visits/${visit.id}`).send({
+        version: updated.body.version,
+        complaint: "Concurrent edit A",
+        odometerKm: 12,
+      }),
+      api("patch", `/api/v1/visits/${visit.id}`).send({
+        version: updated.body.version,
+        complaint: "Concurrent edit B",
+        odometerUnavailableReason: "Display unavailable",
+      }),
+    ]);
+    expect(edits.map((result) => result.status).sort()).toEqual([200, 409]);
+    const latest = edits.find((result) => result.status === 200)!.body;
+    expect(latest.version).toBe("3");
+    const canceled = await api(
+      "post",
+      "/api/v1/intake",
+      tokenA,
+      f.a.id,
+      f.a.otherLocation,
+    )
+      .send({
+        customerId: customer,
+        vehicleId: vehicle,
+        complaint: "Direct intake",
+        odometerKm: 12,
+        dropOff: { name: "Person", phone: "123" },
+      })
+      .expect(201);
+    // Historical states are seeded with database-valid transitions until the
+    // separately owned close/cancel HTTP operations are delivered.
+    await f.owner.query("BEGIN");
+    try {
+      await f.owner.query(
+        "SELECT set_config('app.actor_id',$1,true),set_config('app.tenant_id',$2,true),set_config('app.request_id',$3,true),set_config('app.event_time',$4,true),set_config('app.action','fixture',true)",
+        [f.a.actor, f.a.id, randomUUID(), new Date().toISOString()],
+      );
+      await f.owner.query(
+        "INSERT INTO visit_handover(tenant_id,visit_id,kind,person_name,staff_user_id,created_at,created_by) VALUES($1,$2,'pickup','Collector',$3,now(),$4)",
+        [f.a.id, visit.id, metadata.staff_user_id, f.a.actor],
+      );
+      await f.owner.query(
+        "UPDATE service_visit SET status='closed',closed_at=now(),result_summary='Done',version=version+1,updated_at=now(),updated_by=$1 WHERE id=$2",
+        [f.a.actor, visit.id],
+      );
+      await f.owner.query(
+        "UPDATE service_visit SET status='canceled',cancellation_reason='Canceled',version=version+1,updated_at=now(),updated_by=$1 WHERE id=$2",
+        [f.a.actor, canceled.body.id],
+      );
+      await f.owner.query("COMMIT");
+    } catch (error) {
+      await f.owner.query("ROLLBACK");
+      throw error;
+    }
+    const historical = await api("get", `/api/v1/visits/${visit.id}`).expect(
+      200,
+    );
+    expect(historical.body).toMatchObject({
+      status: "closed",
+      resultSummary: "Done",
+      handovers: [
+        { kind: "dropoff", personName: "Person" },
+        { kind: "pickup", personName: "Collector", personPhone: null },
+      ],
+    });
+    expect(historical.body.closedAt).toMatch(/\.\d{6}Z$/);
+    await api("patch", `/api/v1/visits/${visit.id}`)
+      .send({
+        version: historical.body.version,
+        complaint: "Locked",
+        odometerKm: 12,
+      })
+      .expect(409);
+    const canceledDetail = await api(
+      "get",
+      `/api/v1/visits/${canceled.body.id}`,
+    ).expect(200);
+    expect(canceledDetail.body).toMatchObject({
+      status: "canceled",
+      cancellationReason: "Canceled",
+      closedAt: null,
+    });
+    await api(
+      "patch",
+      `/api/v1/visits/${canceled.body.id}`,
+      tokenA,
+      f.a.id,
+      f.a.otherLocation,
+    )
+      .send({
+        version: canceledDetail.body.version,
+        complaint: "Locked",
+        odometerKm: 12,
+      })
+      .expect(409);
+    for (const [status, id] of [
+      ["closed", visit.id],
+      ["canceled", canceled.body.id],
+    ]) {
+      const list = await api("get", `/api/v1/visits?status=${status}`).expect(
+        200,
+      );
+      expect(list.body.items).toEqual(
+        expect.arrayContaining([expect.objectContaining({ id, status })]),
+      );
+    }
   });
   it("round trips microseconds, filters by location/date and enforces state and version", async () => {
     const created = await api("post", "/api/v1/appointments")

@@ -1,0 +1,271 @@
+import {
+  BadRequestException,
+  Body,
+  ConflictException,
+  Controller,
+  ForbiddenException,
+  Get,
+  Header,
+  Headers,
+  Inject,
+  NotFoundException,
+  Param,
+  Patch,
+  Query,
+  Res,
+  UnauthorizedException,
+} from "@nestjs/common";
+import {
+  ApiBadRequestResponse,
+  ApiBearerAuth,
+  ApiConflictResponse,
+  ApiForbiddenResponse,
+  ApiHeader,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiProperty,
+  ApiPropertyOptional,
+  ApiQuery,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from "@nestjs/swagger";
+import {
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from "class-validator";
+import { Response } from "express";
+import {
+  VisitFailure,
+  VisitInvalid,
+  VisitService,
+} from "../../../application/visit/service";
+import { StaffAuthFailure } from "../../../application/staff-auth/service";
+import {
+  StaffContextInputError,
+  StaffContextUnavailable,
+} from "../../../application/staff-context/service";
+import { AppointmentSelection } from "../../../ports/appointment";
+import {
+  appointmentInstant,
+  decimalId,
+  pagination,
+} from "../contracts/scalars";
+import { ErrorResponse } from "../contracts/responses";
+
+class EditVisitDto {
+  @ApiProperty() @IsString() version!: string;
+  @ApiProperty() @IsString() @MaxLength(5000) complaint!: string;
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(2147483647)
+  odometerKm?: number | null;
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(5000)
+  odometerUnavailableReason?: string | null;
+}
+class VisitItem {
+  @ApiProperty() id!: string;
+  @ApiProperty() version!: string;
+  @ApiProperty() locationId!: string;
+  @ApiProperty() customerId!: string;
+  @ApiProperty() vehicleId!: string;
+  @ApiProperty() customerName!: string;
+  @ApiProperty() plate!: string;
+  @ApiProperty({ enum: ["open", "closed", "canceled"] }) status!: string;
+  @ApiProperty({ format: "date-time" }) createdAt!: string;
+  @ApiProperty({ format: "date-time", nullable: true, type: String })
+  closedAt!: string | null;
+}
+class Handover {
+  @ApiProperty() kind!: string;
+  @ApiProperty() personName!: string;
+  @ApiProperty({ nullable: true, type: String }) personPhone!: string | null;
+  @ApiProperty({ format: "date-time" }) createdAt!: string;
+}
+class VisitDetail extends VisitItem {
+  @ApiProperty({ nullable: true, type: String }) appointmentId!: string | null;
+  @ApiProperty({ nullable: true, type: String }) previousVisitId!:
+    | string
+    | null;
+  @ApiProperty({ nullable: true, type: Number }) odometerKm!: number | null;
+  @ApiProperty({ nullable: true, type: String }) odometerUnavailableReason!:
+    | string
+    | null;
+  @ApiProperty() complaint!: string;
+  @ApiProperty({ nullable: true, type: String }) resultSummary!: string | null;
+  @ApiProperty({ nullable: true, type: String }) pendingItemsReason!:
+    | string
+    | null;
+  @ApiProperty({ nullable: true, type: String }) cancellationReason!:
+    | string
+    | null;
+  @ApiProperty({ nullable: true, type: String }) transferReason!: string | null;
+  @ApiProperty({ format: "date-time", nullable: true, type: String })
+  updatedAt!: string | null;
+  @ApiProperty({ type: [Handover] }) handovers!: Handover[];
+}
+class VisitList {
+  @ApiProperty({ type: [VisitItem] }) items!: VisitItem[];
+}
+
+function selection(
+  auth: string,
+  tenant: string,
+  location: string,
+  res: Response,
+): AppointmentSelection {
+  const token = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(auth ?? "")?.[1];
+  if (!token) throw new UnauthorizedException("Invalid session");
+  const request = res.getHeader("x-request-id");
+  if (typeof request !== "string") throw new Error("Missing server request ID");
+  return {
+    token,
+    tenant: decimalId(tenant),
+    location: decimalId(location),
+    request,
+  };
+}
+async function mapErrors<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (
+      error instanceof VisitInvalid ||
+      error instanceof StaffContextInputError
+    )
+      throw new BadRequestException("Invalid visit data");
+    if (error instanceof VisitFailure) {
+      if (error.kind === "forbidden") throw new ForbiddenException();
+      if (error.kind === "not_found") throw new NotFoundException();
+      throw new ConflictException();
+    }
+    if (error instanceof StaffContextUnavailable)
+      throw new ForbiddenException("Selection unavailable");
+    if (error instanceof StaffAuthFailure) {
+      if (error.kind === "expired" || error.kind === "change_required")
+        throw new ForbiddenException("Password change required");
+      throw new UnauthorizedException("Invalid session");
+    }
+    throw error;
+  }
+}
+@ApiTags("visits")
+@ApiBearerAuth("staffAccess")
+@ApiHeader({ name: "X-Tenant-Id", required: true })
+@ApiHeader({ name: "X-Location-Id", required: true })
+@ApiBadRequestResponse({ type: ErrorResponse })
+@ApiUnauthorizedResponse({ type: ErrorResponse })
+@ApiForbiddenResponse({ type: ErrorResponse })
+@ApiNotFoundResponse({ type: ErrorResponse })
+@ApiConflictResponse({ type: ErrorResponse })
+@Controller("visits")
+export class VisitController {
+  constructor(@Inject(VisitService) private readonly service: VisitService) {}
+  @Get()
+  @Header("Cache-Control", "no-store")
+  @ApiOkResponse({ type: VisitList })
+  @ApiQuery({ name: "locationId", required: false })
+  @ApiQuery({
+    name: "status",
+    required: false,
+    enum: ["open", "closed", "canceled"],
+  })
+  @ApiQuery({
+    name: "from",
+    required: false,
+    description: "Inclusive offset-bearing opening instant",
+  })
+  @ApiQuery({
+    name: "to",
+    required: false,
+    description: "Exclusive offset-bearing opening instant",
+  })
+  @ApiQuery({ name: "limit", required: false })
+  @ApiQuery({ name: "offset", required: false })
+  list(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Query("locationId") locationId?: string,
+    @Query("status") status?: string,
+    @Query("from") from?: string,
+    @Query("to") to?: string,
+    @Query("limit") limit?: string,
+    @Query("offset") offset?: string,
+  ) {
+    const s = selection(auth, tenant, location, res);
+    const start = from === undefined ? undefined : appointmentInstant(from);
+    const end = to === undefined ? undefined : appointmentInstant(to);
+    const comparable = (v: string) =>
+      v.replace(/\.(\d+)Z$/, (_, f: string) => `.${f.padEnd(6, "0")}Z`);
+    if (start && end && comparable(start) >= comparable(end))
+      throw new BadRequestException("Invalid date range");
+    if (
+      status !== undefined &&
+      status !== "open" &&
+      status !== "closed" &&
+      status !== "canceled"
+    )
+      throw new BadRequestException("Invalid status");
+    return mapErrors(async () => ({
+      items: await this.service.list(s, {
+        ...pagination(limit, offset),
+        locationId:
+          locationId === undefined ? undefined : decimalId(locationId),
+        status,
+        from: start,
+        to: end,
+      }),
+    }));
+  }
+  @Get(":id")
+  @Header("Cache-Control", "no-store")
+  @ApiOkResponse({ type: VisitDetail })
+  detail(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Param("id") id: string,
+  ) {
+    return mapErrors(() =>
+      this.service.detail(
+        selection(auth, tenant, location, res),
+        decimalId(id),
+      ),
+    );
+  }
+  @Patch(":id")
+  @Header("Cache-Control", "no-store")
+  @ApiOkResponse({ type: VisitDetail })
+  update(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Param("id") id: string,
+    @Body() body: EditVisitDto,
+  ) {
+    return mapErrors(() =>
+      this.service.update(
+        selection(auth, tenant, location, res),
+        decimalId(id),
+        decimalId(body.version),
+        {
+          complaint: body.complaint,
+          odometerKm: body.odometerKm,
+          odometerUnavailableReason: body.odometerUnavailableReason,
+        },
+      ),
+    );
+  }
+}

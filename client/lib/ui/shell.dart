@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../ui_service/shell_controller.dart';
 import '../ui_service/tenant_administration_controller.dart';
 import 'localized_copy.dart';
+import 'visit_copy.dart';
 
 class ActiveContextHeader extends StatelessWidget {
   const ActiveContextHeader({
@@ -46,6 +47,7 @@ class Shell extends StatelessWidget {
     this.showAudit = false,
     this.showAppointments = false,
     this.showIntake = false,
+    this.showVisits = false,
   });
   final ShellController controller;
   final Widget? content;
@@ -59,6 +61,7 @@ class Shell extends StatelessWidget {
   final bool showAudit;
   final bool showAppointments;
   final bool showIntake;
+  final bool showVisits;
 
   bool _allows(String key) => administration?.allows(key) ?? true;
 
@@ -162,6 +165,13 @@ class Shell extends StatelessWidget {
                                 onPressed: () => Navigator.pushNamed(
                                     context, '/appointments'),
                                 child: Text(copy(context, Copy.appointments)),
+                              ),
+                            if (showVisits && _allows('visit.read'))
+                              TextButton(
+                                onPressed: () =>
+                                    Navigator.pushNamed(context, '/visits'),
+                                child:
+                                    Text(visitCopy(context, VisitCopy.visits)),
                               ),
                             if (showTemplates && _allows('template.manage'))
                               TextButton(

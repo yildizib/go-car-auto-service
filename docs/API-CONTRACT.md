@@ -88,7 +88,7 @@ The `/api/v1/vehicles` routes require an active staff bearer token and verified 
 
 Creation accepts `vehicle` (plate, optional plate country, VIN, make and model, active/inactive status) and `customerId`. Updates accept the current vehicle `version` and `vehicle`; reassociation accepts `version` and `customerId`. Plates are free text and nonunique. VIN is optional; nondeleted VIN conflicts return `409`. Search supplies possible matches without merging, ignoring case for plate and VIN and whitespace in VIN. The association history includes decimal-string IDs, customer IDs, UTC `validFrom` and nullable `validTo` with six fractional digits; a null end identifies the current customer. Association transitions must advance the effective time and are atomic with version checks and audit events. Once a committed pickup exists at any tenant location, `delivered` is true and both ordinary mutations return `409`. Reasoned vehicle amendments remain GE-210.
 
-The vehicle mutation transaction locks the vehicle row before checking delivered history. GE-206/209 delivery must acquire the same vehicle lock before locking the visit or inserting pickup, hold it through commit and recheck visit and vehicle/customer invariants after waiting. That future workflow must verify pickup-versus-edit concurrency before it is delivered.
+The vehicle mutation transaction locks the vehicle row before checking delivered history. GE-208/209 delivery must acquire the same vehicle lock before locking the visit or inserting pickup, hold it through commit and recheck visit and vehicle/customer invariants after waiting. That future workflow must verify pickup-versus-edit concurrency before it is delivered.
 
 ## Appointments
 
@@ -118,7 +118,23 @@ Appointment preview returns `appointmentId`, `version`, `locationId`, nullable `
 
 Creation accepts `customerId`, `vehicleId`, nonblank `complaint`, either `odometerKm` (nonnegative integer) or nonblank `odometerUnavailableReason`, and `dropOff` with nonblank `name` and `phone`, optional `nationalId` and `email`. Linked arrival requires both `appointmentId` and `appointmentVersion`; direct intake omits both. The server rechecks the pair and permissions inside one verified transaction, locks the vehicle before visit creation, records snapshots and server actor/time, inserts exactly one visit and drop-off handover, and converts the appointment at its own location with the expected version. All changes and audit events commit together or roll back. Creation returns `id`, `version`, `locationId`, `customerId`, `vehicleId`, nullable `appointmentId`, `status: "open"` and UTC microsecond-precision `createdAt`. Optional handover personal fields are excluded from the normal response; authorized tenant audit inspection remains subject to its existing policy.
 
-Invalid input returns `400`, permission or selection denial or readable wrong-location conversion returns `403`, unavailable records return `404`, and stale appointments or incompatible current customer/vehicle associations return `409`. Clients do not automatically replay a mutation whose outcome is uncertain. Visit details, media/OCR, and visit closure belong to their subsequent issues.
+Invalid input returns `400`, permission or selection denial or readable wrong-location conversion returns `403`, unavailable records return `404`, and stale appointments or incompatible current customer/vehicle associations return `409`. Clients do not automatically replay a mutation whose outcome is uncertain. Media/OCR and visit closure belong to their subsequent issues.
+
+## Service visits
+
+The `/api/v1/visits` routes use staff bearer authentication and verified `X-Tenant-Id` and `X-Location-Id` headers. Responses use `Cache-Control: no-store`. `visit.read` permits tenant-wide reading, including visits at locations other than the selected location. Editing additionally requires `visit.update_open` and the visit's actual location as the assigned active location.
+
+| Method and relative path | Operation |
+| --- | --- |
+| `GET /` | List open, closed and canceled visits in descending opening time and ID order; optional `locationId`, `status`, inclusive `from`, exclusive `to`, `limit` and `offset`. |
+| `GET /{id}` | Read visit and handover detail. |
+| `PATCH /{id}` | Update open intake complaint and odometer information using the expected decimal-string `version`; return updated detail. |
+
+List responses contain `items` with `id`, `version`, `locationId`, `customerId`, `vehicleId`, `customerName`, `plate`, `status`, `createdAt` and nullable `closedAt`. The name and plate are the visit's historical snapshots. Date filters apply to `createdAt` (opening time) and use offset-bearing instants; the range must increase. Pagination follows the common bounds and can shift on concurrent inserts. All lifecycle instants are returned in UTC with six fractional digits.
+
+Detail adds nullable `appointmentId`, `previousVisitId`, `odometerKm`, `odometerUnavailableReason`, `resultSummary`, `pendingItemsReason`, `cancellationReason`, `transferReason`, `updatedAt`, and the `complaint` and `handovers` fields. Handovers project only `kind`, `personName`, nullable `personPhone` and `createdAt`; national ID, email, internal actor IDs and raw audit fields are excluded. Operation, media and timeline presentation are completed by their owning issues.
+
+Editing accepts `version`, nonblank `complaint`, and either nonnegative integer `odometerKm` or nonblank `odometerUnavailableReason`. The verified transaction checks both permissions, locks the vehicle before the visit, rechecks actual location, open state and version, and commits the new version, server update metadata and audit event together. Visit location, associations, snapshots and handovers remain unchanged. Invalid input returns `400`, missing authentication `401`, permission or selected-location denial `403`, unavailable or cross-tenant IDs `404`, and stale or non-open edits `409`. Clients must reload after conflicts or uncertain mutation outcomes before deciding whether to edit again. Closure, cancellation, transfer and reasoned historical amendments belong to separate issues.
 
 ## Maintenance templates
 

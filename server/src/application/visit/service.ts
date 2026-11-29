@@ -1,0 +1,55 @@
+import { AppointmentSelection } from "../../ports/appointment";
+import { VisitEdit, VisitFilter, VisitOperations } from "../../ports/visit";
+
+export class VisitInvalid extends Error {}
+export class VisitFailure extends Error {
+  constructor(readonly kind: "forbidden" | "not_found" | "conflict") {
+    super(kind);
+  }
+}
+
+export function normalizeVisitEdit(input: VisitEdit): VisitEdit {
+  if (
+    !input ||
+    typeof input.complaint !== "string" ||
+    !input.complaint.trim() ||
+    input.complaint.length > 5000 ||
+    !(input.odometerKm == null
+      ? typeof input.odometerUnavailableReason === "string" &&
+        !!input.odometerUnavailableReason.trim() &&
+        input.odometerUnavailableReason.length <= 5000
+      : Number.isInteger(input.odometerKm) &&
+        input.odometerKm >= 0 &&
+        input.odometerKm <= 2147483647 &&
+        input.odometerUnavailableReason == null)
+  )
+    throw new VisitInvalid();
+  return {
+    complaint: input.complaint.trim(),
+    odometerKm: input.odometerKm ?? null,
+    odometerUnavailableReason: input.odometerUnavailableReason?.trim() || null,
+  };
+}
+
+export class VisitService {
+  constructor(private readonly operations: VisitOperations) {}
+  list(selection: AppointmentSelection, filter: VisitFilter) {
+    return this.operations.list(selection, filter);
+  }
+  detail(selection: AppointmentSelection, id: string) {
+    return this.operations.detail(selection, id);
+  }
+  update(
+    selection: AppointmentSelection,
+    id: string,
+    version: string,
+    input: VisitEdit,
+  ) {
+    return this.operations.update(
+      selection,
+      id,
+      version,
+      normalizeVisitEdit(input),
+    );
+  }
+}

@@ -31,6 +31,8 @@ import 'appointment_screen.dart';
 import 'localized_copy.dart';
 import '../ui_service/intake_controller.dart';
 import 'intake_screen.dart';
+import '../ui_service/visit_controller.dart';
+import 'visit_screen.dart';
 
 /// A presentation route contract; the server remains the authorization boundary.
 class AppDestination {
@@ -53,6 +55,7 @@ class FoundationApp extends StatelessWidget {
     this.vehicles,
     this.appointments,
     this.intake,
+    this.visits,
     this.templates,
     this.administration,
     this.audit,
@@ -69,6 +72,7 @@ class FoundationApp extends StatelessWidget {
   final VehicleController? vehicles;
   final AppointmentController? appointments;
   final IntakeController? intake;
+  final VisitController? visits;
   final TemplateController? templates;
   final TenantAdministrationController? administration;
   final AuditController? audit;
@@ -156,6 +160,17 @@ class FoundationApp extends StatelessWidget {
               onSignOut: staffAuth?.signOut,
             ),
           ),
+        if (visits != null)
+          '/visits': AppDestination(
+            requiresSession: true,
+            builder: (context) => VisitScreen(
+              controller: visits!,
+              administration: administration,
+              initialId: ModalRoute.of(context)?.settings.arguments as String?,
+              onChangeLocation: staffContext?.start,
+              onSignOut: staffAuth?.signOut,
+            ),
+          ),
         if (templates != null)
           '/templates': AppDestination(
             requiresSession: true,
@@ -208,6 +223,7 @@ class FoundationApp extends StatelessWidget {
                   administration: administration,
                   customers: customers,
                   vehicles: vehicles,
+                  showVisits: visits != null,
                   appointmentId:
                       ModalRoute.of(context)?.settings.arguments as String?,
                 ),
@@ -225,6 +241,7 @@ class FoundationApp extends StatelessWidget {
                 showAudit: audit != null,
                 showAppointments: appointments != null,
                 showIntake: intake != null,
+                showVisits: visits != null,
                 shell: controller,
               )
             : Shell(
