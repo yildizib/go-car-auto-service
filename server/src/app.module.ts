@@ -17,6 +17,9 @@ import { SupportReadPort } from "./ports/support-read";
 import { CustomerModule } from "./adapters/http/customer/module";
 import { CustomerService } from "./application/customer/service";
 import { ScopedCustomers } from "./adapters/persistence/customer/scoped-customers";
+import { TemplateModule } from "./adapters/http/templates/module";
+import { TemplateService } from "./application/templates/service";
+import { ScopedTemplates } from "./adapters/persistence/templates/scoped-templates";
 
 export const SUPPORT_READ_PORT = Symbol("SUPPORT_READ_PORT");
 
@@ -52,6 +55,11 @@ export class AppModule {
           platform.trustedProxies,
         ),
         StaffContextModule.register(contextService),
+        TemplateModule.register(
+          new TemplateService(
+            new ScopedTemplates(contextService, sources.tenant),
+          ),
+        ),
         CustomerModule.register(
           new CustomerService(
             new ScopedCustomers(contextService, sources.tenant),

@@ -11,10 +11,12 @@ import 'package:go_electric_client/facade/staff_context_facade.dart';
 import 'package:go_electric_client/service/session_service.dart';
 import 'package:go_electric_client/service/staff_auth_service.dart';
 import 'package:go_electric_client/service/staff_context_service.dart';
+import 'package:go_electric_client/service/template_service.dart';
 import 'package:go_electric_client/ui/app.dart';
 import 'package:go_electric_client/ui_service/shell_controller.dart';
 import 'package:go_electric_client/ui_service/staff_auth_controller.dart';
 import 'package:go_electric_client/ui_service/staff_context_controller.dart';
+import 'package:go_electric_client/ui_service/template_controller.dart';
 
 class MemoryCredentials implements StaffCredentialStore {
   StaffCredentials? value;
@@ -80,15 +82,174 @@ class ContextTransport implements StaffAuthTransport {
             '/api/v1/staff/context/selection');
       }
       return {
-        'tenant': {'id': body!['tenantId'], 'name': 'Garage'},
-        'location': {'id': body['locationId'], 'name': 'North'}
+        'tenant': {
+          'id': body!['tenantId'],
+          'name': body['tenantId'] == '1' ? 'Garage' : 'Other'
+        },
+        'location': {
+          'id': body['locationId'],
+          'name': body['locationId'] == '3' ? 'North' : 'South'
+        }
       };
     }
     throw StateError('Unexpected route');
   }
 }
 
+class TemplateRequests implements TemplateService {
+  Completer<void>? northBarrier;
+  @override
+  Future<Map<String, Object?>> request(
+      String method, String path, String tenant, String location,
+      [Map<String, Object?>? body]) async {
+    if (location == '3' && northBarrier != null) await northBarrier!.future;
+    if (path.startsWith('?')) {
+      return {
+        'items': [
+          {
+            'id': '1',
+            'version': '1',
+            'code': location == '3' ? 'NORTH DATA' : 'SOUTH DATA'
+          }
+        ]
+      };
+    }
+    if (path.contains('/revisions?')) {
+      return {
+        'items': [
+          {
+            'id': '2',
+            'titleEn': 'North service',
+            'revisionNo': 1,
+            'status': 'draft'
+          }
+        ]
+      };
+    }
+    if (path == '/revisions/2') {
+      return {
+        'revision': {
+          'id': '2',
+          'version': '1',
+          'titleTr': 'Kuzey',
+          'titleEn': 'North service',
+          'titleEs': 'Norte',
+          'revisionNo': 1,
+          'status': 'draft',
+          'suggestAtKm': null
+        },
+        'items': [
+          {'labelTr': 'Fren', 'labelEn': 'Brake', 'labelEs': 'Freno'}
+        ],
+        'publishedAt': null,
+      };
+    }
+    throw StateError('Unexpected template route');
+  }
+}
+
 void main() {
+  testWidgets(
+      'template editor shows selection and discards it on location change',
+      (tester) async {
+    final transport = ContextTransport();
+    final facade = StaffAuthFacade(transport, MemoryCredentials());
+    final auth = StaffAuthController(StaffAuthService(facade));
+    final context = StaffContextController(
+        StaffContextService(StaffContextFacade(facade, transport)));
+    final shell = ShellController.service(SessionService(NoSession()));
+    final templates = TemplateController(TemplateRequests(), context);
+    await shell.load();
+    await tester.pumpWidget(FoundationApp(
+        controller: shell,
+        staffAuth: auth,
+        staffContext: context,
+        templates: templates));
+    await auth.signIn('user', 'password');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Garage'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('North'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Maintenance templates'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tenant: Garage'), findsOneWidget);
+    expect(find.text('Location: North'), findsOneWidget);
+    await tester.tap(find.text('NORTH DATA'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tenant: Garage'), findsOneWidget);
+    await tester.tap(find.text('North service — revision 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Location: North'), findsOneWidget);
+    await tester.ensureVisible(find.text('Edit draft'));
+    await tester.tap(find.text('Edit draft'));
+    await tester.pumpAndSettle();
+    expect(find.text('Template editor'), findsOneWidget);
+    expect(find.text('Tenant: Garage'), findsOneWidget);
+    expect(find.text('Location: North'), findsOneWidget);
+    await tester.tap(find.byTooltip('Change tenant or location').last);
+    await tester.pumpAndSettle();
+    expect(find.text('North service'), findsNothing);
+    expect(find.text('Template editor'), findsNothing);
+    await tester.tap(find.text('Garage'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('South'));
+    await tester.pumpAndSettle();
+    expect(find.text('Location: South'), findsOneWidget);
+    expect(find.text('SOUTH DATA'), findsOneWidget);
+    expect(find.text('NORTH DATA'), findsNothing);
+    expect(find.text('North service'), findsNothing);
+    await tester.tap(find.byTooltip('Change tenant or location').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Other'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('North'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tenant: Other'), findsOneWidget);
+    expect(find.text('Location: North'), findsOneWidget);
+    expect(find.text('SOUTH DATA'), findsNothing);
+    templates.dispose();
+  });
+
+  testWidgets('late template response cannot cross selection changes',
+      (tester) async {
+    final transport = ContextTransport();
+    final facade = StaffAuthFacade(transport, MemoryCredentials());
+    final auth = StaffAuthController(StaffAuthService(facade));
+    final context = StaffContextController(
+        StaffContextService(StaffContextFacade(facade, transport)));
+    final shell = ShellController.service(SessionService(NoSession()));
+    final requests = TemplateRequests()..northBarrier = Completer<void>();
+    final templates = TemplateController(requests, context);
+    await shell.load();
+    await tester.pumpWidget(FoundationApp(
+        controller: shell,
+        staffAuth: auth,
+        staffContext: context,
+        templates: templates));
+    await auth.signIn('user', 'password');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Garage'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('North'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Maintenance templates'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byTooltip('Change tenant or location').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Garage'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('South'));
+    await tester.pumpAndSettle();
+    expect(find.text('SOUTH DATA'), findsOneWidget);
+    requests.northBarrier!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('SOUTH DATA'), findsOneWidget);
+    expect(find.text('NORTH DATA'), findsNothing);
+    expect(templates.error, isNull);
+    templates.dispose();
+  });
   testWidgets('chooses tenant and location, then clears a revoked selection',
       (tester) async {
     final transport = ContextTransport(), store = MemoryCredentials();

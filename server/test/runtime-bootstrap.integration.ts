@@ -261,6 +261,7 @@ describe("scoped ORM runtime bootstrap", () => {
         .expect(401);
       await request(app.getHttpServer()).get("/api/v1/staff/users").expect(401);
       await request(app.getHttpServer()).get("/api/v1/customers").expect(401);
+      await request(app.getHttpServer()).get("/api/v1/templates").expect(401);
     } finally {
       await expectDestroyed(() => app.close(), [tenantRole, ...roles], false);
     }

@@ -11,10 +11,12 @@ class StaffFlow extends StatefulWidget {
       {super.key,
       required this.auth,
       required this.contextController,
-      required this.shell});
+      required this.shell,
+      this.showTemplates = false});
   final StaffAuthController auth;
   final StaffContextController contextController;
   final ShellController shell;
+  final bool showTemplates;
   @override
   State<StaffFlow> createState() => _StaffFlowState();
 }
@@ -90,6 +92,7 @@ class _StaffFlowState extends State<StaffFlow> with WidgetsBindingObserver {
     }
     return Shell(
         controller: widget.shell,
+        showTemplates: widget.showTemplates,
         onChangeLocation: widget.contextController.start,
         onSignOut: widget.auth.signOut);
   }

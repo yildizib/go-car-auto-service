@@ -5,6 +5,8 @@ import '../ui_service/staff_auth_controller.dart';
 import '../ui_service/platform_auth_controller.dart';
 import 'platform_auth/platform_login.dart';
 import '../ui_service/staff_context_controller.dart';
+import '../ui_service/template_controller.dart';
+import 'templates.dart';
 import 'staff_flow.dart';
 import 'shell.dart';
 import 'staff_auth_screen.dart';
@@ -31,6 +33,7 @@ class FoundationApp extends StatelessWidget {
     this.staffContext,
     this.tenantUsers,
     this.customers,
+    this.templates,
     this.destinations = const {},
   });
   final ShellController controller;
@@ -39,6 +42,7 @@ class FoundationApp extends StatelessWidget {
   final StaffContextController? staffContext;
   final TenantUsersControllerFactory? tenantUsers;
   final CustomerController? customers;
+  final TemplateController? templates;
 
   /// Additional product routes must declare whether they require a session.
   final Map<String, AppDestination> destinations;
@@ -67,6 +71,16 @@ class FoundationApp extends StatelessWidget {
             requiresSession: true,
             builder: (_) => CustomerScreen(controller: customers!),
           ),
+        if (templates != null)
+          '/templates': AppDestination(
+            requiresSession: true,
+            builder: (_) => TemplateScreen(
+              controller: templates!,
+              shell: controller,
+              onChangeLocation: staffContext?.start,
+              onSignOut: staffAuth?.signOut,
+            ),
+          ),
         '/appointments/new': AppDestination(
           requiresSession: true,
           builder: (_) => WorkflowScreen(
@@ -94,6 +108,7 @@ class FoundationApp extends StatelessWidget {
             ? StaffFlow(
                 auth: staffAuth!,
                 contextController: staffContext!,
+                showTemplates: templates != null,
                 shell: controller,
               )
             : Shell(

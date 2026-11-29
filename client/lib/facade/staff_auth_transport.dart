@@ -78,6 +78,52 @@ class StaffHttpTransport implements StaffAuthTransport {
     );
   }
 
+  Future<Map<String, Object?>> sendTemplate(
+    String method,
+    String path, {
+    required String tenantId,
+    required String locationId,
+    required String bearer,
+    Map<String, Object?>? body,
+  }) {
+    if (!RegExp(r'^[1-9][0-9]{0,18}$').hasMatch(tenantId) ||
+        !RegExp(r'^[1-9][0-9]{0,18}$').hasMatch(locationId)) {
+      throw ArgumentError('Invalid selection');
+    }
+    final uri = Uri.parse(path);
+    if (uri.hasAuthority ||
+        uri.hasScheme ||
+        uri.hasFragment ||
+        (uri.hasQuery &&
+            (method != 'GET' ||
+                !RegExp(r'^limit=25&offset=(0|[1-9][0-9]{0,6})$')
+                    .hasMatch(uri.query)))) {
+      throw ArgumentError('Invalid API operation');
+    }
+    final valid = switch (method) {
+      'GET' => RegExp(
+          r'^/api/v1/templates(?:/published(?:/[1-9][0-9]*)?|/revisions/[1-9][0-9]*|/[1-9][0-9]*/revisions)?$',
+        ).hasMatch(uri.path),
+      'POST' => RegExp(
+          r'^/api/v1/templates(?:|/[1-9][0-9]*/revisions|/revisions/[1-9][0-9]*/(?:publish|delete))$',
+        ).hasMatch(uri.path),
+      'PATCH' => RegExp(
+          r'^/api/v1/templates/revisions/[1-9][0-9]*$',
+        ).hasMatch(uri.path),
+      _ => false,
+    };
+    if (!valid) throw ArgumentError('Invalid API operation');
+    return _send(
+      method,
+      path,
+      body: body,
+      bearer: bearer,
+      tenantId: tenantId,
+      locationId: locationId,
+      responseLimit: 4 * 1024 * 1024,
+    );
+  }
+
   Future<Map<String, Object?>> sendCustomer(
     String method,
     String path, {
@@ -118,6 +164,7 @@ class StaffHttpTransport implements StaffAuthTransport {
     String? bearer,
     String? tenantId,
     String? locationId,
+    int responseLimit = 65536,
   }) async {
     const operations = {
       'POST /api/v1/staff/sessions/sign-in',
@@ -132,10 +179,10 @@ class StaffHttpTransport implements StaffAuthTransport {
                 .hasMatch(path));
     final contextSelect =
         method == 'POST' && path == '/api/v1/staff/context/selection';
-    if (!operations.contains('$method $path') &&
+    if (tenantId == null &&
+        !operations.contains('$method $path') &&
         !contextRead &&
-        !contextSelect &&
-        tenantId == null) {
+        !contextSelect) {
       throw ArgumentError('Invalid API operation');
     }
     try {
@@ -160,7 +207,9 @@ class StaffHttpTransport implements StaffAuthTransport {
         const Duration(seconds: 15),
       )) {
         bytes.addAll(chunk);
-        if (bytes.length > 65536) throw const StaffProtocolException();
+        if (bytes.length > responseLimit) {
+          throw const StaffProtocolException();
+        }
       }
       Object? decoded;
       try {

@@ -1,6 +1,6 @@
 # API contract foundation
 
-The server exposes OpenAPI JSON at `/api/v1/openapi.json`; the generated document describes only implemented operations. These include public liveness/readiness checks, staff session operations under `/api/v1/staff/sessions`, authenticated tenant and location choices and selection validation under `/api/v1/staff/context`, tenant user administration under `/api/v1/staff/users`, customer and contact workflows under `/api/v1/customers`, and separate platform challenge, MFA verify, refresh, current-admin and sign-out operations under `/api/v1/platform/auth`. Staff session writes return separate opaque access and refresh tokens; only hashes are stored. Staff access tokens expire after 15 minutes and refresh sessions after 12 hours. Platform access tokens expire after 15 minutes and refresh sessions after 8 hours. Refresh rotates both tokens. Initial staff password change is mandatory before tenant selection or business access. The staff current-session route reports the forced-change state; it does not establish tenant authorization. Platform bearer tokens cannot authorize tenant-user routes, and tenant-user tokens cannot authorize platform routes. Each response carries a server-generated `X-Request-Id`; failure responses use `statusCode`, `message`, `requestId`, and `path`. Server errors do not expose internal details. Validation rejects unknown DTO fields; mutation DTOs never accept lifecycle actors or event times from clients.
+The server exposes OpenAPI JSON at `/api/v1/openapi.json`; the generated document describes only implemented operations. These include public liveness/readiness checks, staff session operations under `/api/v1/staff/sessions`, authenticated tenant and location choices and selection validation under `/api/v1/staff/context`, tenant user administration under `/api/v1/staff/users`, customer and contact workflows under `/api/v1/customers`, maintenance templates under `/api/v1/templates`, and separate platform challenge, MFA verify, refresh, current-admin and sign-out operations under `/api/v1/platform/auth`. Staff session writes return separate opaque access and refresh tokens; only hashes are stored. Staff access tokens expire after 15 minutes and refresh sessions after 12 hours. Platform access tokens expire after 15 minutes and refresh sessions after 8 hours. Refresh rotates both tokens. Initial staff password change is mandatory before tenant selection or business access. The staff current-session route reports the forced-change state; it does not establish tenant authorization. Platform bearer tokens cannot authorize tenant-user routes, and tenant-user tokens cannot authorize platform routes. Each response carries a server-generated `X-Request-Id`; failure responses use `statusCode`, `message`, `requestId`, and `path`. Server errors do not expose internal details. Validation rejects unknown DTO fields; mutation DTOs never accept lifecycle actors or event times from clients.
 
 The staff context operations are `GET /api/v1/staff/context/tenants`, `GET /api/v1/staff/context/tenants/{tenantId}/locations`, and `POST /api/v1/staff/context/selection` with decimal-string `tenantId` and `locationId`. All require a valid staff access token after mandatory password change. Choice responses contain only the caller's active tenant memberships and active assigned locations. Selection returns tenant and location names/IDs, not an actor ID or a new authorization token. A malformed ID or unknown request field is `400`; missing or expired authentication is `401`; forced password change or an unavailable assignment is `403`. These routes send `Cache-Control: no-store`. The server does not persist a selected tenant/location in the session: the client keeps it in memory and revalidates it on resume and before protected navigation. A later business endpoint must resolve the token-derived actor and selected tenant/location again and use the guarded tenant transaction for each write. That transaction locks the active session, membership, location grant, tenant, and location while rechecking expiry and revocation before work executes; it does not accept actor, tenant, or location authority from a client body. No business endpoint is exposed by this context issue.
 
@@ -16,7 +16,7 @@ Future owning issues define and add OpenAPI operations for:
 
 - Tenant location, role, and permission administration; platform tenant provisioning and support sessions are separate from the implemented platform authentication path.
 - Vehicles, associations, and appointments.
-- Visits, handovers, templates, operations, checklists, parts, and media.
+- Visits, handovers, operations, checklists, parts, and media.
 - Audit, timeline, trash, and the separate platform tenant/support path.
 
 Each such issue must define methods, routes, schemas, permission and location rules, validation and conflict responses, and tests alongside implementation. No operation is implied to exist by this inventory.
@@ -52,5 +52,24 @@ The `/api/v1/customers` routes require an active staff bearer token and selected
 | `PATCH /{id}/contacts/{contactId}` | Update a contact with its current decimal-string `version`. |
 
 Search matches names and phone numbers of customers and nondeleted contacts case-insensitively. National and tax IDs are accepted as optional write fields but excluded from list, suggestion and detail responses; omission on update preserves stored values. The person form requires first name, last name and phone; the organization form requires its name and exactly one nondeleted primary contact with name and phone. Existing primary-contact reassignment is atomic. Missing accessible records return `404`; malformed data returns `400`; stale versions and incompatible primary-contact changes return `409`. IDs and versions remain decimal strings. General trash and restore are tracked separately.
+
+## Maintenance templates
+
+The `/api/v1/templates` routes require a staff bearer token, `X-Tenant-Id` and `X-Location-Id` decimal-string headers, and an active selection. Reads use the verified read-only tenant scope; writes use the authenticated tenant write scope. Administration requires `template.manage`; published revision selection requires `checklist.apply`. Responses use `Cache-Control: no-store`.
+
+| Method and path relative to `/api/v1/templates` | Operation |
+| --- | --- |
+| `GET /` | List nondeleted templates by ascending ID. |
+| `GET /{id}/revisions` | List nondeleted revisions by descending revision number and ID. |
+| `GET /revisions/{id}` | Read revision, template, ordered items and audit-derived publication time. |
+| `GET /published` | List published choices by ascending revision ID; optional `mileageKm` determines the suggestion flag. |
+| `GET /published/{id}` | Read a published revision and its items. |
+| `POST /` | Create a template and its first draft. |
+| `POST /{id}/revisions` | Create another draft with the current template version. |
+| `PATCH /revisions/{id}` | Edit a draft with the current revision version. |
+| `POST /revisions/{id}/publish` | Publish the current draft version; freeze the revision and its items. |
+| `POST /revisions/{id}/delete` | Soft-delete an eligible draft using its current version. |
+
+List responses contain `items` and accept the common `limit` and `offset` bounds. Draft input contains `title` and ordered `items` with nonblank `tr`, `en`, and `es` labels, and an optional nonnegative integer `suggestAtKm`. Creation also accepts the template `code`. Mutation preconditions use a decimal-string `version` in the body. Stale versions, duplicate codes and invalid state transitions return conflicts. Mileage suggestions do not select a revision automatically; published revisions and existing operation copies remain unchanged. General trash restoration and applying the selected revision to a service operation are later tasks.
 
 Platform authentication uses separate `/api/v1/platform/auth` challenge, verify, refresh, me and sign-out operations. Access and refresh credentials are separate; only access credentials are bearer credentials. Credential endpoints may return 429 for rate limiting or 503 when the limiter is unavailable. See [platform authentication](PLATFORM-AUTH.md) and OpenAPI for the wire contract.
