@@ -13,7 +13,9 @@ function files(dir: string): string[] {
 }
 
 // New ORM modules allow repository creation only via the verified injected
-// manager. Existing pg adapters remain outside this rule until GE-015.
+// manager. Existing pg adapters remain outside this rule until GE-015. This
+// structural guard rejects alternate connection paths; fixed parameterized SQL
+// exceptions remain manually reviewed in SQL-EXCEPTIONS.md.
 function violations(name: string, source: string): string[] {
   const file = ts.createSourceFile(name, source, ts.ScriptTarget.Latest, true);
   const errors: string[] = [];
@@ -24,11 +26,28 @@ function violations(name: string, source: string): string[] {
     "/src/adapters/persistence/staff-auth/orm-scope.ts",
     "/src/adapters/persistence/platform-auth/orm-platform-scope.ts",
   ].some((path) => normalized.endsWith(path));
+  const permissionSecurity = normalized.endsWith(
+    "/src/adapters/persistence/permissions/orm-permission-security.ts",
+  );
+  const permissionRepository = normalized.endsWith(
+    "/src/adapters/persistence/permissions/orm-permission-repository.ts",
+  );
+  const mediaScope = normalized.endsWith(
+    "/src/adapters/persistence/media/orm-media-scope.ts",
+  );
+  const mediaCatalog = normalized.endsWith(
+    "/src/adapters/persistence/media/orm-media-catalog.ts",
+  );
+  const mediaWorker = normalized.endsWith(
+    "/src/adapters/persistence/media/orm-media-worker.ts",
+  );
   const migration =
     normalized.endsWith("/src/adapters/persistence/data-source.ts") ||
     /\/src\/adapters\/persistence\/migrations\/[^/]+\.ts$/.test(normalized);
   const connectionAllowed = infra || migration;
   const managerAliases = new Set<string>();
+  let hasFixedLockImport = false;
+  let lockShadowed = false;
   function isManagerAccess(node: ts.Expression): boolean {
     return (
       (ts.isPropertyAccessExpression(node) && node.name.text === "manager") ||
@@ -38,6 +57,23 @@ function violations(name: string, source: string): string[] {
     );
   }
   function collect(node: ts.Node): void {
+    if (
+      ts.isImportDeclaration(node) &&
+      ts.isStringLiteral(node.moduleSpecifier) &&
+      node.moduleSpecifier.text === "./media-lock"
+    ) {
+      const bindings = node.importClause?.namedBindings;
+      if (bindings && ts.isNamedImports(bindings))
+        hasFixedLockImport = bindings.elements.some(
+          (item) => item.name.text === "lockSql" && !item.propertyName,
+        );
+    }
+    if (
+      (ts.isVariableDeclaration(node) || ts.isParameter(node)) &&
+      ts.isIdentifier(node.name) &&
+      node.name.text === "lockSql"
+    )
+      lockShadowed = true;
     if (ts.isVariableDeclaration(node) && node.initializer) {
       if (ts.isIdentifier(node.name) && isManagerAccess(node.initializer))
         managerAliases.add(node.name.text);
@@ -66,6 +102,8 @@ function violations(name: string, source: string): string[] {
     name.includes("/orm/") ||
     name.includes("/staff-auth/orm-") ||
     name.includes("/platform-auth/orm-") ||
+    name.includes("/permissions/orm-") ||
+    name.includes("/media/orm-") ||
     name.startsWith("nested/");
   function visit(node: ts.Node): void {
     if (
@@ -96,19 +134,31 @@ function violations(name: string, source: string): string[] {
             ts.isNamespaceImport(node.importClause.namedBindings)))
       )
         errors.push("connection import");
+      if (
+        inOrm &&
+        (module === "pg" ||
+          module.endsWith("/create-pool") ||
+          module === "create-pool")
+      )
+        errors.push("legacy connection import");
       if (!infra && module.endsWith("scoped-manager"))
         errors.push("capability import");
       if (!infra && module.endsWith("tenant-scope")) {
         const bindings = node.importClause?.namedBindings;
+        const allowed = permissionSecurity
+          ? ["assertVerifiedManager"]
+          : mediaScope
+            ? ["assertVerifiedManager", "withOrmTenantTransactionOutcome"]
+            : permissionRepository || mediaCatalog
+              ? ["getVerifiedRepository"]
+              : name.endsWith(".repository.ts")
+                ? ["getVerifiedRepository", "assertVerifiedManager"]
+                : [];
         if (
-          !name.endsWith(".repository.ts") ||
           !bindings ||
           !ts.isNamedImports(bindings) ||
           bindings.elements.some(
-            (item) =>
-              !["getVerifiedRepository", "assertVerifiedManager"].includes(
-                (item.propertyName ?? item.name).text,
-              ),
+            (item) => !allowed.includes((item.propertyName ?? item.name).text),
           )
         )
           errors.push("capability import");
@@ -138,6 +188,27 @@ function violations(name: string, source: string): string[] {
     )
       errors.push("platform capability import");
     if (
+      ts.isImportDeclaration(node) &&
+      ts.isStringLiteral(node.moduleSpecifier)
+    ) {
+      const module = node.moduleSpecifier.text;
+      if (
+        module.endsWith("orm-permission-security") &&
+        !permissionRepository &&
+        !permissionSecurity
+      )
+        errors.push("permission capability import");
+      if (module.endsWith("orm-media-scope") && !mediaCatalog && !mediaScope)
+        errors.push("media capability import");
+    }
+    if (
+      mediaWorker &&
+      ts.isNewExpression(node) &&
+      (!ts.isIdentifier(node.expression) ||
+        !["WeakSet", "Error"].includes(node.expression.text))
+    )
+      errors.push("connection construction");
+    if (
       !infra &&
       ts.isCallExpression(node) &&
       ts.isPropertyAccessExpression(node.expression)
@@ -155,6 +226,19 @@ function violations(name: string, source: string): string[] {
           "delete",
           "remove",
           "getTreeRepository",
+          "exists",
+          "exist",
+          "count",
+          "findAndCount",
+          "findAndCountBy",
+          "upsert",
+          "increment",
+          "decrement",
+          "softDelete",
+          "restore",
+          "preload",
+          "merge",
+          "clear",
         ].includes(method) &&
         (/\.manager$/.test(receiver) || managerAliases.has(receiver))
       )
@@ -175,25 +259,65 @@ function violations(name: string, source: string): string[] {
         )
           errors.push("unscoped persistence operation");
       }
-      if (inOrm && ["query", "createQueryRunner"].includes(method))
-        errors.push("unscoped persistence operation");
+      if (inOrm && ["query", "createQueryRunner"].includes(method)) {
+        const fixedTenantQuery =
+          (permissionSecurity || mediaScope) &&
+          method === "query" &&
+          receiver === "manager";
+        const workerQuery =
+          mediaWorker &&
+          ((method === "query" && receiver === "runner") ||
+            (method === "createQueryRunner" &&
+              receiver === "this.source.dataSource"));
+        if (!fixedTenantQuery && !workerQuery)
+          errors.push("unscoped persistence operation");
+        if (method === "query" && (fixedTenantQuery || workerQuery)) {
+          const sql = node.arguments[0];
+          const fixed =
+            sql &&
+            (ts.isStringLiteral(sql) ||
+              ts.isNoSubstitutionTemplateLiteral(sql) ||
+              ((mediaScope || mediaWorker) &&
+                ts.isIdentifier(sql) &&
+                sql.text === "lockSql" &&
+                hasFixedLockImport &&
+                !lockShadowed));
+          if (!fixed) errors.push("dynamic native SQL");
+        }
+      }
     }
+    if (
+      !infra &&
+      ts.isCallExpression(node) &&
+      ts.isElementAccessExpression(node.expression) &&
+      ts.isStringLiteral(node.expression.argumentExpression) &&
+      ["query", "createQueryRunner"].includes(
+        node.expression.argumentExpression.text,
+      )
+    )
+      errors.push("unscoped persistence operation");
     if (
       !infra &&
       ts.isElementAccessExpression(node) &&
       ts.isStringLiteral(node.argumentExpression) &&
-      ["getRepository", "createQueryBuilder"].includes(
-        node.argumentExpression.text,
-      )
+      [
+        "getRepository",
+        "createQueryBuilder",
+        "query",
+        "createQueryRunner",
+      ].includes(node.argumentExpression.text)
     )
       errors.push("unscoped persistence operation");
     if (
       !infra &&
       ts.isBindingElement(node) &&
       ts.isIdentifier(node.name) &&
-      ["getRepository", "createQueryBuilder"].includes(
-        (node.propertyName ?? node.name).getText(file),
-      )
+      [
+        "getRepository",
+        "createQueryBuilder",
+        "query",
+        "createQueryRunner",
+      ].includes((node.propertyName ?? node.name).getText(file))
     )
       errors.push("unscoped persistence operation");
     ts.forEachChild(node, visit);
@@ -264,6 +388,129 @@ it("enforces recursive ORM boundaries and rejects global-manager and alias bypas
       "dataSource.getRepository(X)",
     ).length,
   ).toBeGreaterThan(0);
+  for (const [path, code] of [
+    [
+      "/src/adapters/persistence/permissions/orm-permission-security.ts",
+      "manager.query('fixed')",
+    ],
+    [
+      "/src/adapters/persistence/media/orm-media-scope.ts",
+      "manager.query('fixed')",
+    ],
+    [
+      "/src/adapters/persistence/media/orm-media-worker.ts",
+      "runner.query('fixed'); this.source.dataSource.createQueryRunner()",
+    ],
+    [
+      "/src/adapters/persistence/media/orm-media-catalog.ts",
+      "getVerifiedRepository(manager, X).createQueryBuilder()",
+    ],
+  ])
+    expect(violations(path, code)).toEqual([]);
+  for (const [path, code] of [
+    [
+      "/src/adapters/persistence/media/evil.ts",
+      "import {lockMediaKey} from './orm-media-scope'",
+    ],
+    [
+      "/src/adapters/persistence/permissions/evil.ts",
+      "import {permissionAllowed} from './orm-permission-security'",
+    ],
+    [
+      "/src/adapters/persistence/media/orm-media-catalog.ts",
+      "manager.query('select 1')",
+    ],
+    [
+      "/src/adapters/persistence/media/orm-media-scope.ts",
+      "dataSource.getRepository(X)",
+    ],
+    [
+      "/src/adapters/persistence/media/orm-media-worker.ts",
+      "dataSource.getRepository(X)",
+    ],
+    [
+      "/src/adapters/persistence/media/orm-media-worker.ts",
+      "manager.query('select 1')",
+    ],
+    [
+      "/src/adapters/persistence/media/orm-media-scope.ts",
+      "import {withOrmTenantTransaction} from '../orm/tenant-scope'",
+    ],
+    [
+      "/src/adapters/persistence/media/orm-media-scope.ts",
+      "manager.query(userSql)",
+    ],
+    [
+      "/src/adapters/persistence/permissions/orm-permission-security.ts",
+      "manager.query(userSql)",
+    ],
+    [
+      "/src/adapters/persistence/media/orm-media-worker.ts",
+      "runner.query(userSql)",
+    ],
+    [
+      "/src/adapters/persistence/media/orm-media-worker.ts",
+      "import {lockSql} from './media-lock'; function f(lockSql){runner.query(lockSql)}",
+    ],
+    [
+      "/src/adapters/persistence/media/orm-media-worker.ts",
+      "new DataSource({})",
+    ],
+    [
+      "/src/adapters/persistence/media/orm-media-worker.ts",
+      "import {DataSource as Db} from 'typeorm'; new Db({})",
+    ],
+    [
+      "/src/adapters/persistence/media/orm-media-worker.ts",
+      "import {DataSource as Error} from 'typeorm'; new Error({})",
+    ],
+    [
+      "/src/adapters/persistence/media/orm-media-worker.ts",
+      "import {DataSource as WeakSet} from 'typeorm'; new WeakSet({})",
+    ],
+    [
+      "/src/adapters/persistence/media/orm-media-worker.ts",
+      "import orm from 'typeorm'; new orm.DataSource({})",
+    ],
+    [
+      "/src/adapters/persistence/media/orm-media-worker.ts",
+      "import * as orm from 'typeorm'; new orm.DataSource({})",
+    ],
+    [
+      "/src/adapters/persistence/media/orm-media-catalog.ts",
+      "import {Pool as DbPool} from 'pg'; new DbPool({})",
+    ],
+    [
+      "/src/adapters/persistence/media/orm-media-catalog.ts",
+      "import pg from 'pg'; new pg.Pool({})",
+    ],
+    [
+      "/src/adapters/persistence/media/orm-media-catalog.ts",
+      "import * as pg from 'pg'; new pg.Pool({})",
+    ],
+    [
+      "/src/adapters/persistence/media/orm-media-catalog.ts",
+      "import {createPool as open} from '../create-pool'; open('postgresql://example')",
+    ],
+    [
+      "/src/adapters/persistence/media/orm-media-worker.ts",
+      "this.source.dataSource['createQueryRunner']()",
+    ],
+    [
+      "/src/adapters/persistence/media/orm-media-worker.ts",
+      "runner['query'](userSql)",
+    ],
+    [
+      "/src/adapters/persistence/media/orm-media-worker.ts",
+      "const {query} = runner; query(userSql)",
+    ],
+    [
+      "/src/adapters/persistence/media/orm-media-worker.ts",
+      "const {createQueryRunner} = this.source.dataSource; createQueryRunner()",
+    ],
+    ["nested/bad.repository.ts", "dataSource.manager.exists(X)"],
+  ])
+    expect(violations(path, code).length).toBeGreaterThan(0);
   for (const bad of [
     "dataSource.manager.getRepository(X)",
     "const alias = dataSource.manager; alias.getRepository(X)",
