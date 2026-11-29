@@ -7,6 +7,7 @@ import { readRuntimeConfig } from "./config";
 import {
   createRuntimeSources,
   createSupportSource,
+  createDirectorySource,
   ScopedDataSource,
 } from "./adapters/persistence/orm/runtime-sources";
 import {
@@ -56,7 +57,9 @@ async function platformSystemActor(
 }
 
 async function destroySources(
-  sources: Array<ScopedDataSource<"tenant" | "staff" | "platform" | "support">>,
+  sources: Array<
+    ScopedDataSource<"tenant" | "staff" | "platform" | "support" | "directory">
+  >,
 ): Promise<void> {
   await Promise.allSettled(
     sources.map(async ({ dataSource }) => {
@@ -71,7 +74,7 @@ export async function bootstrap(
 ) {
   const config = readRuntimeConfig(env);
   const acquired: Array<
-    ScopedDataSource<"tenant" | "staff" | "platform" | "support">
+    ScopedDataSource<"tenant" | "staff" | "platform" | "support" | "directory">
   > = [];
   let sources:
     | {
@@ -79,6 +82,7 @@ export async function bootstrap(
         staff: ScopedDataSource<"staff">;
         platform: ScopedDataSource<"platform">;
         support: ScopedDataSource<"support">;
+        directory: ScopedDataSource<"directory">;
       }
     | undefined;
   let app: Awaited<ReturnType<typeof NestFactory.create>> | undefined;
@@ -102,7 +106,12 @@ export async function bootstrap(
       config.support.role,
     );
     acquired.push(supportSource);
-    sources = { ...apiSources, support: supportSource };
+    const directory = await createDirectorySource(
+      config.directory.databaseUrl,
+      config.directory.role,
+    );
+    acquired.push(directory);
+    sources = { ...apiSources, support: supportSource, directory };
     const system = await systemActor(sources.staff, config.staff.role);
     await platformSystemActor(sources.platform, config.platform.role);
     const service = new StaffAuthService(
@@ -132,6 +141,7 @@ export async function bootstrap(
           service,
           new OrmStaffContextStore(sources.staff, config.staff.role),
         ),
+        config.directory.role,
       ),
       { abortOnError: false },
     );

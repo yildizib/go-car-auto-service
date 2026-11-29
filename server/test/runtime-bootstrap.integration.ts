@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { NestFactory } from "@nestjs/core";
 import { DataSource, Repository } from "typeorm";
 import request from "supertest";
@@ -10,9 +10,11 @@ import {
   ScopedDataSource,
 } from "../src/adapters/persistence/orm/runtime-sources";
 import { provisionSupportRole } from "../src/adapters/persistence/provision-support-role";
+import { provisionDirectoryRole } from "../src/adapters/persistence/provision-directory-role";
 import { MediaAssetEntity } from "../src/adapters/persistence/orm/work-media.entity";
 import { PlatformAuthActorEntity } from "../src/adapters/persistence/platform-auth/orm-platform-scope";
 import * as platformScope from "../src/adapters/persistence/platform-auth/orm-platform-scope";
+import { newToken, hashToken } from "../src/domain/platform-auth/crypto";
 import { RolePermissionEntity } from "../src/adapters/persistence/orm/role-permission.entity";
 import {
   createTwoTenantFixture,
@@ -38,7 +40,7 @@ describe("scoped ORM runtime bootstrap", () => {
     if (!ownerUrl) throw new Error("TEST_DATABASE_URL required");
     fixture = await createTwoTenantFixture(ownerUrl);
     const suffix = randomBytes(6).toString("hex");
-    roles = ["staff", "platform", "support"].map(
+    roles = ["staff", "platform", "support", "directory"].map(
       (kind) => `ge015_runtime_${kind}_${suffix}`,
     );
     const tenant = new URL(fixture.pool.options.connectionString!);
@@ -82,6 +84,19 @@ describe("scoped ORM runtime bootstrap", () => {
         "worker-secret",
       ],
     );
+    await provisionDirectoryRole(
+      supportOwner.toString(),
+      roles[3],
+      password(3),
+      [tenantRole, roles[0], roles[1], roles[2], "worker"],
+      [
+        decodeURIComponent(tenant.password),
+        password(0),
+        password(1),
+        password(2),
+        "worker-secret",
+      ],
+    );
     const url = (role: string, secret: string) => {
       const value = new URL(ownerUrl);
       value.username = role;
@@ -96,6 +111,8 @@ describe("scoped ORM runtime bootstrap", () => {
       PLATFORM_AUTH_DATABASE_URL: url(roles[1], password(1)),
       SUPPORT_DATABASE_URL: url(roles[2], password(2)),
       SUPPORT_DB_ROLE: roles[2],
+      DIRECTORY_DATABASE_URL: url(roles[3], password(3)),
+      DIRECTORY_DB_ROLE: roles[3],
       PLATFORM_MFA_KEY: Buffer.alloc(32, 3).toString("base64"),
       PLATFORM_RATE_HMAC_KEY: Buffer.alloc(32, 4).toString("base64"),
     };
@@ -172,6 +189,20 @@ describe("scoped ORM runtime bootstrap", () => {
     await expectDestroyed(
       () => bootstrap(failed, false),
       [tenantRole, ...roles.slice(0, 2)],
+    );
+  });
+
+  it("destroys acquired sources if the directory source cannot start", async () => {
+    const failed = {
+      ...runtimeEnv,
+      DIRECTORY_DATABASE_URL: runtimeEnv.DIRECTORY_DATABASE_URL!.replace(
+        "RuntimeRolePassword312345",
+        "WrongDirectoryPassword12345",
+      ),
+    };
+    await expectDestroyed(
+      () => bootstrap(failed, false),
+      [tenantRole, ...roles.slice(0, 3)],
     );
   });
 
@@ -267,8 +298,61 @@ describe("scoped ORM runtime bootstrap", () => {
       await request(app.getHttpServer()).get("/api/v1/vehicles").expect(401);
       await request(app.getHttpServer()).get("/api/v1/templates").expect(401);
       await request(app.getHttpServer()).get("/api/v1/audit").expect(401);
+      await request(app.getHttpServer())
+        .get("/api/v1/platform/tenants")
+        .expect(401);
     } finally {
       await expectDestroyed(() => app.close(), [tenantRole, ...roles], false);
+    }
+  });
+
+  it("serves the real platform directory and creation route at bootstrap", async () => {
+    await fixture.owner.query(
+      "SELECT set_config('app.actor_id',$1,false),set_config('app.request_id',$2,false),set_config('app.event_time',$3,false),set_config('app.action','fixture',false),set_config('app.tenant_id','',false)",
+      [fixture.system, randomUUID(), new Date().toISOString()],
+    );
+    const [admin] = await fixture.owner.query(
+      "INSERT INTO platform_admin(login_name,password_hash,status,created_at,created_by) VALUES ('bootstrap-directory','hash','active',now(),$1) RETURNING id",
+      [fixture.system],
+    );
+    await fixture.owner.query(
+      "INSERT INTO actor(kind,platform_admin_id,created_at) VALUES ('platform_admin',$1,now())",
+      [admin.id],
+    );
+    const token = newToken();
+    await fixture.owner.query(
+      "INSERT INTO platform_session(platform_admin_id,refresh_token_hash,access_token_hash,access_expires_at,expires_at,created_at,created_by) VALUES ($1,'bootstrap-refresh',$2,now()+interval '1 hour',now()+interval '2 hours',now(),$3)",
+      [admin.id, hashToken(token), fixture.system],
+    );
+    const app = await bootstrap(runtimeEnv, false);
+    try {
+      await app.init();
+      const auth = `Bearer ${token}`;
+      const listing = await request(app.getHttpServer())
+        .get("/api/v1/platform/tenants")
+        .set("authorization", auth)
+        .expect(200);
+      expect(listing.body.items).toEqual(
+        expect.arrayContaining([expect.objectContaining({ id: fixture.a.id })]),
+      );
+      const created = await request(app.getHttpServer())
+        .post("/api/v1/platform/tenants")
+        .set("authorization", auth)
+        .send({
+          name: "Bootstrap tenant",
+          defaultLocale: "en",
+          locationName: "Main",
+          adminLogin: "bootstrap-new-admin",
+          adminName: "Administrator",
+        })
+        .expect(201);
+      expect(created.body.temporaryPassword).toMatch(/^[A-Za-z0-9_-]{43}$/);
+      await request(app.getHttpServer())
+        .get(`/api/v1/platform/tenants/${created.body.tenant.id}`)
+        .set("authorization", auth)
+        .expect(200);
+    } finally {
+      await app.close();
     }
   });
 });

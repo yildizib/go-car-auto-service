@@ -4,6 +4,8 @@ import '../ui_service/shell_controller.dart';
 import '../ui_service/staff_auth_controller.dart';
 import '../ui_service/platform_auth_controller.dart';
 import 'platform_auth/platform_login.dart';
+import 'platform_auth/platform_tenants_screen.dart';
+import '../ui_service/platform_tenants_controller.dart';
 import '../ui_service/staff_context_controller.dart';
 import '../ui_service/template_controller.dart';
 import 'templates.dart';
@@ -36,6 +38,7 @@ class FoundationApp extends StatelessWidget {
     required this.controller,
     this.staffAuth,
     this.platformAuth,
+    this.platformTenants,
     this.staffContext,
     this.tenantUsers,
     this.customers,
@@ -48,6 +51,7 @@ class FoundationApp extends StatelessWidget {
   final ShellController controller;
   final StaffAuthController? staffAuth;
   final PlatformAuthController? platformAuth;
+  final PlatformTenantsController? platformTenants;
   final StaffContextController? staffContext;
   final TenantUsersControllerFactory? tenantUsers;
   final CustomerController? customers;
@@ -67,6 +71,7 @@ class FoundationApp extends StatelessWidget {
             : PlatformLogin(controller: platformAuth!))
         : (staffAuth == null ? null : StaffAuthScreen(controller: staffAuth!));
     void signOut() {
+      platformTenants?.clear();
       platformAuth?.signOut();
     }
 
@@ -176,6 +181,9 @@ class FoundationApp extends StatelessWidget {
               )
             : Shell(
                 controller: controller,
+                content: platformTenants == null
+                    ? null
+                    : PlatformTenantsScreen(controller: platformTenants!),
                 signedOutContent: signedOut(),
                 onPlatformSignOut: signOut,
               ),
@@ -187,6 +195,7 @@ class FoundationApp extends StatelessWidget {
       ),
     };
     return MaterialApp(
+      navigatorObservers: [platformTenantsRouteObserver],
       supportedLocales: controller.isPlatform
           ? const [Locale('en'), Locale('tr'), Locale('es')]
           : const [Locale('en')],

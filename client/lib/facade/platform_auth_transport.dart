@@ -1,13 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:http/http.dart' as http;
+
 import '../core/platform_auth_contract.dart';
 
 class PlatformHttpTransport implements PlatformAuthTransport {
-  PlatformHttpTransport(this._base,
-      {http.Client? client, bool allowInsecureLoopback = false})
-      : _client = client ?? http.Client() {
+  PlatformHttpTransport(
+    this._base, {
+    http.Client? client,
+    bool allowInsecureLoopback = false,
+  }) : _client = client ?? http.Client() {
     if (!_base.hasAuthority ||
         _base.host.isEmpty ||
         _base.userInfo.isNotEmpty ||
@@ -26,16 +30,32 @@ class PlatformHttpTransport implements PlatformAuthTransport {
   final http.Client _client;
   void close() => _client.close();
   @override
-  Future<Map<String, Object?>> request(String method, String path,
-      {Map<String, Object?>? body, String? bearer}) async {
+  Future<Map<String, Object?>> request(
+    String method,
+    String path, {
+    Map<String, Object?>? body,
+    String? bearer,
+  }) async {
     const operations = {
       'POST /api/v1/platform/auth/challenge',
       'POST /api/v1/platform/auth/verify',
       'POST /api/v1/platform/auth/refresh',
       'GET /api/v1/platform/auth/me',
-      'POST /api/v1/platform/auth/sign-out'
+      'POST /api/v1/platform/auth/sign-out',
     };
-    if (!operations.contains('$method $path')) {
+    final pageMatch = RegExp(
+      r'^/api/v1/platform/tenants\?limit=25&offset=(0|[1-9][0-9]{0,6})$',
+    ).firstMatch(path);
+    final validPage = pageMatch != null &&
+        int.parse(pageMatch.group(1)!) <= 1000000 &&
+        int.parse(pageMatch.group(1)!) % 25 == 0;
+    final tenantOperation = (method == 'GET' &&
+            (path == '/api/v1/platform/tenants' ||
+                validPage ||
+                RegExp(r'^/api/v1/platform/tenants/[1-9][0-9]{0,18}$')
+                    .hasMatch(path))) ||
+        (method == 'POST' && path == '/api/v1/platform/tenants');
+    if (!operations.contains('$method $path') && !tenantOperation) {
       throw ArgumentError('Invalid platform API operation');
     }
     try {
@@ -52,8 +72,9 @@ class PlatformHttpTransport implements PlatformAuthTransport {
       final response =
           await _client.send(req).timeout(const Duration(seconds: 15));
       final bytes = <int>[];
-      await for (final chunk
-          in response.stream.timeout(const Duration(seconds: 15))) {
+      await for (final chunk in response.stream.timeout(
+        const Duration(seconds: 15),
+      )) {
         bytes.addAll(chunk);
         if (bytes.length > 65536) {
           throw const FormatException('Invalid platform response');

@@ -19,8 +19,10 @@ class PlatformAuthFacade implements PlatformSessionFacade {
     final generation = _generation;
     _challenge = null;
     final data = await _transport.request(
-        'POST', '/api/v1/platform/auth/challenge',
-        body: {'login': login, 'password': password});
+      'POST',
+      '/api/v1/platform/auth/challenge',
+      body: {'login': login, 'password': password},
+    );
     final value = data['challenge'];
     if (value is! String || !RegExp(r'^[A-Za-z0-9_-]{43}$').hasMatch(value)) {
       throw const FormatException('Invalid challenge');
@@ -54,8 +56,11 @@ class PlatformAuthFacade implements PlatformSessionFacade {
         await _store.clear();
       } catch (_) {}
       try {
-        await _transport.request('POST', '/api/v1/platform/auth/sign-out',
-            bearer: credentials.accessToken);
+        await _transport.request(
+          'POST',
+          '/api/v1/platform/auth/sign-out',
+          bearer: credentials.accessToken,
+        );
       } catch (_) {}
       rethrow;
     }
@@ -76,8 +81,10 @@ class PlatformAuthFacade implements PlatformSessionFacade {
     final challenge = _challenge;
     if (challenge == null) throw const PlatformAuthFailure(401);
     final data = await _transport.request(
-        'POST', '/api/v1/platform/auth/verify',
-        body: {'challenge': challenge, 'code': code});
+      'POST',
+      '/api/v1/platform/auth/verify',
+      body: {'challenge': challenge, 'code': code},
+    );
     await _save(_parse(data));
     _challenge = null;
   }
@@ -93,13 +100,44 @@ class PlatformAuthFacade implements PlatformSessionFacade {
     });
   }
 
+  /// A mutation is never replayed after an ambiguous response.
+  Future<Map<String, Object?>> authenticatedRequest(
+    String method,
+    String path, {
+    Map<String, Object?>? body,
+  }) async {
+    if (_signingOut) throw const PlatformAuthFailure(401);
+    final generation = _generation;
+    // Revalidate and refresh before sending a mutation, never replay one after
+    // sending it: a lost response does not prove that the transaction failed.
+    if (await activePlatformContext() == null) {
+      throw const PlatformAuthFailure(401);
+    }
+    final credentials = _credentials;
+    if (credentials == null || _signingOut || generation != _generation) {
+      throw const PlatformAuthFailure(401);
+    }
+    final result = await _transport.request(
+      method,
+      path,
+      bearer: credentials.accessToken,
+      body: body,
+    );
+    if (_signingOut || generation != _generation) {
+      throw const PlatformAuthFailure(401);
+    }
+    return result;
+  }
+
   Future<void> _refresh() async {
     final current = _credentials ?? await _store.read();
     if (current == null) throw const PlatformAuthFailure(401);
     try {
       final data = await _transport.request(
-          'POST', '/api/v1/platform/auth/refresh',
-          body: {'refreshToken': current.refreshToken});
+        'POST',
+        '/api/v1/platform/auth/refresh',
+        body: {'refreshToken': current.refreshToken},
+      );
       await _save(_parse(data));
     } on PlatformAuthFailure catch (error) {
       if (error.statusCode == 401) {
@@ -124,8 +162,11 @@ class PlatformAuthFacade implements PlatformSessionFacade {
     if (credentials == null) return null;
     Map<String, Object?> data;
     try {
-      data = await _transport.request('GET', '/api/v1/platform/auth/me',
-          bearer: credentials.accessToken);
+      data = await _transport.request(
+        'GET',
+        '/api/v1/platform/auth/me',
+        bearer: credentials.accessToken,
+      );
     } on PlatformAuthFailure catch (error) {
       if (error.statusCode != 401) rethrow;
       if (_signingOut || generation != _generation) return null;
@@ -138,8 +179,11 @@ class PlatformAuthFacade implements PlatformSessionFacade {
       if (_signingOut || generation != _generation) return null;
       credentials = _credentials;
       if (credentials == null) return null;
-      data = await _transport.request('GET', '/api/v1/platform/auth/me',
-          bearer: credentials.accessToken);
+      data = await _transport.request(
+        'GET',
+        '/api/v1/platform/auth/me',
+        bearer: credentials.accessToken,
+      );
     }
     if (_signingOut || generation != _generation) return null;
     final login = data['loginName'];
@@ -174,15 +218,21 @@ class PlatformAuthFacade implements PlatformSessionFacade {
     try {
       if (credentials != null) {
         try {
-          await _transport.request('POST', '/api/v1/platform/auth/sign-out',
-              bearer: credentials.accessToken);
+          await _transport.request(
+            'POST',
+            '/api/v1/platform/auth/sign-out',
+            bearer: credentials.accessToken,
+          );
         } on PlatformAuthFailure catch (error) {
           if (error.statusCode != 401) rethrow;
           await _refresh();
           credentials = _credentials;
           if (credentials != null) {
-            await _transport.request('POST', '/api/v1/platform/auth/sign-out',
-                bearer: credentials.accessToken);
+            await _transport.request(
+              'POST',
+              '/api/v1/platform/auth/sign-out',
+              bearer: credentials.accessToken,
+            );
           }
         }
       }

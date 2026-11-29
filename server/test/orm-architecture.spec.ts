@@ -26,6 +26,7 @@ function violations(name: string, source: string): string[] {
     "/src/adapters/persistence/staff-auth/orm-scope.ts",
     "/src/adapters/persistence/platform-auth/orm-platform-scope.ts",
     "/src/adapters/persistence/support-read/orm-support-read.ts",
+    "/src/adapters/persistence/platform-tenants/orm-platform-directory.ts",
   ].some((path) => normalized.endsWith(path));
   const permissionSecurity = normalized.endsWith(
     "/src/adapters/persistence/permissions/orm-permission-security.ts",
@@ -75,6 +76,7 @@ function violations(name: string, source: string): string[] {
   const offlineProvisioner = [
     "/src/adapters/persistence/provision-tenant-role.ts",
     "/src/adapters/persistence/provision-support-role.ts",
+    "/src/adapters/persistence/provision-directory-role.ts",
     "/src/adapters/persistence/staff-auth/provision-staff-role.ts",
     "/src/adapters/persistence/media/provision-media-worker-role.ts",
     "/src/adapters/persistence/platform-auth/provision-platform-auth-role.ts",
@@ -190,6 +192,7 @@ function violations(name: string, source: string): string[] {
         !migration &&
         (module.endsWith("/provision-tenant-role") ||
           module.endsWith("/provision-support-role") ||
+          module.endsWith("/provision-directory-role") ||
           module.endsWith("/provision-staff-role") ||
           module.endsWith("/provision-media-worker-role") ||
           module.endsWith("/provision-platform-auth-role") ||

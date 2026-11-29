@@ -44,6 +44,7 @@ export interface RuntimeConfig {
   staff: RuntimeDatabaseConfig;
   platform: RuntimeDatabaseConfig;
   support: RuntimeDatabaseConfig;
+  directory: RuntimeDatabaseConfig;
   platformMfaKey: Buffer;
   platformRateKey: Buffer;
   trustedProxies: string;
@@ -133,6 +134,12 @@ export function readRuntimeConfig(env: NodeJS.ProcessEnv): RuntimeConfig {
     "SUPPORT_DATABASE_URL",
     env.SUPPORT_DB_ROLE,
   );
+  if (!env.DIRECTORY_DB_ROLE) throw new Error("DIRECTORY_DB_ROLE is required");
+  const directory = runtimeDatabase(
+    env,
+    "DIRECTORY_DATABASE_URL",
+    env.DIRECTORY_DB_ROLE,
+  );
   const platformConfig = readPlatformConfig(
     env,
     tenant.databaseUrl,
@@ -140,11 +147,17 @@ export function readRuntimeConfig(env: NodeJS.ProcessEnv): RuntimeConfig {
   );
   if (
     platform.role !== platformConfig.role ||
-    new Set([tenant.role, staff.role, platform.role, support.role]).size !== 4
+    new Set([
+      tenant.role,
+      staff.role,
+      platform.role,
+      support.role,
+      directory.role,
+    ]).size !== 5
   )
     throw new Error("Runtime database roles must be distinct");
-  const passwords = [tenant, staff, platform, support].map(({ databaseUrl }) =>
-    decodeURIComponent(new URL(databaseUrl).password),
+  const passwords = [tenant, staff, platform, support, directory].map(
+    ({ databaseUrl }) => decodeURIComponent(new URL(databaseUrl).password),
   );
   if (new Set(passwords).size !== passwords.length)
     throw new Error("Runtime database credentials must be distinct");
@@ -154,6 +167,7 @@ export function readRuntimeConfig(env: NodeJS.ProcessEnv): RuntimeConfig {
     staff,
     platform,
     support,
+    directory,
     platformMfaKey: platformConfig.mfaKey,
     platformRateKey: platformConfig.rateKey,
     trustedProxies: platformConfig.trustedProxies,
