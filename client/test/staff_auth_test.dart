@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -61,6 +62,36 @@ class FakeTransport implements StaffAuthTransport {
   }
 }
 
+class BarrierTransport implements StaffAuthTransport {
+  BarrierTransport(this.blockedPath);
+  final String blockedPath;
+  final started = Completer<void>();
+  final release = Completer<void>();
+  String? signOutBearer;
+  @override
+  Future<Map<String, Object?>> send(String method, String path,
+      {Map<String, Object?>? body, String? bearer}) async {
+    if (path.endsWith(blockedPath)) {
+      started.complete();
+      await release.future;
+    }
+    if (path.endsWith('/sign-out')) {
+      signOutBearer = bearer;
+      return {'signedOut': true};
+    }
+    return {
+      'userId': '1',
+      'mustChangePassword': false,
+      'accessToken': (path.endsWith('/refresh') || path.endsWith('/password'))
+          ? 'C' * 43
+          : 'A' * 43,
+      'refreshToken': (path.endsWith('/refresh') || path.endsWith('/password'))
+          ? 'D' * 43
+          : 'B' * 43,
+    };
+  }
+}
+
 void main() {
   test('secure store stores one item and deletes malformed credentials',
       () async {
@@ -88,6 +119,80 @@ void main() {
     await facade.signOut();
     expect(await store.read(), isNull);
   });
+  test('context refresh cannot restore credentials after sign out', () async {
+    final backend = MemoryBackend();
+    final store = SecureStaffCredentialStore(backend);
+    await store.replace(StaffCredentials('A' * 43, 'B' * 43));
+    final transport = BarrierTransport('/refresh');
+    final facade = StaffAuthFacade(transport, store);
+    final request = facade.authorized((token) async {
+      throw const ApiFailure(
+          401,
+          'Unauthorized',
+          '00000000-0000-4000-8000-000000000001',
+          '/api/v1/staff/context/tenants');
+    });
+    final failure = expectLater(request, throwsFormatException);
+    await transport.started.future;
+    final logout = facade.signOut();
+    transport.release.complete();
+    await Future.wait([failure, logout]);
+    expect(transport.signOutBearer, 'C' * 43);
+    expect(await store.read(), isNull);
+  });
+
+  test('late unauthorized response reuses already refreshed credentials',
+      () async {
+    final backend = MemoryBackend();
+    final store = SecureStaffCredentialStore(backend);
+    await store.replace(StaffCredentials('A' * 43, 'B' * 43));
+    final transport = BarrierTransport('/refresh');
+    final facade = StaffAuthFacade(transport, store);
+    final lateResponse = Completer<void>();
+    final started = Completer<void>();
+    final delayed = facade.authorized((token) async {
+      if (token == 'A' * 43) {
+        started.complete();
+        await lateResponse.future;
+        throw const ApiFailure(
+            401,
+            'Unauthorized',
+            '00000000-0000-4000-8000-000000000001',
+            '/api/v1/staff/context/tenants');
+      }
+      return token;
+    });
+    await started.future;
+    final refresh = facade.refresh();
+    await transport.started.future;
+    transport.release.complete();
+    await refresh;
+    lateResponse.complete();
+    expect(await delayed, 'C' * 43);
+  });
+
+  for (final operation in ['sign-in', 'password']) {
+    test('$operation overlapping sign out cannot restore credentials',
+        () async {
+      final backend = MemoryBackend();
+      final store = SecureStaffCredentialStore(backend);
+      await store.replace(StaffCredentials('A' * 43, 'B' * 43));
+      final transport = BarrierTransport('/$operation');
+      final facade = StaffAuthFacade(transport, store);
+      final pending = operation == 'sign-in'
+          ? facade.signIn('user', 'password')
+          : facade.changePassword('new password');
+      await transport.started.future;
+      final logout = facade.signOut();
+      transport.release.complete();
+      await pending;
+      await logout;
+      expect(
+          transport.signOutBearer, (operation == 'password' ? 'C' : 'A') * 43);
+      expect(await store.read(), isNull);
+    });
+  }
+
   testWidgets(
       'sign-in and password-change retain state across network failures',
       (tester) async {

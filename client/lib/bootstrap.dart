@@ -7,6 +7,9 @@ import 'facade/platform_auth_transport.dart';
 import 'facade/platform_secure_store.dart';
 import 'facade/session_facade.dart';
 import 'facade/staff_auth_facade.dart';
+import 'facade/staff_context_facade.dart';
+import 'service/staff_context_service.dart';
+import 'ui_service/staff_context_controller.dart';
 import 'facade/staff_auth_transport.dart';
 import 'facade/staff_secure_store.dart';
 import 'service/platform_session_service.dart';
@@ -53,6 +56,7 @@ void startApp({required bool platform}) {
       : PlatformAuthController(PlatformAuthService(platformFacade),
           onSessionChanged: controller.load);
   StaffAuthController? staffAuth;
+  StaffContextController? staffContext;
   if (!platform) {
     const apiBase = String.fromEnvironment('GO_ELECTRIC_API_BASE_URL');
     const allowLoopback =
@@ -60,15 +64,17 @@ void startApp({required bool platform}) {
     if (apiBase.isNotEmpty) {
       final transport = StaffHttpTransport(Uri.parse(apiBase),
           allowInsecureLoopback: allowLoopback);
-      staffAuth = StaffAuthController(StaffAuthService(StaffAuthFacade(
-          transport,
-          const SecureStaffCredentialStore(
-              OsStaffSecureBackend.production()))));
+      final facade = StaffAuthFacade(transport,
+          const SecureStaffCredentialStore(OsStaffSecureBackend.production()));
+      staffAuth = StaffAuthController(StaffAuthService(facade));
+      staffContext = StaffContextController(
+          StaffContextService(StaffContextFacade(facade, transport)));
       staffAuth.resume();
     }
   }
   runApp(FoundationApp(
       controller: controller,
       staffAuth: staffAuth,
-      platformAuth: platformAuth));
+      platformAuth: platformAuth,
+      staffContext: staffContext));
 }

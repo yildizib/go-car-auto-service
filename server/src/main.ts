@@ -13,6 +13,8 @@ import {
   OrmStaffAuthAudit,
   OrmStaffAuthStore,
 } from "./adapters/persistence/staff-auth/orm-store";
+import { StaffContextService } from "./application/staff-context/service";
+import { OrmStaffContextStore } from "./adapters/persistence/staff-context/store";
 import { StaffAuthService } from "./application/staff-auth/service";
 import { ActorEntity } from "./adapters/persistence/orm/actor.entity";
 import {
@@ -92,6 +94,7 @@ export async function bootstrap(
         staff: config.staff.role,
         platform: config.platform.role,
       },
+      true,
     );
     acquired.push(...Object.values(apiSources));
     const supportSource = await createSupportSource(
@@ -125,6 +128,10 @@ export async function bootstrap(
           trustedProxies: config.trustedProxies,
         },
         support,
+        new StaffContextService(
+          service,
+          new OrmStaffContextStore(sources.staff, config.staff.role),
+        ),
       ),
       { abortOnError: false },
     );

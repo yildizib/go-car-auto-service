@@ -7,11 +7,15 @@ class Shell extends StatelessWidget {
       required this.controller,
       this.content,
       this.signedOutContent,
-      this.onPlatformSignOut});
+      this.onPlatformSignOut,
+      this.onChangeLocation,
+      this.onSignOut});
   final ShellController controller;
   final Widget? content;
   final Widget? signedOutContent;
   final VoidCallback? onPlatformSignOut;
+  final VoidCallback? onChangeLocation;
+  final VoidCallback? onSignOut;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -22,16 +26,25 @@ class Shell extends StatelessWidget {
           return Scaffold(
             appBar: AppBar(
               title: Text(title),
-              actions: controller.isPlatform &&
-                      controller.hasSession &&
-                      onPlatformSignOut != null
-                  ? [
-                      IconButton(
-                          onPressed: onPlatformSignOut,
-                          tooltip: 'Sign out',
-                          icon: const Icon(Icons.logout))
-                    ]
-                  : null,
+              actions: [
+                if (controller.isPlatform &&
+                    controller.hasSession &&
+                    onPlatformSignOut != null)
+                  IconButton(
+                      onPressed: onPlatformSignOut,
+                      tooltip: 'Sign out',
+                      icon: const Icon(Icons.logout)),
+                if (controller.hasSession && onChangeLocation != null)
+                  IconButton(
+                      onPressed: onChangeLocation,
+                      icon: const Icon(Icons.swap_horiz),
+                      tooltip: "Change tenant or location"),
+                if (controller.hasSession && onSignOut != null)
+                  IconButton(
+                      onPressed: onSignOut,
+                      icon: const Icon(Icons.logout),
+                      tooltip: "Sign out")
+              ],
               bottom: controller.hasSession && !controller.isPlatform
                   ? PreferredSize(
                       preferredSize: Size.fromHeight(

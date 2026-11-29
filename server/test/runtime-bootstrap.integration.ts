@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { NestFactory } from "@nestjs/core";
 import { DataSource, Repository } from "typeorm";
+import request from "supertest";
 import { bootstrap } from "../src/main";
 import {
   createRuntimeSources,
@@ -174,6 +175,21 @@ describe("scoped ORM runtime bootstrap", () => {
     );
   });
 
+  it("requires the staff context capability in production bootstrap", async () => {
+    await fixture.owner.query(
+      `REVOKE EXECUTE ON FUNCTION staff_context_selection(text,bigint,bigint) FROM "${roles[0]}"`,
+    );
+    try {
+      await expect(bootstrap(runtimeEnv, false)).rejects.toThrow(
+        "Staff context capability unavailable",
+      );
+    } finally {
+      await fixture.owner.query(
+        `GRANT EXECUTE ON FUNCTION staff_context_selection(text,bigint,bigint) TO "${roles[0]}"`,
+      );
+    }
+  });
+
   it("rejects a current user overridden through connection parameters", async () => {
     const platform = new URL(runtimeEnv.PLATFORM_AUTH_DATABASE_URL!);
     platform.searchParams.set("user", roles[0]);
@@ -238,7 +254,14 @@ describe("scoped ORM runtime bootstrap", () => {
 
   it("owns all four sources until normal Nest shutdown", async () => {
     const app = await bootstrap(runtimeEnv, false);
-    await expectDestroyed(() => app.close(), [tenantRole, ...roles], false);
+    try {
+      await app.init();
+      await request(app.getHttpServer())
+        .get("/api/v1/staff/context/tenants")
+        .expect(401);
+    } finally {
+      await expectDestroyed(() => app.close(), [tenantRole, ...roles], false);
+    }
   });
 });
 

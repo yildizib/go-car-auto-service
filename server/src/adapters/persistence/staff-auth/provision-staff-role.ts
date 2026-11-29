@@ -102,6 +102,13 @@ async function provision(): Promise<void> {
     await db.query(
       `GRANT EXECUTE ON FUNCTION ${schema}.record_authentication_event(bigint,bigint,text,uuid) TO ${role}`,
     );
+    const contextFunction = await db.query("SELECT to_regprocedure($1) AS fn", [
+      `${schema}.staff_context_tenants(text)`,
+    ]);
+    if (contextFunction.rows[0].fn)
+      await db.query(
+        `GRANT EXECUTE ON FUNCTION ${schema}.staff_context_tenants(text), ${schema}.staff_context_locations(text,bigint), ${schema}.staff_context_selection(text,bigint,bigint) TO ${role}`,
+      );
     await db.query("COMMIT");
   } catch (error) {
     await db.query("ROLLBACK");

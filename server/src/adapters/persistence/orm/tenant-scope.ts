@@ -21,6 +21,14 @@ export function assertVerifiedManager(manager: EntityManager): void {
     throw new Error("An active scoped transaction is required");
 }
 
+export async function assertStaffSession(
+  manager: EntityManager,
+  hash: string,
+): Promise<void> {
+  assertVerifiedManager(manager);
+  await manager.query("SELECT tenant_assert_staff_session($1)", [hash]);
+}
+
 export function getVerifiedRepository<T extends ObjectLiteral>(
   manager: EntityManager,
   target: EntityTarget<T>,

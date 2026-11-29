@@ -37,7 +37,15 @@ class StaffHttpTransport implements StaffAuthTransport {
       'POST /api/v1/staff/sessions/sign-out',
       'GET /api/v1/staff/sessions/current'
     };
-    if (!operations.contains('$method $path')) {
+    final contextRead = method == 'GET' &&
+        (path == '/api/v1/staff/context/tenants' ||
+            RegExp(r'^/api/v1/staff/context/tenants/[1-9][0-9]*/locations$')
+                .hasMatch(path));
+    final contextSelect =
+        method == 'POST' && path == '/api/v1/staff/context/selection';
+    if (!operations.contains('$method $path') &&
+        !contextRead &&
+        !contextSelect) {
       throw ArgumentError('Invalid API operation');
     }
     try {

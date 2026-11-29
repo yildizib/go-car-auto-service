@@ -3,8 +3,11 @@ import '../ui_service/shell_controller.dart';
 import '../ui_service/staff_auth_controller.dart';
 import '../ui_service/platform_auth_controller.dart';
 import 'platform_auth/platform_login.dart';
+import '../ui_service/staff_context_controller.dart';
+import 'staff_flow.dart';
 import 'shell.dart';
 import 'staff_auth_screen.dart';
+import 'staff_context_screen.dart';
 import 'workflow.dart';
 
 /// A presentation route contract; the server remains the authorization boundary.
@@ -20,10 +23,12 @@ class FoundationApp extends StatelessWidget {
       required this.controller,
       this.staffAuth,
       this.platformAuth,
+      this.staffContext,
       this.destinations = const {}});
   final ShellController controller;
   final StaffAuthController? staffAuth;
   final PlatformAuthController? platformAuth;
+  final StaffContextController? staffContext;
 
   /// Additional product routes must declare whether they require a session.
   final Map<String, AppDestination> destinations;
@@ -63,10 +68,15 @@ class FoundationApp extends StatelessWidget {
       },
       '/': AppDestination(
           requiresSession: false,
-          builder: (_) => Shell(
-              controller: controller,
-              signedOutContent: signedOut(),
-              onPlatformSignOut: signOut)),
+          builder: (_) => staffAuth != null && staffContext != null
+              ? StaffFlow(
+                  auth: staffAuth!,
+                  contextController: staffContext!,
+                  shell: controller)
+              : Shell(
+                  controller: controller,
+                  signedOutContent: signedOut(),
+                  onPlatformSignOut: signOut)),
       '/home': AppDestination(
           requiresSession: true,
           builder: (_) =>
@@ -82,18 +92,75 @@ class FoundationApp extends StatelessWidget {
         if (destination == null) return null;
         return MaterialPageRoute<void>(
           settings: settings,
-          builder: (context) => ListenableBuilder(
-            listenable: controller,
-            builder: (context, _) =>
-                destination.requiresSession && !controller.hasSession
-                    ? Shell(
-                        controller: controller,
-                        signedOutContent: signedOut(),
-                        onPlatformSignOut: signOut)
-                    : destination.builder(context),
-          ),
+          builder: (context) {
+            final guarded = ListenableBuilder(
+              listenable: Listenable.merge([
+                controller,
+                if (staffAuth != null) staffAuth!,
+                if (staffContext != null) staffContext!
+              ]),
+              builder: (context, _) => destination.requiresSession &&
+                      !controller.hasSession
+                  ? staffAuth != null && staffContext != null
+                      ? staffAuth!.state == StaffAuthView.ready
+                          ? Scaffold(
+                              appBar: AppBar(
+                                  title: const Text('Go Electric'),
+                                  actions: [
+                                    IconButton(
+                                        onPressed: staffAuth!.signOut,
+                                        icon: const Icon(Icons.logout),
+                                        tooltip: 'Sign out')
+                                  ]),
+                              body:
+                                  StaffContextScreen(controller: staffContext!))
+                          : StaffAuthScreen(controller: staffAuth!)
+                      : Shell(
+                          controller: controller,
+                          signedOutContent: signedOut(),
+                          onPlatformSignOut: signOut)
+                  : destination.builder(context),
+            );
+            if (destination.requiresSession &&
+                !controller.isPlatform &&
+                staffAuth != null &&
+                staffContext != null) {
+              return _StaffRouteEntry(
+                  controller: staffContext!, child: guarded);
+            }
+            return guarded;
+          },
         );
       },
     );
   }
+}
+
+/// Do not build protected content until the current selection is revalidated.
+class _StaffRouteEntry extends StatefulWidget {
+  const _StaffRouteEntry({required this.controller, required this.child});
+  final StaffContextController controller;
+  final Widget child;
+
+  @override
+  State<_StaffRouteEntry> createState() => _StaffRouteEntryState();
+}
+
+class _StaffRouteEntryState extends State<_StaffRouteEntry> {
+  bool checking = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await widget.controller.revalidate();
+      if (mounted) setState(() => checking = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => checking
+      ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+      : widget.child;
 }
