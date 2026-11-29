@@ -113,6 +113,16 @@ export class StaffAuthService {
     token: string,
     requireChanged = true,
   ): Promise<Omit<SessionResult, "accessToken" | "refreshToken">> {
+    const { userId, mustChangePassword } = await this.currentIdentity(
+      token,
+      requireChanged,
+    );
+    return { userId, mustChangePassword };
+  }
+  async currentIdentity(
+    token: string,
+    requireChanged = true,
+  ): Promise<{ userId: string; actorId: string; mustChangePassword: boolean }> {
     const hash = tokenHash(token);
     if (!hash) throw new StaffAuthFailure("invalid");
     return this.store.transaction(async (tx) => {
@@ -128,6 +138,7 @@ export class StaffAuthService {
         throw new StaffAuthFailure("change_required");
       return {
         userId: session.user.id,
+        actorId: session.user.actorId,
         mustChangePassword: session.user.mustChangePassword,
       };
     });

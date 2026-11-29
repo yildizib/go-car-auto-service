@@ -31,6 +31,40 @@ class StaffHttpTransport implements StaffAuthTransport {
   final Uri _base;
   final http.Client _client;
   void close() => _client.close();
+
+  Future<Map<String, Object?>> sendIntake(
+    String method,
+    String path, {
+    required String bearer,
+    required String tenantId,
+    required String locationId,
+    Map<String, Object?>? body,
+  }) {
+    DecimalId(tenantId);
+    DecimalId(locationId);
+    final resolution = RegExp(
+      r'^/api/v1/intake/preview\?customerId=([1-9][0-9]{0,18})&vehicleId=([1-9][0-9]{0,18})$',
+    ).firstMatch(path);
+    if (resolution != null) {
+      DecimalId(resolution.group(1)!);
+      DecimalId(resolution.group(2)!);
+    }
+    final allowed = method == 'POST' && path == '/api/v1/intake' ||
+        method == 'GET' && resolution != null ||
+        method == 'GET' &&
+            RegExp(r'^/api/v1/intake/appointments/[1-9][0-9]{0,18}/preview$')
+                .hasMatch(path);
+    if (!allowed) throw ArgumentError('Invalid API operation');
+    return _send(
+      method,
+      path,
+      bearer: bearer,
+      tenantId: tenantId,
+      locationId: locationId,
+      body: body,
+    );
+  }
+
   @override
   Future<Map<String, Object?>> send(
     String method,
@@ -267,8 +301,14 @@ class StaffHttpTransport implements StaffAuthTransport {
             (method == 'POST' && !uri.hasQuery && (list || cancel)) ||
             (method == 'PATCH' && !uri.hasQuery && detail));
     if (!allowed) throw ArgumentError('Invalid API operation');
-    return _send(method, path,
-        body: body, bearer: bearer, tenantId: tenantId, locationId: locationId);
+    return _send(
+      method,
+      path,
+      body: body,
+      bearer: bearer,
+      tenantId: tenantId,
+      locationId: locationId,
+    );
   }
 
   Future<Map<String, Object?>> sendAdministration(
@@ -296,8 +336,14 @@ class StaffHttpTransport implements StaffAuthTransport {
       _ => false,
     };
     if (!allowed) throw ArgumentError('Invalid API operation');
-    return _send(method, path,
-        body: body, bearer: bearer, tenantId: tenantId, locationId: locationId);
+    return _send(
+      method,
+      path,
+      body: body,
+      bearer: bearer,
+      tenantId: tenantId,
+      locationId: locationId,
+    );
   }
 
   Future<Map<String, Object?>> _send(

@@ -304,6 +304,7 @@ void main() {
         showVehicles: true,
         showAudit: true,
         showAppointments: true,
+        showIntake: true,
       ),
     ));
     await tester.pumpAndSettle();
@@ -314,6 +315,7 @@ void main() {
     expect(find.text('Vehicles'), findsNothing);
     expect(find.text('Audit inspection'), findsNothing);
     expect(find.text('Appointments'), findsNothing);
+    expect(find.text('Intake flow'), findsNothing);
     h.service.access
       ..clear()
       ..addAll([
@@ -321,6 +323,7 @@ void main() {
         'vehicle.read',
         'audit.read',
         'appointment.read',
+        'visit.create',
       ]);
     await h.controller.refreshAccess();
     await tester.pumpAndSettle();
@@ -331,6 +334,15 @@ void main() {
     expect(find.text('Vehicles'), findsOneWidget);
     expect(find.text('Audit inspection'), findsOneWidget);
     expect(find.text('Appointments'), findsOneWidget);
+    expect(find.text('Intake flow'), findsNothing);
+    h.service.access.add('customer.read');
+    await h.controller.refreshAccess();
+    await tester.pumpAndSettle();
+    expect(find.text('Intake flow'), findsOneWidget);
+    h.service.access.remove('visit.create');
+    await h.controller.refreshAccess();
+    await tester.pumpAndSettle();
+    expect(find.text('Intake flow'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     h.dispose();
   });

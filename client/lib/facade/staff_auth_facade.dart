@@ -98,6 +98,19 @@ class StaffAuthFacade {
     }
   }
 
+  /// Sends a mutation at most once; even an authentication failure is not replayed.
+  Future<T> authorizedOnce<T>(
+    Future<T> Function(String accessToken) action,
+  ) async {
+    final generation = _generation;
+    final credentials = await _store.read();
+    _checkGeneration(generation);
+    if (credentials == null) throw const FormatException('No session');
+    final result = await action(credentials.accessToken);
+    _checkGeneration(generation);
+    return result;
+  }
+
   Future<StaffIdentity> refresh() {
     final pending = _inFlightRefresh;
     if (pending != null) return pending;
