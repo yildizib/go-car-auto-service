@@ -16,7 +16,9 @@ services:
       SUPPORT_DB_PASSWORD: ${SUPPORT_DB_PASSWORD:?Set SUPPORT_DB_PASSWORD}
       DIRECTORY_DB_ROLE: ${DIRECTORY_DB_ROLE:?Set DIRECTORY_DB_ROLE}
       DIRECTORY_DB_PASSWORD: ${DIRECTORY_DB_PASSWORD:?Set DIRECTORY_DB_PASSWORD}
-    command: ["sh", "-c", "npm run migration:run && npm run tenant-role:provision && npm run staff-auth-role:provision && node dist/adapters/persistence/platform-auth/provision-platform-auth-role.js && npm run media-worker-role:provision && npm run support-role:provision && npm run directory-role:provision"]
+      SUPPORT_LIFECYCLE_DB_ROLE: ${SUPPORT_LIFECYCLE_DB_ROLE:?Set SUPPORT_LIFECYCLE_DB_ROLE}
+      SUPPORT_LIFECYCLE_DB_PASSWORD: ${SUPPORT_LIFECYCLE_DB_PASSWORD:?Set SUPPORT_LIFECYCLE_DB_PASSWORD}
+    command: ["sh", "-c", "npm run migration:run && npm run tenant-role:provision && npm run staff-auth-role:provision && node dist/adapters/persistence/platform-auth/provision-platform-auth-role.js && npm run media-worker-role:provision && npm run support-role:provision && npm run directory-role:provision && npm run support-lifecycle-role:provision"]
     restart: "no"
   api:
     image: ${API_IMAGE:?Set API_IMAGE to an immutable versioned image}
@@ -29,6 +31,8 @@ services:
       SUPPORT_DB_ROLE: ${SUPPORT_DB_ROLE:?Set SUPPORT_DB_ROLE}
       DIRECTORY_DATABASE_URL: ${DIRECTORY_DATABASE_URL:?Set DIRECTORY_DATABASE_URL}
       DIRECTORY_DB_ROLE: ${DIRECTORY_DB_ROLE:?Set DIRECTORY_DB_ROLE}
+      SUPPORT_LIFECYCLE_DATABASE_URL: ${SUPPORT_LIFECYCLE_DATABASE_URL:?Set SUPPORT_LIFECYCLE_DATABASE_URL}
+      SUPPORT_LIFECYCLE_DB_ROLE: ${SUPPORT_LIFECYCLE_DB_ROLE:?Set SUPPORT_LIFECYCLE_DB_ROLE}
       PLATFORM_MFA_KEY: ${PLATFORM_MFA_KEY:?Set PLATFORM_MFA_KEY}
       PLATFORM_RATE_HMAC_KEY: ${PLATFORM_RATE_HMAC_KEY:?Set PLATFORM_RATE_HMAC_KEY}
       MEDIA_ROOT: /var/lib/go-electric/media

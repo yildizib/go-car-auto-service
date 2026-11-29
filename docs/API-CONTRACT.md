@@ -14,7 +14,6 @@ The current and previous deployed client minor versions must remain supported wi
 
 Future owning issues define and add OpenAPI operations for:
 
-- Platform support sessions are separate from the platform authentication and tenant provisioning paths.
 - Visits, handovers, operations, checklists, parts, and media.
 - Timeline and trash.
 
@@ -145,3 +144,16 @@ The `/api/v1/platform/tenants` routes require a valid platform access bearer tok
 | `POST /` | Create an active tenant from `name`, `defaultLocale` (`tr`, `en`, `es`), `locationName`, `adminLogin` and `adminName`. |
 
 Creation returns `{ tenant, temporaryPassword }` after the initial location, user, membership, protected Admin assignment, default roles and grants commit atomically. The server derives the actor and audit metadata from the verified platform session. The temporary password is generated server-side, valid for 24 hours and must be changed before staff context selection. The plaintext appears only in the successful creation response; clients discard it after handoff and when leaving the provisioning context. Duplicate or unavailable global login returns a generic `409` without partial tenant creation. Invalid input returns `400`, invalid platform sessions `401` and an absent directory record `404`. Support access remains separate.
+
+## Platform support sessions
+
+The `/api/v1/platform/support-sessions` operations use a platform access bearer token, separate from staff authorization. Responses use `Cache-Control: no-store`.
+
+| Method and relative path | Operation |
+| --- | --- |
+| `GET /` | List the administrator's sessions, including ended and expired records, by ascending ID with optional `tenantId`, `limit` and `offset`. |
+| `POST /` | Open a support session from `tenantId`, a nonblank `reason` of at most 1,000 characters without control characters and integer `durationMinutes` from 1 to 60. |
+| `POST /{id}/end` | End an active session belonging to the authenticated administrator. |
+| `GET /{id}/summary` | Read the session's tenant summary (`id`, `name`, `status`, `defaultLocale`) with a committed support-read audit event. |
+
+Open and end return a session record; list wraps these records in `items`. Each record contains decimal-string `id`, `tenantId`, `reason`, UTC `createdAt`, `expiresAt` and nullable `endedAt`. The server derives the actor, tenant scope, lifecycle times and audit metadata. Expiry is checked against the post-lock database clock. Invalid input returns `400`; invalid lifecycle authentication returns `401`; an unavailable end target returns `404`; unavailable tenant creation or a session that is already ended or expired returns `409`. The summary deliberately reports a generic `503` for denial or an unavailable audited read, including transaction or audit failure, without returning summary data. Clients must not automatically replay an audited read after an uncertain outcome. No support route changes tenant business records. The tenant's Admin can inspect committed support events in the existing tenant audit stream.

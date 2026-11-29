@@ -69,6 +69,7 @@ export const runtimeEntities = {
     PlatformAuthRateLimitEntity,
   ],
   support: [],
+  supportLifecycle: [],
   directory: [],
   worker: [],
 } as const;

@@ -5,8 +5,10 @@ import '../../ui_service/platform_tenants_controller.dart';
 final platformTenantsRouteObserver = RouteObserver<ModalRoute<void>>();
 
 class PlatformTenantsScreen extends StatefulWidget {
-  const PlatformTenantsScreen({super.key, required this.controller});
+  const PlatformTenantsScreen(
+      {super.key, required this.controller, this.showSupport = false});
   final PlatformTenantsController controller;
+  final bool showSupport;
   @override
   State<PlatformTenantsScreen> createState() => _PlatformTenantsScreenState();
 }
@@ -66,6 +68,11 @@ class _PlatformTenantsScreenState extends State<PlatformTenantsScreen>
             padding: const EdgeInsets.all(24),
             children: [
               const Text('Tenants', style: TextStyle(fontSize: 24)),
+              if (widget.showSupport)
+                TextButton(
+                    onPressed: () =>
+                        Navigator.pushNamed(context, '/platform/support'),
+                    child: const Text('Support sessions')),
               if (c.loading) const LinearProgressIndicator(),
               if (c.error != null) Text(c.error!),
               TextButton(

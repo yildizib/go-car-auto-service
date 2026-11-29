@@ -8,6 +8,7 @@ import {
   createRuntimeSources,
   createSupportSource,
   createDirectorySource,
+  createSupportLifecycleSource,
   ScopedDataSource,
 } from "./adapters/persistence/orm/runtime-sources";
 import {
@@ -58,7 +59,14 @@ async function platformSystemActor(
 
 async function destroySources(
   sources: Array<
-    ScopedDataSource<"tenant" | "staff" | "platform" | "support" | "directory">
+    ScopedDataSource<
+      | "tenant"
+      | "staff"
+      | "platform"
+      | "support"
+      | "directory"
+      | "supportLifecycle"
+    >
   >,
 ): Promise<void> {
   await Promise.allSettled(
@@ -74,7 +82,14 @@ export async function bootstrap(
 ) {
   const config = readRuntimeConfig(env);
   const acquired: Array<
-    ScopedDataSource<"tenant" | "staff" | "platform" | "support" | "directory">
+    ScopedDataSource<
+      | "tenant"
+      | "staff"
+      | "platform"
+      | "support"
+      | "directory"
+      | "supportLifecycle"
+    >
   > = [];
   let sources:
     | {
@@ -83,6 +98,7 @@ export async function bootstrap(
         platform: ScopedDataSource<"platform">;
         support: ScopedDataSource<"support">;
         directory: ScopedDataSource<"directory">;
+        supportLifecycle: ScopedDataSource<"supportLifecycle">;
       }
     | undefined;
   let app: Awaited<ReturnType<typeof NestFactory.create>> | undefined;
@@ -111,7 +127,17 @@ export async function bootstrap(
       config.directory.role,
     );
     acquired.push(directory);
-    sources = { ...apiSources, support: supportSource, directory };
+    const supportLifecycle = await createSupportLifecycleSource(
+      config.supportLifecycle.databaseUrl,
+      config.supportLifecycle.role,
+    );
+    acquired.push(supportLifecycle);
+    sources = {
+      ...apiSources,
+      support: supportSource,
+      directory,
+      supportLifecycle,
+    };
     const system = await systemActor(sources.staff, config.staff.role);
     await platformSystemActor(sources.platform, config.platform.role);
     const service = new StaffAuthService(
@@ -142,6 +168,7 @@ export async function bootstrap(
           new OrmStaffContextStore(sources.staff, config.staff.role),
         ),
         config.directory.role,
+        config.supportLifecycle.role,
       ),
       { abortOnError: false },
     );
