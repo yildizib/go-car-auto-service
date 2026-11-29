@@ -4,11 +4,14 @@ import {
   MediaCatalog,
   MediaRecord,
   MediaType,
-} from "../../../ports/media/media-storage";
+} from "../../../src/ports/media/media-storage";
 import { hasPermission } from "../permissions/permission-repository";
 import { TenantContext, withTenantTransaction } from "../tenant-transaction";
 
-import { keyPattern, lockSql } from "./media-lock";
+import {
+  keyPattern,
+  lockSql,
+} from "../../../src/adapters/persistence/media/media-lock";
 
 /** The context is assembled by trusted authentication, never from request JSON. */
 export class PostgresMediaCatalog implements MediaCatalog {

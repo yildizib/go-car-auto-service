@@ -1,3 +1,4 @@
+// Historical migration test contract; excluded from production.
 export interface AuthenticationAuditIdentity {
   // Resolved after credential verification by the trusted authentication flow,
   // never supplied by a client. Null tenant means preselection/global identity.

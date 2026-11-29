@@ -11,7 +11,7 @@ import {
   TwoTenantFixture,
 } from "./fixtures/two-tenant";
 import { tokenHash, hashPassword } from "../src/domain/staff-auth/password";
-import { PgStaffAuthStore } from "../src/adapters/persistence/staff-auth/store";
+import { PgStaffAuthStore } from "./legacy/staff-auth/store";
 import { StaffAuthService } from "../src/application/staff-auth/service";
 import { DataSource } from "typeorm";
 import { ActorEntity } from "../src/adapters/persistence/orm/actor.entity";

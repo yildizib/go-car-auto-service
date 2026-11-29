@@ -2,8 +2,8 @@ import "reflect-metadata";
 import { execFileSync } from "node:child_process";
 import { Pool } from "pg";
 import { DataSource, QueryRunner } from "typeorm";
-import { PostgresPlatformTenantInspector } from "../src/adapters/persistence/platform-transaction";
-import { withTenantTransaction } from "../src/adapters/persistence/tenant-transaction";
+import { PostgresPlatformTenantInspector } from "./legacy/platform-transaction";
+import { withTenantTransaction } from "./legacy/tenant-transaction";
 
 describe("tenant RLS on PostgreSQL", () => {
   let db: DataSource;

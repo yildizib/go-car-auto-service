@@ -2,9 +2,9 @@ import "reflect-metadata";
 import { execFileSync } from "node:child_process";
 import { DataSource, QueryRunner } from "typeorm";
 import { Pool } from "pg";
-import { SecurityAuditAuthorizer } from "../src/ports/security-audit";
-import { withTenantTransaction } from "../src/adapters/persistence/tenant-transaction";
-import { SecurityAudit } from "../src/adapters/persistence/security-audit";
+import { SecurityAuditAuthorizer } from "./legacy/ports/security-audit";
+import { withTenantTransaction } from "./legacy/tenant-transaction";
+import { SecurityAudit } from "./legacy/security-audit";
 
 describe("canonical audit write path", () => {
   let db: DataSource;

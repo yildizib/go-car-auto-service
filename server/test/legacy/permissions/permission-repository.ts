@@ -2,7 +2,7 @@ import { PoolClient } from "pg";
 import {
   DEFAULT_ROLE_GRANTS,
   PermissionKey,
-} from "../../../domain/permissions/catalog";
+} from "../../../src/domain/permissions/catalog";
 
 /** All functions require an existing authenticated tenant transaction. */
 export async function hasPermission(

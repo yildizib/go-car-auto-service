@@ -3,11 +3,11 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { DataSource, QueryRunner } from "typeorm";
 import { Pool } from "pg";
-import { withTenantTransaction } from "../src/adapters/persistence/tenant-transaction";
+import { withTenantTransaction } from "./legacy/tenant-transaction";
 import {
   hasPermission,
   setGrant,
-} from "../src/adapters/persistence/permissions/permission-repository";
+} from "./legacy/permissions/permission-repository";
 import {
   DEFAULT_ROLE_GRANTS,
   PERMISSION_KEYS,

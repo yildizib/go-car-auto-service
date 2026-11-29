@@ -1,5 +1,5 @@
 import { Logger } from "@nestjs/common";
-import { createPool } from "../src/adapters/persistence/create-pool";
+import { createPool } from "./legacy/create-pool";
 
 it("handles idle connection errors without exposing error details", async () => {
   const log = jest.spyOn(Logger, "warn").mockImplementation(() => undefined);

@@ -1,11 +1,7 @@
 import { Pool, PoolClient } from "pg";
 
-export type TenantContext = {
-  tenantId: string;
-  actorId: string;
-  requestId: string;
-  write?: { action: string; reason?: string; locationId: string };
-};
+import { TenantContext } from "../../src/ports/tenant-context";
+export type { TenantContext } from "../../src/ports/tenant-context";
 
 // The caller must obtain this context from authenticated server state, never a
 // request body. No connection or transaction escapes the callback.

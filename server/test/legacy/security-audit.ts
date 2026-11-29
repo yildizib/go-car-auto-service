@@ -2,7 +2,7 @@ import { Pool } from "pg";
 import {
   AuditedTenantSummary,
   SecurityAuditAuthorizer,
-} from "../../ports/security-audit";
+} from "./ports/security-audit";
 
 // Internal fixed operations only; no HTTP wiring. The authorizer must bind the
 // supplied actor to an authenticated platform principal or authentication flow.

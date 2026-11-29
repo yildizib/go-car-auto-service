@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import {
   hasPermission,
   setGrant,
-} from "../src/adapters/persistence/permissions/permission-repository";
-import { withTenantTransaction } from "../src/adapters/persistence/tenant-transaction";
+} from "./legacy/permissions/permission-repository";
+import { withTenantTransaction } from "./legacy/tenant-transaction";
 import {
   createTwoTenantFixture,
   TwoTenantFixture,

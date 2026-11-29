@@ -4,7 +4,7 @@ import {
   withOrmTenantTransactionOutcome,
 } from "../orm/tenant-scope";
 import { ScopedDataSource } from "../orm/runtime-sources";
-import { TenantContext } from "../tenant-transaction";
+import { TenantContext } from "../../../ports/tenant-context";
 import { keyPattern, lockSql } from "./media-lock";
 
 export async function mediaWriteAuthorization(

@@ -1,72 +1,67 @@
 import { DynamicModule, Module, OnApplicationShutdown } from "@nestjs/common";
-import { Pool } from "pg";
 import { HealthController } from "./adapters/http/health.controller";
 import { PlatformAuthModule } from "./adapters/http/platform-auth/platform-auth.module";
 import { StaffAuthModule } from "./adapters/http/staff-auth/module";
-import { createPool } from "./adapters/persistence/create-pool";
 import { PostgresHealth } from "./adapters/persistence/postgres-health";
 import { CheckReadiness } from "./application/check-readiness";
-import { readConfig } from "./config";
 import { StaffAuthService } from "./application/staff-auth/service";
-const POOL = Symbol("POOL");
+import { PlatformAuth } from "./application/platform-auth/platform-auth";
+import { OrmPlatformIpLimiter } from "./adapters/persistence/platform-auth/orm-platform-ip-limiter";
+import { ScopedDataSource } from "./adapters/persistence/orm/runtime-sources";
+import { SupportReadPort } from "./ports/support-read";
+
+export const SUPPORT_READ_PORT = Symbol("SUPPORT_READ_PORT");
+
+export type ApiRuntimeSources = {
+  tenant: ScopedDataSource<"tenant">;
+  staff: ScopedDataSource<"staff">;
+  platform: ScopedDataSource<"platform">;
+  support: ScopedDataSource<"support">;
+};
+
 @Module({
   controllers: [HealthController],
-  providers: [
-    {
-      provide: POOL,
-      useFactory: () => createPool(readConfig(process.env).databaseUrl),
-    },
-    {
-      provide: CheckReadiness,
-      inject: [POOL],
-      useFactory: (pool: Pool) => new CheckReadiness(new PostgresHealth(pool)),
-    },
-    {
-      provide: "POOL_SHUTDOWN",
-      inject: [POOL],
-      useFactory: (pool: Pool): OnApplicationShutdown => ({
-        onApplicationShutdown: () => pool.end(),
-      }),
-    },
-  ],
 })
 export class AppModule {
-  static withStaffAuth(
+  static withRuntime(
+    sources: ApiRuntimeSources,
     service: StaffAuthService,
-    authPool: Pool,
     platform: {
-      pool: Pool;
-      role: string;
-      mfaKey: Buffer;
-      rateKey: Buffer;
+      auth: PlatformAuth;
+      limiter: OrmPlatformIpLimiter;
       trustedProxies: string;
     },
+    support: SupportReadPort,
   ): DynamicModule {
     return {
       module: AppModule,
       imports: [
         StaffAuthModule.register(service),
         PlatformAuthModule.register(
-          platform.pool,
-          platform.role,
-          platform.mfaKey,
-          platform.rateKey,
+          platform.auth,
+          platform.limiter,
           platform.trustedProxies,
         ),
       ],
       providers: [
         {
-          provide: "PLATFORM_AUTH_POOL_SHUTDOWN",
+          provide: "RUNTIME_SOURCES_SHUTDOWN",
           useValue: {
-            onApplicationShutdown: () => platform.pool.end(),
+            onApplicationShutdown: async () => {
+              await Promise.allSettled(
+                Object.values(sources).map(async ({ dataSource }) => {
+                  if (dataSource.isInitialized) await dataSource.destroy();
+                }),
+              );
+            },
           } satisfies OnApplicationShutdown,
         },
         {
-          provide: "STAFF_AUTH_POOL_SHUTDOWN",
-          useValue: {
-            onApplicationShutdown: () => authPool.end(),
-          } satisfies OnApplicationShutdown,
+          provide: CheckReadiness,
+          useFactory: () =>
+            new CheckReadiness(new PostgresHealth(sources.tenant)),
         },
+        { provide: SUPPORT_READ_PORT, useValue: support },
       ],
     };
   }

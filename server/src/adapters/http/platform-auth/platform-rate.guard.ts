@@ -8,9 +8,11 @@ import {
 } from "@nestjs/common";
 import { BlockList, isIP } from "node:net";
 import { Request, Response } from "express";
-import { PlatformIpLimiter } from "../../persistence/platform-auth/platform-ip-limiter";
 export const PLATFORM_IP_LIMITER = Symbol("PLATFORM_IP_LIMITER");
 export const PLATFORM_TRUSTED_PROXIES = Symbol("PLATFORM_TRUSTED_PROXIES");
+export interface PlatformIpLimiterPort {
+  consume(address: string, requestId: string): Promise<boolean>;
+}
 function normalize(value: string): string {
   return value.startsWith("::ffff:") && isIP(value.slice(7)) === 4
     ? value.slice(7)
@@ -55,7 +57,8 @@ export class TrustedPlatformProxies {
 @Injectable()
 export class PlatformRateGuard implements CanActivate {
   constructor(
-    @Inject(PLATFORM_IP_LIMITER) private readonly limiter: PlatformIpLimiter,
+    @Inject(PLATFORM_IP_LIMITER)
+    private readonly limiter: PlatformIpLimiterPort,
     @Inject(PLATFORM_TRUSTED_PROXIES)
     private readonly proxies: TrustedPlatformProxies,
   ) {}

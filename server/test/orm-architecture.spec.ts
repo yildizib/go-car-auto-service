@@ -12,19 +12,20 @@ function files(dir: string): string[] {
   );
 }
 
-// New ORM modules allow repository creation only via the verified injected
-// manager. Existing pg adapters remain outside this rule until GE-015. This
-// structural guard rejects alternate connection paths; fixed parameterized SQL
-// exceptions remain manually reviewed in SQL-EXCEPTIONS.md.
+// Runtime adapters use verified TypeORM scopes. Offline provisioners and
+// migrations are the only direct PostgreSQL connection exceptions; fixed
+// parameterized SQL remains manually reviewed in SQL-EXCEPTIONS.md.
 function violations(name: string, source: string): string[] {
   const file = ts.createSourceFile(name, source, ts.ScriptTarget.Latest, true);
   const errors: string[] = [];
   const normalized = name.replace(/\\/g, "/");
   const infra = [
     "/src/adapters/persistence/orm/runtime-sources.ts",
+    "/src/adapters/persistence/orm/runtime-entities.ts",
     "/src/adapters/persistence/orm/tenant-scope.ts",
     "/src/adapters/persistence/staff-auth/orm-scope.ts",
     "/src/adapters/persistence/platform-auth/orm-platform-scope.ts",
+    "/src/adapters/persistence/support-read/orm-support-read.ts",
   ].some((path) => normalized.endsWith(path));
   const permissionSecurity = normalized.endsWith(
     "/src/adapters/persistence/permissions/orm-permission-security.ts",
@@ -44,7 +45,45 @@ function violations(name: string, source: string): string[] {
   const migration =
     normalized.endsWith("/src/adapters/persistence/data-source.ts") ||
     /\/src\/adapters\/persistence\/migrations\/[^/]+\.ts$/.test(normalized);
-  const connectionAllowed = infra || migration;
+  const offlineProvisioner = [
+    "/src/adapters/persistence/provision-tenant-role.ts",
+    "/src/adapters/persistence/provision-support-role.ts",
+    "/src/adapters/persistence/staff-auth/provision-staff-role.ts",
+    "/src/adapters/persistence/media/provision-media-worker-role.ts",
+    "/src/adapters/persistence/platform-auth/provision-platform-auth-role.ts",
+    "/src/adapters/persistence/platform-auth/provision-platform-admin.ts",
+  ].some((path) => normalized.endsWith(path));
+  const reconciliationCli = normalized.endsWith(
+    "/src/adapters/media/reconcile.ts",
+  );
+  const operatorProvisioner = normalized.endsWith(
+    "/src/adapters/persistence/platform-auth/provision-platform-admin.ts",
+  );
+  const health = normalized.endsWith(
+    "/src/adapters/persistence/postgres-health.ts",
+  );
+  const connectionAllowed =
+    infra || migration || offlineProvisioner || reconciliationCli || health;
+  const platformCommandPort = normalized.endsWith(
+    "/src/application/platform-auth/platform-auth.ts",
+  );
+  const platformCommands = new Set([
+    "lockAccount",
+    "recordPasswordFailure",
+    "clearPasswordFailures",
+    "createChallenge",
+    "lockChallenge",
+    "recordChallengeFailure",
+    "recordMfaFailure",
+    "acceptMfa",
+    "consumeChallenge",
+    "createSession",
+    "lockRefreshSession",
+    "rotateSession",
+    "findAccessSession",
+    "lockAccessSession",
+    "revokeSession",
+  ]);
   const managerAliases = new Set<string>();
   let hasFixedLockImport = false;
   let lockShadowed = false;
@@ -94,6 +133,8 @@ function violations(name: string, source: string): string[] {
   const staffStore = normalized.endsWith(
     "/src/adapters/persistence/staff-auth/orm-store.ts",
   );
+  const staffBootstrap = normalized.endsWith("/src/main.ts");
+  const platformBootstrap = normalized.endsWith("/src/main.ts");
   const platformAdapter = [
     "/src/adapters/persistence/platform-auth/orm-platform-auth.ts",
     "/src/adapters/persistence/platform-auth/orm-platform-ip-limiter.ts",
@@ -111,6 +152,24 @@ function violations(name: string, source: string): string[] {
       ts.isStringLiteral(node.moduleSpecifier)
     ) {
       const module = node.moduleSpecifier.text;
+      if (module.includes("/test/legacy"))
+        errors.push("production legacy import");
+      if (module === "pg" && !offlineProvisioner)
+        errors.push("legacy connection import");
+      if (module.endsWith("/create-pool") || module === "create-pool")
+        errors.push("legacy connection import");
+      if (
+        !offlineProvisioner &&
+        !migration &&
+        (module.endsWith("/provision-tenant-role") ||
+          module.endsWith("/provision-support-role") ||
+          module.endsWith("/provision-staff-role") ||
+          module.endsWith("/provision-media-worker-role") ||
+          module.endsWith("/provision-platform-auth-role") ||
+          module.endsWith("/provision-platform-admin") ||
+          module.endsWith("/persistence/data-source"))
+      )
+        errors.push("offline capability import");
       if (
         !connectionAllowed &&
         module === "typeorm" &&
@@ -134,13 +193,6 @@ function violations(name: string, source: string): string[] {
             ts.isNamespaceImport(node.importClause.namedBindings)))
       )
         errors.push("connection import");
-      if (
-        inOrm &&
-        (module === "pg" ||
-          module.endsWith("/create-pool") ||
-          module === "create-pool")
-      )
-        errors.push("legacy connection import");
       if (!infra && module.endsWith("scoped-manager"))
         errors.push("capability import");
       if (!infra && module.endsWith("tenant-scope")) {
@@ -173,6 +225,7 @@ function violations(name: string, source: string): string[] {
             "/src/adapters/persistence/staff-auth/orm-scope",
           ))) &&
       !staffStore &&
+      !staffBootstrap &&
       !infra
     )
       errors.push("staff capability import");
@@ -184,7 +237,9 @@ function violations(name: string, source: string): string[] {
           resolve(dirname(normalized), node.moduleSpecifier.text).endsWith(
             "/src/adapters/persistence/platform-auth/orm-platform-scope",
           ))) &&
-      !platformAdapter
+      !platformAdapter &&
+      !platformBootstrap &&
+      !infra
     )
       errors.push("platform capability import");
     if (
@@ -209,7 +264,33 @@ function violations(name: string, source: string): string[] {
     )
       errors.push("connection construction");
     if (
+      !offlineProvisioner &&
+      !migration &&
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      ["query", "createQueryRunner"].includes(node.expression.name.text) &&
       !infra &&
+      !(
+        health &&
+        (node.expression.name.text === "createQueryRunner" ||
+          (ts.isStringLiteral(node.arguments[0]) &&
+            node.arguments[0].text === "SELECT 1"))
+      ) &&
+      !mediaWorker &&
+      !mediaScope &&
+      !permissionSecurity &&
+      !(
+        platformCommandPort &&
+        node.expression.name.text === "query" &&
+        node.expression.expression.getText(file) === "c" &&
+        ts.isStringLiteral(node.arguments[0]) &&
+        platformCommands.has(node.arguments[0].text)
+      )
+    )
+      errors.push("unscoped persistence operation");
+    if (
+      !infra &&
+      !offlineProvisioner &&
       ts.isCallExpression(node) &&
       ts.isPropertyAccessExpression(node.expression)
     ) {
@@ -219,6 +300,7 @@ function violations(name: string, source: string): string[] {
         [
           "find",
           "findOne",
+          "findOneBy",
           "findBy",
           "save",
           "insert",
@@ -243,9 +325,9 @@ function violations(name: string, source: string): string[] {
         (/\.manager$/.test(receiver) || managerAliases.has(receiver))
       )
         errors.push("global manager operation");
-      if (method === "getRepository")
+      if (!offlineProvisioner && method === "getRepository")
         errors.push("unscoped persistence operation");
-      if (method === "createQueryBuilder") {
+      if (!offlineProvisioner && method === "createQueryBuilder") {
         const target = node.expression.expression;
         if (
           !ts.isCallExpression(target) ||
@@ -285,7 +367,26 @@ function violations(name: string, source: string): string[] {
           if (!fixed) errors.push("dynamic native SQL");
         }
       }
+      if (
+        !offlineProvisioner &&
+        !infra &&
+        method === "transaction" &&
+        (receiver === "dataSource" ||
+          receiver === "source.dataSource" ||
+          /\.dataSource$/.test(receiver))
+      )
+        errors.push("transaction escape");
     }
+    if (
+      operatorProvisioner &&
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.name.text === "query" &&
+      (!node.arguments[0] ||
+        (!ts.isStringLiteral(node.arguments[0]) &&
+          !ts.isNoSubstitutionTemplateLiteral(node.arguments[0])))
+    )
+      errors.push("dynamic native SQL");
     if (
       !infra &&
       ts.isCallExpression(node) &&
@@ -296,6 +397,39 @@ function violations(name: string, source: string): string[] {
       )
     )
       errors.push("unscoped persistence operation");
+    if (
+      !reconciliationCli &&
+      !offlineProvisioner &&
+      ((ts.isStringLiteral(node) &&
+        /MEDIA_WORKER_(DATABASE_URL|DB_ROLE|DB_PASSWORD)/.test(node.text)) ||
+        (ts.isPropertyAccessExpression(node) &&
+          /MEDIA_WORKER_(DATABASE_URL|DB_ROLE|DB_PASSWORD)/.test(
+            node.name.text,
+          )))
+    )
+      errors.push("worker credential leakage");
+    if (
+      !reconciliationCli &&
+      !infra &&
+      ts.isIdentifier(node) &&
+      node.text === "createWorkerSource"
+    )
+      errors.push("worker source leakage");
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === "require" &&
+      ts.isStringLiteral(node.arguments[0]) &&
+      node.arguments[0].text === "pg"
+    )
+      errors.push("legacy connection import");
+    if (
+      ts.isCallExpression(node) &&
+      node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+      ts.isStringLiteral(node.arguments[0]) &&
+      node.arguments[0].text === "pg"
+    )
+      errors.push("legacy connection import");
     if (
       !infra &&
       ts.isElementAccessExpression(node) &&
@@ -352,6 +486,18 @@ it("enforces recursive ORM boundaries and rejects global-manager and alias bypas
     violations(
       "/src/adapters/persistence/data-source.ts",
       "import {DataSource} from 'typeorm'",
+    ),
+  ).toEqual([]);
+  expect(
+    violations(
+      "/src/adapters/persistence/provision-tenant-role.ts",
+      "import {Client} from 'pg'; new Client({})",
+    ),
+  ).toEqual([]);
+  expect(
+    violations(
+      "/src/adapters/persistence/postgres-health.ts",
+      "runner.query('SELECT 1'); source.dataSource.createQueryRunner()",
     ),
   ).toEqual([]);
   expect(
@@ -493,6 +639,56 @@ it("enforces recursive ORM boundaries and rejects global-manager and alias bypas
       "import {createPool as open} from '../create-pool'; open('postgresql://example')",
     ],
     [
+      "/src/adapters/persistence/media/orm-media-catalog.ts",
+      "import {Pool} from 'pg'; new Pool({})",
+    ],
+    [
+      "/src/adapters/persistence/provision-unreviewed-role.ts",
+      "import {Client} from 'pg'; new Client({})",
+    ],
+    [
+      "/src/main.ts",
+      "import {createPool} from './adapters/persistence/create-pool'; createPool(url)",
+    ],
+    [
+      "/src/main.ts",
+      "import {createWorkerSource} from './adapters/persistence/orm/runtime-sources'; createWorkerSource(url, role)",
+    ],
+    ["/src/main.ts", "const url = process.env.MEDIA_WORKER_DATABASE_URL"],
+    [
+      "/src/adapters/persistence/orm/evil.ts",
+      "dataSource.transaction(async manager => manager.find(X))",
+    ],
+    [
+      "/src/adapters/persistence/platform-auth/provision-platform-admin.ts",
+      "manager.query(userSql)",
+    ],
+    [
+      "/src/adapters/http/evil.ts",
+      "import { PostgresMediaCatalog } from '../../../test/legacy/media/postgres-media-catalog'",
+    ],
+    [
+      "/src/adapters/http/evil.ts",
+      "import { provisionPlatformAdmin } from '../persistence/platform-auth/provision-platform-admin'",
+    ],
+    [
+      "/src/adapters/persistence/evil.ts",
+      "runner.query('DELETE FROM customer')",
+    ],
+    ["/src/main.ts", "runner.query('SELECT * FROM tenant')"],
+    ["/src/adapters/http/evil.ts", "runner.query('SELECT * FROM tenant')"],
+    [
+      "/src/application/platform-auth/platform-auth.ts",
+      "c.query('SELECT * FROM tenant')",
+    ],
+    [
+      "/src/application/platform-auth/platform-auth.ts",
+      "c.query(userProvidedCommand)",
+    ],
+    ["/src/adapters/persistence/evil.ts", "runner.createQueryRunner()"],
+    ["/src/adapters/persistence/evil.ts", "require('pg')"],
+    ["/src/adapters/persistence/evil.ts", "import('pg')"],
+    [
       "/src/adapters/persistence/media/orm-media-worker.ts",
       "this.source.dataSource['createQueryRunner']()",
     ],
@@ -509,14 +705,18 @@ it("enforces recursive ORM boundaries and rejects global-manager and alias bypas
       "const {createQueryRunner} = this.source.dataSource; createQueryRunner()",
     ],
     ["nested/bad.repository.ts", "dataSource.manager.exists(X)"],
-  ])
-    expect(violations(path, code).length).toBeGreaterThan(0);
+  ]) {
+    const found = violations(path, code);
+    if (!found.length) throw new Error(`Architecture guard bypass: ${code}`);
+    expect(found.length).toBeGreaterThan(0);
+  }
   for (const bad of [
     "dataSource.manager.getRepository(X)",
     "const alias = dataSource.manager; alias.getRepository(X)",
     "dataSource.createQueryBuilder()",
     "dataSource.manager['getRepository'](X)",
     "dataSource.manager.save(X)",
+    "dataSource.manager.findOneBy(X)",
     "const alias = dataSource.manager; alias.find(X)",
     "const {manager} = dataSource; manager.find(X)",
     "const {manager: alias} = dataSource; alias.save(X)",

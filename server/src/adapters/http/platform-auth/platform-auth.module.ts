@@ -1,14 +1,12 @@
 import { DynamicModule, Module } from "@nestjs/common";
-import { Pool } from "pg";
 import { PlatformAuth } from "../../../application/platform-auth/platform-auth";
-import { PlatformIpLimiter } from "../../persistence/platform-auth/platform-ip-limiter";
 import {
   PLATFORM_IP_LIMITER,
   PLATFORM_TRUSTED_PROXIES,
+  PlatformIpLimiterPort,
   TrustedPlatformProxies,
   PlatformRateGuard,
 } from "./platform-rate.guard";
-import { PostgresPlatformAuth } from "../../persistence/platform-auth/platform-auth";
 import {
   PLATFORM_AUTH,
   PlatformAuthController,
@@ -16,12 +14,10 @@ import {
 
 @Module({})
 export class PlatformAuthModule {
-  /** Caller supplies a dedicated platform-auth pool, expected DB role and 32-byte key. */
+  /** Runtime wiring supplies only scoped adapter ports. */
   static register(
-    pool: Pool,
-    role: string,
-    key: Buffer,
-    rateKey: Buffer,
+    auth: PlatformAuth,
+    limiter: PlatformIpLimiterPort,
     trustedProxies: string,
   ): DynamicModule {
     return {
@@ -30,7 +26,7 @@ export class PlatformAuthModule {
       providers: [
         {
           provide: PLATFORM_IP_LIMITER,
-          useFactory: () => new PlatformIpLimiter(pool, role, rateKey),
+          useValue: limiter,
         },
         {
           provide: PLATFORM_TRUSTED_PROXIES,
@@ -39,8 +35,7 @@ export class PlatformAuthModule {
         PlatformRateGuard,
         {
           provide: PLATFORM_AUTH,
-          useFactory: () =>
-            new PlatformAuth(new PostgresPlatformAuth(pool, role), key),
+          useValue: auth,
         },
       ],
     };

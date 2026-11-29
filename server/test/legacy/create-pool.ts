@@ -1,3 +1,4 @@
+// Legacy reference helper for regression tests only.
 import { Logger } from "@nestjs/common";
 import { Pool } from "pg";
 
