@@ -48,6 +48,12 @@ function violations(name: string, source: string): string[] {
   const contextWrite = normalized.endsWith(
     "/src/adapters/persistence/staff-context/write.ts",
   );
+  const contextRead = normalized.endsWith(
+    "/src/adapters/persistence/staff-context/read.ts",
+  );
+  const tenantUsers = normalized.endsWith(
+    "/src/adapters/persistence/tenant-users/tenant-users.repository.ts",
+  );
   const migration =
     normalized.endsWith("/src/adapters/persistence/data-source.ts") ||
     /\/src\/adapters\/persistence\/migrations\/[^/]+\.ts$/.test(normalized);
@@ -209,11 +215,19 @@ function violations(name: string, source: string): string[] {
             ? ["assertVerifiedManager", "withOrmTenantTransactionOutcome"]
             : contextWrite
               ? ["assertStaffSession", "withOrmTenantTransaction"]
-              : permissionRepository || mediaCatalog
-                ? ["getVerifiedRepository"]
-                : name.endsWith(".repository.ts")
-                  ? ["getVerifiedRepository", "assertVerifiedManager"]
-                  : [];
+              : contextRead
+                ? ["staffReadAllowed", "withOrmTenantTransaction"]
+                : tenantUsers
+                  ? [
+                      "getVerifiedRepository",
+                      "createTenantUserIdentity",
+                      "resetTenantUserIdentity",
+                    ]
+                  : permissionRepository || mediaCatalog
+                    ? ["getVerifiedRepository"]
+                    : name.endsWith(".repository.ts")
+                      ? ["getVerifiedRepository", "assertVerifiedManager"]
+                      : [];
         if (
           !bindings ||
           !ts.isNamedImports(bindings) ||

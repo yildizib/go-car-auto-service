@@ -12,6 +12,8 @@ import {
 } from "./orm-permission-security";
 
 export const hasOrmPermission = permissionAllowed;
+export const lockOrmTenantAdministration = lockTenantAdministration;
+export const ormPermissionWriteContext = permissionWriteContext;
 type GrantKind = "membershipRole" | "membershipLocation" | "rolePermission";
 const grants: Record<
   GrantKind,

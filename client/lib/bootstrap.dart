@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+
 import 'core/context.dart';
 import 'core/platform_context.dart';
 import 'facade/platform_session_facade.dart';
@@ -20,6 +21,9 @@ import 'ui/app.dart';
 import 'ui_service/shell_controller.dart';
 import 'ui_service/staff_auth_controller.dart';
 import 'ui_service/platform_auth_controller.dart';
+import 'facade/tenant_users_facade.dart';
+import 'service/tenant_users_service.dart';
+import 'ui_service/tenant_users_controller.dart';
 
 // There is no identity integration yet; never invent an authenticated session.
 class UnavailableSession implements SessionFacade {
@@ -34,47 +38,72 @@ class UnavailablePlatformSession implements PlatformSessionFacade {
 
 void startApp({required bool platform}) {
   WidgetsFlutterBinding.ensureInitialized();
-  const platformBase =
-      String.fromEnvironment('GO_ELECTRIC_PLATFORM_API_BASE_URL');
-  const platformLoopback =
-      bool.fromEnvironment('GO_ELECTRIC_ALLOW_HTTP_LOOPBACK');
+  const platformBase = String.fromEnvironment(
+    'GO_ELECTRIC_PLATFORM_API_BASE_URL',
+  );
+  const platformLoopback = bool.fromEnvironment(
+    'GO_ELECTRIC_ALLOW_HTTP_LOOPBACK',
+  );
   PlatformAuthFacade? platformFacade;
   if (platform && platformBase.isNotEmpty) {
     platformFacade = PlatformAuthFacade(
-        PlatformHttpTransport(Uri.parse(platformBase),
-            allowInsecureLoopback: platformLoopback),
-        const SecurePlatformCredentialStore(
-            OsPlatformSecureBackend.production()));
+      PlatformHttpTransport(
+        Uri.parse(platformBase),
+        allowInsecureLoopback: platformLoopback,
+      ),
+      const SecurePlatformCredentialStore(OsPlatformSecureBackend.production()),
+    );
   }
   final controller = platform
-      ? ShellController.platform(PlatformSessionService(
-          platformFacade ?? UnavailablePlatformSession()))
+      ? ShellController.platform(
+          PlatformSessionService(
+            platformFacade ?? UnavailablePlatformSession(),
+          ),
+        )
       : ShellController.service(SessionService(UnavailableSession()));
   controller.load();
   final platformAuth = platformFacade == null
       ? null
-      : PlatformAuthController(PlatformAuthService(platformFacade),
-          onSessionChanged: controller.load);
+      : PlatformAuthController(
+          PlatformAuthService(platformFacade),
+          onSessionChanged: controller.load,
+        );
   StaffAuthController? staffAuth;
   StaffContextController? staffContext;
+  TenantUsersControllerFactory? tenantUsers;
   if (!platform) {
     const apiBase = String.fromEnvironment('GO_ELECTRIC_API_BASE_URL');
-    const allowLoopback =
-        bool.fromEnvironment('GO_ELECTRIC_ALLOW_HTTP_LOOPBACK');
+    const allowLoopback = bool.fromEnvironment(
+      'GO_ELECTRIC_ALLOW_HTTP_LOOPBACK',
+    );
     if (apiBase.isNotEmpty) {
-      final transport = StaffHttpTransport(Uri.parse(apiBase),
-          allowInsecureLoopback: allowLoopback);
-      final facade = StaffAuthFacade(transport,
-          const SecureStaffCredentialStore(OsStaffSecureBackend.production()));
+      final transport = StaffHttpTransport(
+        Uri.parse(apiBase),
+        allowInsecureLoopback: allowLoopback,
+      );
+      final facade = StaffAuthFacade(
+        transport,
+        const SecureStaffCredentialStore(OsStaffSecureBackend.production()),
+      );
       staffAuth = StaffAuthController(StaffAuthService(facade));
       staffContext = StaffContextController(
-          StaffContextService(StaffContextFacade(facade, transport)));
+        StaffContextService(StaffContextFacade(facade, transport)),
+      );
+      tenantUsers = TenantUsersControllerFactory(
+        TenantUsersService(TenantUsersFacade(facade, transport)),
+        staffContext,
+        staffAuth,
+      );
       staffAuth.resume();
     }
   }
-  runApp(FoundationApp(
+  runApp(
+    FoundationApp(
       controller: controller,
       staffAuth: staffAuth,
       platformAuth: platformAuth,
-      staffContext: staffContext));
+      staffContext: staffContext,
+      tenantUsers: tenantUsers,
+    ),
+  );
 }
