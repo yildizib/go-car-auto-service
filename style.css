@@ -65,7 +65,7 @@ p, h1, h2, h3, figure { margin: 0; }
   color: var(--green);
 }
 
-.eyebrow { display: flex; gap: 9px; align-items: center; margin-bottom: 22px; }
+.eyebrow { display: flex; gap: 9px; align-items: center; margin-bottom: 8px; }
 .status-dot { width: 9px; height: 9px; border-radius: 50%; background: #558a52; flex: none; }
 h1, h2 { font-weight: 750; line-height: 1.08; letter-spacing: -0.055em; }
 h1 { font-size: clamp(42px, 5.3vw, 72px); }
@@ -76,6 +76,8 @@ h2 { font-size: clamp(32px, 3.7vw, 48px); }
 .button { display: inline-flex; align-items: center; gap: 24px; padding: 14px 20px; margin-top: 30px; background: var(--dark); color: white; font-weight: 700; font-size: 14px; }
 .button:hover { background: #285346; text-decoration: none; }
 .button span, .text-link span, .sponsor-caption span { font-size: 18px; line-height: 1; }
+.hero-sponsor { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; color: var(--muted); font-size: 13px; }
+.hero-sponsor a { color: var(--green); font-size: 15px; font-weight: 750; text-decoration: underline; text-underline-offset: 4px; }
 .hero-art { min-width: 0; }
 .hero-art svg { display: block; width: 100%; height: auto; }
 .hero-art figcaption { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; color: var(--muted); font-size: 11px; font-weight: 650; letter-spacing: .04em; }
