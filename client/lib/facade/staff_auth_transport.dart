@@ -244,6 +244,33 @@ class StaffHttpTransport implements StaffAuthTransport {
     );
   }
 
+  Future<Map<String, Object?>> sendAppointment(
+    String method,
+    String path, {
+    Map<String, Object?>? body,
+    required String bearer,
+    required String tenantId,
+    required String locationId,
+  }) {
+    DecimalId(tenantId);
+    DecimalId(locationId);
+    final uri = Uri.parse(path);
+    final list = uri.path == '/api/v1/appointments';
+    final detail =
+        RegExp(r'^/api/v1/appointments/[1-9][0-9]*$').hasMatch(uri.path);
+    final cancel =
+        RegExp(r'^/api/v1/appointments/[1-9][0-9]*/cancel$').hasMatch(uri.path);
+    final allowed = !uri.hasAuthority &&
+        !uri.hasScheme &&
+        !uri.hasFragment &&
+        ((method == 'GET' && (list || detail) && (list || !uri.hasQuery)) ||
+            (method == 'POST' && !uri.hasQuery && (list || cancel)) ||
+            (method == 'PATCH' && !uri.hasQuery && detail));
+    if (!allowed) throw ArgumentError('Invalid API operation');
+    return _send(method, path,
+        body: body, bearer: bearer, tenantId: tenantId, locationId: locationId);
+  }
+
   Future<Map<String, Object?>> sendAdministration(
     String method,
     String path, {

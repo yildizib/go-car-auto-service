@@ -32,6 +32,9 @@ import { ScopedAuditInspection } from "./adapters/persistence/audit-inspection/a
 import { PlatformTenantsModule } from "./adapters/http/platform-tenants/module";
 import { PlatformTenantsService } from "./application/platform-tenants/service";
 import { OrmPlatformDirectory } from "./adapters/persistence/platform-tenants/orm-platform-directory";
+import { AppointmentModule } from "./adapters/http/appointment/module";
+import { AppointmentService } from "./application/appointment/service";
+import { ScopedAppointments } from "./adapters/persistence/appointment/scoped-appointments";
 
 export const SUPPORT_READ_PORT = Symbol("SUPPORT_READ_PORT");
 
@@ -97,6 +100,11 @@ export class AppModule {
         VehicleModule.register(
           new VehicleService(
             new ScopedVehicles(contextService, sources.tenant),
+          ),
+        ),
+        AppointmentModule.register(
+          new AppointmentService(
+            new ScopedAppointments(contextService, sources.tenant),
           ),
         ),
         TenantUsersModule.register(

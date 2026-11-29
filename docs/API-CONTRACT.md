@@ -6,7 +6,7 @@ The staff context operations are `GET /api/v1/staff/context/tenants`, `GET /api/
 
 The shared server scalar helpers validate positive PostgreSQL `bigint` IDs and versions as canonical decimal strings up to `9223372036854775807`; they never convert IDs through JavaScript `number`. Version comparison reports `409` for stale updates. The owning API issue must bind these helpers to each endpoint, document its precondition mechanism, and test concurrent writes. This foundation does not introduce a mandatory version header.
 
-An appointment input must include seconds and an explicit `Z` or numeric offset; up to six fractional digits are preserved when converting to UTC. Calendar fields and offset are validated before conversion to a UTC instant. APIs return UTC ISO 8601 instants ending in `Z`; the client accepts up to six fractional digits and renders them in device-local time. The application server generates lifecycle and audit times; the appointment selection is not an event timestamp. Database timestamp adapters must preserve PostgreSQL microseconds instead of passing them through a millisecond-precision JavaScript Date. The Flutter core provides ID and timestamp helpers; staff authentication and in-memory tenant/location selection run through facade, service, and UI service layers. Appointment APIs remain future work.
+An appointment input must include seconds and an explicit `Z` or numeric offset; up to six fractional digits are preserved when converting to UTC. Calendar fields and offset are validated before conversion to a UTC instant. APIs return UTC ISO 8601 instants ending in `Z`; the client accepts up to six fractional digits and renders them in device-local time. The application server generates lifecycle and audit times; the appointment selection is not an event timestamp. Database timestamp adapters must preserve PostgreSQL microseconds instead of passing them through a millisecond-precision JavaScript Date. The Flutter core provides ID and timestamp helpers; staff authentication and in-memory tenant/location selection run through facade, service, and UI service layers.
 
 Paginated business list operations accept canonical decimal `limit` and `offset`, defaulting to 25 and 0, bounded by 100 and 1,000,000 respectively. Their owning issue must define supported filters and a stable ordering with a unique tie-breaker. A `401`, `403`, or `409` uses the same error envelope.
 
@@ -15,7 +15,6 @@ The current and previous deployed client minor versions must remain supported wi
 Future owning issues define and add OpenAPI operations for:
 
 - Platform support sessions are separate from the platform authentication and tenant provisioning paths.
-- Appointments.
 - Visits, handovers, operations, checklists, parts, and media.
 - Timeline and trash.
 
@@ -91,6 +90,20 @@ The `/api/v1/vehicles` routes require an active staff bearer token and verified 
 Creation accepts `vehicle` (plate, optional plate country, VIN, make and model, active/inactive status) and `customerId`. Updates accept the current vehicle `version` and `vehicle`; reassociation accepts `version` and `customerId`. Plates are free text and nonunique. VIN is optional; nondeleted VIN conflicts return `409`. Search supplies possible matches without merging, ignoring case for plate and VIN and whitespace in VIN. The association history includes decimal-string IDs, customer IDs, UTC `validFrom` and nullable `validTo` with six fractional digits; a null end identifies the current customer. Association transitions must advance the effective time and are atomic with version checks and audit events. Once a committed pickup exists at any tenant location, `delivered` is true and both ordinary mutations return `409`. Reasoned vehicle amendments remain GE-210.
 
 The vehicle mutation transaction locks the vehicle row before checking delivered history. GE-206/209 delivery must acquire the same vehicle lock before locking the visit or inserting pickup, hold it through commit and recheck visit and vehicle/customer invariants after waiting. That future workflow must verify pickup-versus-edit concurrency before it is delivered.
+
+## Appointments
+
+The `/api/v1/appointments` routes require a staff bearer token and active tenant/location selection in `X-Tenant-Id` and `X-Location-Id`. Reads are restricted by tenant/location access; writes target the selected location. Responses use `Cache-Control: no-store`.
+
+| Method and relative path | Operation | Permission |
+| --- | --- | --- |
+| `GET /` | List nondeleted appointments by ascending scheduled time and ID; optional `locationId`, inclusive `from`, exclusive `to`, `limit` and `offset`. | `appointment.read` |
+| `GET /{id}` | Read an accessible appointment. | `appointment.read` |
+| `POST /` | Create a scheduled appointment at the selected location. | `appointment.create` |
+| `PATCH /{id}` | Update a scheduled appointment with its current version. | `appointment.update` |
+| `POST /{id}/cancel` | Cancel a scheduled appointment with its current version. | `appointment.cancel` |
+
+Creation and edit wrap fields in `appointment`: `contactName`, `contactPhone`, `reason`, `scheduledAt` and optional `plateHint`, `customerId`, `vehicleId`. Edit and cancel accept a decimal-string `version`. The client submits offset-bearing date/time with seconds; stored and returned instants preserve UTC microseconds. Date filters use the same scalar contract. Creation and update metadata are server-generated. Optional linked records must be accessible and nondeleted. Canceled or converted records cannot be edited or canceled again; stale versions and incompatible state return `409`. Unavailable records return `404`, including rows hidden by location policy; permission or selection denial returns `403`. Ordinary editing is restricted to the selected location. Appointment conversion and visit creation belong to GE-205; trash and restoration belong to GE-305.
 
 ## Maintenance templates
 
