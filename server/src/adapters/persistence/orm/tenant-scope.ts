@@ -8,11 +8,16 @@ import {
 import { TenantContext } from "../tenant-transaction";
 import { ScopedDataSource } from "./runtime-sources";
 
-const poisoned = new WeakSet<object>();
-const verified = new WeakSet<EntityManager>();
+import { isSourcePoisoned, poisonSource } from "./source-health";
+const verified = new WeakMap<EntityManager, object>();
 
 export function assertVerifiedManager(manager: EntityManager): void {
-  if (!verified.has(manager) || !manager.queryRunner?.isTransactionActive)
+  const source = verified.get(manager);
+  if (
+    !source ||
+    isSourcePoisoned(source) ||
+    !manager.queryRunner?.isTransactionActive
+  )
     throw new Error("An active scoped transaction is required");
 }
 
@@ -26,9 +31,10 @@ export function getVerifiedRepository<T extends ObjectLiteral>(
 
 async function useVerifiedManager<T>(
   manager: EntityManager,
+  source: object,
   work: () => Promise<T>,
 ): Promise<T> {
-  verified.add(manager);
+  verified.set(manager, source);
   try {
     return await work();
   } finally {
@@ -36,13 +42,27 @@ async function useVerifiedManager<T>(
   }
 }
 
-// GUCs and role checks require PostgreSQL-specific SQL. All repository work
-// uses the same checked-out runner and is valid only within the callback.
+// The outcome API is needed by file-backed writes: only a confirmed rollback
+// permits deletion. A lost commit response or unhealthy pool is ambiguous.
+export type TenantTransactionOutcome<T> =
+  | { outcome: "committed"; value: T }
+  | { outcome: "rolledBack" | "unknown"; error: unknown };
+
 export async function withOrmTenantTransaction<T>(
   source: ScopedDataSource<"tenant">,
   context: TenantContext,
   work: (manager: EntityManager) => Promise<T>,
 ): Promise<T> {
+  const result = await withOrmTenantTransactionOutcome(source, context, work);
+  if (result.outcome !== "committed") throw result.error;
+  return result.value;
+}
+
+export async function withOrmTenantTransactionOutcome<T>(
+  source: ScopedDataSource<"tenant">,
+  context: TenantContext,
+  work: (manager: EntityManager) => Promise<T>,
+): Promise<TenantTransactionOutcome<T>> {
   const id = /^[1-9][0-9]*$/;
   const uuid =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -54,20 +74,28 @@ export async function withOrmTenantTransaction<T>(
     (context.write &&
       (!id.test(context.write.locationId) || !context.write.action.trim()))
   )
-    throw new Error("Invalid tenant context");
-  if (poisoned.has(source.dataSource))
-    throw new Error("Tenant data source is unavailable");
-  const runner: QueryRunner = source.dataSource.createQueryRunner();
-  let result!: T;
-  let failure: unknown;
-  let failed = false;
+    return { outcome: "unknown", error: new Error("Invalid tenant context") };
+  if (isSourcePoisoned(source.dataSource))
+    return {
+      outcome: "unknown",
+      error: new Error("Tenant data source is unavailable"),
+    };
+  let runner: QueryRunner;
+  try {
+    runner = source.dataSource.createQueryRunner();
+  } catch (error) {
+    return { outcome: "unknown", error };
+  }
+  let value!: T;
+  let error: unknown = new Error("Tenant transaction unavailable");
+  let outcome: "committed" | "rolledBack" | "unknown" = "unknown";
+  let committing = false;
   try {
     await runner.connect();
-    if (poisoned.has(source.dataSource))
+    if (isSourcePoisoned(source.dataSource))
       throw new Error("Tenant data source is unavailable");
-    // Erase any pre-existing session context before transaction-local values.
     await runner.query("DISCARD ALL");
-    await runner.startTransaction();
+    await runner.startTransaction("READ COMMITTED");
     if (!context.write) await runner.query("SET TRANSACTION READ ONLY");
     const [role] = await runner.query(`SELECT r.rolsuper, r.rolbypassrls,
       EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
@@ -82,7 +110,7 @@ export async function withOrmTenantTransaction<T>(
     const [member] = await runner.query(
       "SELECT tenant_context_member() AS allowed",
     );
-    if (!member.allowed) throw new Error("Tenant membership required");
+    if (!member?.allowed) throw new Error("Tenant membership required");
     if (context.write) {
       await runner.query(
         "SELECT set_config('app.location_id',$1,true),set_config('app.action',$2,true),set_config('app.reason',$3,true),set_config('app.event_time',$4,true)",
@@ -96,54 +124,50 @@ export async function withOrmTenantTransaction<T>(
       const [assigned] = await runner.query(
         "SELECT tenant_context_location() AS allowed",
       );
-      if (!assigned.allowed) throw new Error("Location assignment required");
+      if (!assigned?.allowed) throw new Error("Location assignment required");
     }
-    result = await useVerifiedManager(runner.manager, () =>
+    if (isSourcePoisoned(source.dataSource))
+      throw new Error("Tenant data source is unavailable");
+    value = await useVerifiedManager(runner.manager, source.dataSource, () =>
       work(runner.manager),
     );
+    if (isSourcePoisoned(source.dataSource))
+      throw new Error("Tenant data source is unavailable");
+    committing = true;
     await runner.commitTransaction();
-  } catch (error) {
-    failed = true;
-    failure = error;
+    outcome = "committed";
+  } catch (cause) {
+    error = cause;
     try {
-      if (runner.isTransactionActive) await runner.rollbackTransaction();
+      if (runner.isTransactionActive) {
+        await runner.rollbackTransaction();
+        if (!committing) outcome = "rolledBack";
+      }
     } catch {
-      poisoned.add(source.dataSource);
+      poisonSource(source.dataSource);
+      outcome = "unknown";
     }
   }
   try {
     await runner.query("DISCARD ALL");
-  } catch (error) {
-    poisoned.add(source.dataSource);
-    failed = true;
-    failure = error;
+  } catch (cause) {
+    poisonSource(source.dataSource);
+    error = cause;
+    outcome = "unknown";
   }
-  if (poisoned.has(source.dataSource)) {
-    // Other checkouts observe the poisoned flag before touching their connection.
-    try {
-      await runner.release();
-    } catch {
-      /* connection is unusable */
-    }
+  try {
+    await runner.release();
+  } catch (cause) {
+    poisonSource(source.dataSource);
+    error = cause;
+    outcome = "unknown";
+  }
+  if (isSourcePoisoned(source.dataSource)) {
     try {
       await source.dataSource.destroy();
     } catch {
-      /* remain poisoned */
-    }
-  } else {
-    try {
-      await runner.release();
-    } catch (error) {
-      poisoned.add(source.dataSource);
-      failed = true;
-      failure = error;
-      try {
-        await source.dataSource.destroy();
-      } catch {
-        /* remain poisoned */
-      }
+      /* remains poisoned */
     }
   }
-  if (failed) throw failure;
-  return result;
+  return outcome === "committed" ? { outcome, value } : { outcome, error };
 }

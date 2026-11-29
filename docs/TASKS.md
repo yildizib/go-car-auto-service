@@ -200,12 +200,12 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-020 — Convert tenant permission and media persistence to scoped TypeORM
 
-**Dependencies:** GE-013, GE-014, GE-017. **Flows:** F4, F5, F9, F14, F17. **Tracking:** In progress; issue #70; branch `codex/feature/permission-media-orm-70`; PR —; manager QA pending.
+**Dependencies:** GE-013, GE-014, GE-017. **Flows:** F4, F5, F9, F14, F17. **Tracking:** Manager review and independent QA passed after refresh onto `a7b7238`; issue #70; branch `codex/feature/permission-media-orm-70`; PR —; PR and merged-commit checks remain pending. Node 22.19.0 LTS/PostgreSQL 16.10 checks passed: format/lint, 42 unit tests (97.08% line, 89.36% branch coverage), all 164 PostgreSQL/HTTP tests, build, zero dependency-audit findings, non-root Docker/Compose startup, readiness and reconciliation smoke, five documentation fixtures and 19 Markdown/23 Mermaid checks. Review corrected the worker race-test hook and strengthened architecture negative fixtures; the corrected 20-test permission/media suite and architecture/unit checks passed independently, and mutation testing proves the post-query source-health guard prevents file deletion. Existing runtime adapters remain in use until GE-015.
 
-- [ ] Implement tenant-scoped TypeORM adapters for grant changes and media catalog CRUD and a separate restricted worker QueryRunner adapter for reconciliation; leave root wiring and shared source registration to GE-015.
-- [ ] Preserve composite tenant keys, last-admin and immediate revocation rules, active media filtering, audit/optimistic metadata, advisory lock order, post-lock permission checks, rollback versus ambiguous commit file handling and worker no-table privileges. Keep only justified parameterized SQL exceptions.
-- [ ] Test two-tenant denial, revocation during upload, last-admin race, worker privilege drift, referenced-file retention, orphan cleanup, lost COMMIT response and pooled connection cleanup; keep current permission/media regressions green.
-- [ ] Pass format/lint, coverage, full PostgreSQL/HTTP suite, non-root Docker/Compose, dependency audit and documentation checks before manager-approved commit and PR.
+- [x] Implement tenant-scoped TypeORM adapters for grant changes and media catalog CRUD and a separate restricted worker QueryRunner adapter for reconciliation; leave root wiring and shared source registration to GE-015.
+- [x] Preserve composite tenant keys, last-admin and immediate revocation rules, active media filtering, audit/optimistic metadata, advisory lock order, post-lock permission checks, rollback versus ambiguous commit file handling and worker no-table privileges. Keep only justified parameterized SQL exceptions.
+- [x] Test two-tenant denial, revocation during upload, last-admin race, worker privilege drift, referenced-file retention, orphan cleanup, lost COMMIT response and pooled connection cleanup; keep current permission/media regressions green.
+- [x] Pass format/lint, coverage, full PostgreSQL/HTTP suite, non-root Docker/Compose, dependency audit and documentation checks before manager-approved commit and PR.
 
 ### GE-021 — Add a least-privilege audited support-read capability
 
@@ -227,11 +227,11 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-023 — Reconcile implementation status documentation
 
-**Dependencies:** GE-019. **Flows:** all. **Tracking:** Local QA passed; issue #78; branch `codex/chore/implementation-status-78`; PR —; five documentation fixture tests, 19 Markdown files, 23 Mermaid diagrams, selected consistency checks and diff review passed. PR and merged-develop CI remain pending.
+**Dependencies:** GE-019. **Flows:** all. **Tracking:** Closed; issue #78; branch `codex/chore/implementation-status-78`; PR #79 merged into `develop` (`a7b7238`); merged Server, Client (Android and macOS), and Documentation CI passed; issue #78 closed. Five documentation fixture tests, 19 Markdown files, 23 Mermaid diagrams, selected consistency checks and diff review passed before commit/push.
 
 - [x] Reconcile introductory implementation status and GE-019's verified merged evidence without implying that remaining product workflows or GE-015 runtime integration are complete.
 - [x] Replace the outdated duplicate master plan with an English index of maintained normative documents, preserving its link target.
-- [ ] Pass documentation fixture, link, Mermaid, consistency and diff checks; verify PR and merged-develop CI before closure.
+- [x] Pass documentation fixture, link, Mermaid, consistency and diff checks; verify PR and merged-develop CI before closure.
 
 ## Epic A — Identity, tenant administration, and platform access
 
