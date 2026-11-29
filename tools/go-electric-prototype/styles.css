@@ -6,3 +6,8 @@
 @media(max-width:540px){h1{font-size:29px}.grid.two,.grid.three,.grid.four,.formrow,.formrow.three{grid-template-columns:1fr}.card{padding:16px}.topbar{gap:4px}.top-right{gap:5px}.top-select{max-width:90px;padding:7px 4px}.pagelead{margin-bottom:18px}.metric{font-size:30px}.kv{grid-template-columns:105px 1fr}.filterbar .search{max-width:none;width:100%}.table{min-width:560px}}
 
 .chosen-image{display:block;max-width:100%;max-height:190px;object-fit:contain;border-radius:8px;margin-bottom:8px}
+.simulation-banner{padding:12px 16px;margin-bottom:20px;border:1px solid #92722e;border-radius:10px;background:#fff5d8;color:#49360d;font-size:13px;line-height:1.45;font-weight:600}
+.platform-shell .btn.alt{color:#fff}.platform-shell .card.dark .metriclabel,.platform-shell .card.dark .metricfoot{color:#dcebf5}
+body{min-width:0}
+.form,.field{grid-template-columns:minmax(0,1fr)}
+.field select,.field input,.field textarea,input[type="file"]{max-width:100%;min-width:0}
