@@ -1,0 +1,165 @@
+import { EntityManager } from "typeorm";
+import {
+  VisitFailure,
+  normalizeVisitEdit,
+} from "../../../application/visit/service";
+import { VisitEdit, VisitFilter } from "../../../ports/visit";
+import { ServiceVisitEntity } from "../orm/service-visit.entity";
+import { VehicleEntity } from "../orm/vehicle.entity";
+import { VisitHandoverEntity } from "../orm/visit-handover.entity";
+import { getVerifiedRepository } from "../orm/tenant-scope";
+import {
+  lockTenantAdministration,
+  permissionAllowed,
+  permissionWriteContext,
+} from "../permissions/orm-permission-security";
+
+const utc = (column: string) =>
+  `to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+
+export class VisitRepository {
+  constructor(
+    private readonly manager: EntityManager,
+    private readonly location: string,
+  ) {}
+
+  private projection() {
+    return getVerifiedRepository(this.manager, ServiceVisitEntity)
+      .createQueryBuilder("v")
+      .select("v.id", "id")
+      .addSelect("v.version", "version")
+      .addSelect("v.locationId", "locationId")
+      .addSelect("v.customerId", "customerId")
+      .addSelect("v.vehicleId", "vehicleId")
+      .addSelect("v.customerNameSnapshot", "customerName")
+      .addSelect("v.plateSnapshot", "plate")
+      .addSelect("v.status", "status")
+      .addSelect(utc("v.createdAt"), "createdAt")
+      .addSelect(utc("v.closedAt"), "closedAt");
+  }
+
+  private async readPermission() {
+    if (!(await permissionAllowed(this.manager, "visit.read")))
+      throw new VisitFailure("forbidden");
+  }
+
+  async list(filter: VisitFilter) {
+    await this.readPermission();
+    const query = this.projection();
+    if (filter.locationId)
+      query.andWhere("v.locationId = :locationId", {
+        locationId: filter.locationId,
+      });
+    if (filter.status)
+      query.andWhere("v.status = :status", { status: filter.status });
+    if (filter.from)
+      query.andWhere("v.createdAt >= CAST(:from AS timestamptz)", {
+        from: filter.from,
+      });
+    if (filter.to)
+      query.andWhere("v.createdAt < CAST(:to AS timestamptz)", {
+        to: filter.to,
+      });
+    return query
+      .orderBy("v.createdAt", "DESC")
+      .addOrderBy("v.id", "DESC")
+      .limit(filter.limit)
+      .offset(filter.offset)
+      .getRawMany();
+  }
+
+  private async get(id: string) {
+    const rows = await this.projection()
+      .addSelect("v.appointmentId", "appointmentId")
+      .addSelect("v.previousVisitId", "previousVisitId")
+      .addSelect("v.odometerKm", "odometerKm")
+      .addSelect("v.odometerUnavailableReason", "odometerUnavailableReason")
+      .addSelect("v.complaint", "complaint")
+      .addSelect("v.resultSummary", "resultSummary")
+      .addSelect("v.pendingItemsReason", "pendingItemsReason")
+      .addSelect("v.cancellationReason", "cancellationReason")
+      .addSelect("v.transferReason", "transferReason")
+      .addSelect(utc("v.updatedAt"), "updatedAt")
+      .leftJoin(VisitHandoverEntity, "h", "h.visitId = v.id")
+      .addSelect("h.kind", "handoverKind")
+      .addSelect("h.personName", "handoverName")
+      .addSelect("h.personPhone", "handoverPhone")
+      .addSelect(utc("h.createdAt"), "handoverCreatedAt")
+      .where("v.id = :id", { id })
+      .orderBy("h.createdAt", "ASC")
+      .addOrderBy("h.id", "ASC")
+      .getRawMany<Record<string, unknown>>();
+    if (rows.length === 0) throw new VisitFailure("not_found");
+    const visit = { ...rows[0] };
+    delete visit.handoverKind;
+    delete visit.handoverName;
+    delete visit.handoverPhone;
+    delete visit.handoverCreatedAt;
+    const handovers = rows
+      .filter((row) => row.handoverKind !== null)
+      .map((row) => ({
+        kind: row.handoverKind,
+        personName: row.handoverName,
+        personPhone: row.handoverPhone,
+        createdAt: row.handoverCreatedAt,
+      }));
+    return { ...visit, handovers };
+  }
+
+  async detail(id: string) {
+    await this.readPermission();
+    return this.get(id);
+  }
+
+  async update(id: string, version: string, input: VisitEdit) {
+    const value = normalizeVisitEdit(input);
+    const context = await permissionWriteContext(this.manager);
+    await lockTenantAdministration(this.manager, context.tenant);
+    await this.readPermission();
+    if (
+      !(await permissionAllowed(
+        this.manager,
+        "visit.update_open",
+        this.location,
+      ))
+    )
+      throw new VisitFailure("forbidden");
+    const visits = getVerifiedRepository(this.manager, ServiceVisitEntity);
+    const visible = await visits.findOneBy({ id });
+    if (!visible) throw new VisitFailure("not_found");
+    if (visible.locationId !== this.location)
+      throw new VisitFailure("forbidden");
+    // Serialize with vehicle edits and future pickup before locking the visit.
+    const vehicle = await getVerifiedRepository(
+      this.manager,
+      VehicleEntity,
+    ).findOne({
+      where: { id: visible.vehicleId },
+      lock: { mode: "pessimistic_write" },
+    });
+    if (!vehicle) throw new VisitFailure("not_found");
+    const record = await visits.findOne({
+      where: { id },
+      lock: { mode: "pessimistic_write" },
+    });
+    if (!record) throw new VisitFailure("not_found");
+    if (record.locationId !== this.location)
+      throw new VisitFailure("forbidden");
+    if (
+      record.vehicleId !== vehicle.id ||
+      record.status !== "open" ||
+      record.version !== version
+    )
+      throw new VisitFailure("conflict");
+    await visits.update(
+      { id },
+      {
+        ...value,
+        version: (BigInt(record.version) + 1n).toString(),
+        updatedAt: context.eventTime,
+        updatedBy: context.actor,
+      },
+    );
+    return this.get(id);
+  }
+}

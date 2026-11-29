@@ -32,6 +32,30 @@ class StaffHttpTransport implements StaffAuthTransport {
   final http.Client _client;
   void close() => _client.close();
 
+  Future<Map<String, Object?>> sendVisit(
+    String method,
+    String path, {
+    required String bearer,
+    required String tenantId,
+    required String locationId,
+    Map<String, Object?>? body,
+  }) {
+    DecimalId(tenantId);
+    DecimalId(locationId);
+    final uri = Uri.parse(path);
+    final list = uri.path == '/api/v1/visits';
+    final detail = RegExp(r'^/api/v1/visits/[1-9][0-9]*$').hasMatch(uri.path);
+    if (uri.hasAuthority ||
+        uri.hasScheme ||
+        uri.hasFragment ||
+        !((method == 'GET' && (list || (detail && !uri.hasQuery))) ||
+            (method == 'PATCH' && detail && !uri.hasQuery))) {
+      throw ArgumentError('Invalid API operation');
+    }
+    return _send(method, path,
+        bearer: bearer, tenantId: tenantId, locationId: locationId, body: body);
+  }
+
   Future<Map<String, Object?>> sendIntake(
     String method,
     String path, {

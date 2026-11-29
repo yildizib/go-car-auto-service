@@ -8,6 +8,7 @@ import 'customer_screen.dart';
 import 'vehicle_screen.dart';
 import 'shell.dart';
 import 'intake_copy.dart';
+import 'visit_copy.dart';
 
 class IntakeScreen extends StatefulWidget {
   const IntakeScreen({
@@ -17,12 +18,14 @@ class IntakeScreen extends StatefulWidget {
     this.appointmentId,
     this.customers,
     this.vehicles,
+    this.showVisits = false,
   });
   final IntakeController controller;
   final TenantAdministrationController? administration;
   final String? appointmentId;
   final CustomerController? customers;
   final VehicleController? vehicles;
+  final bool showVisits;
   @override
   State<IntakeScreen> createState() => _IntakeScreenState();
 }
@@ -215,10 +218,22 @@ class _IntakeScreenState extends State<IntakeScreen> {
                         if (!allowed)
                           Text(
                               intakeCopy(context, IntakeCopy.accessUnavailable))
-                        else if (c.createdId != null)
+                        else if (c.createdId != null) ...[
                           Text(
-                              '${intakeCopy(context, IntakeCopy.visitOpened)}: ${c.createdId}')
-                        else if (c.uncertain)
+                              '${intakeCopy(context, IntakeCopy.visitOpened)}: ${c.createdId}'),
+                          if (widget.showVisits &&
+                              (widget.administration?.allows('visit.read') ??
+                                  true))
+                            TextButton(
+                              onPressed: c.busy
+                                  ? null
+                                  : () => Navigator.pushNamed(
+                                      context, '/visits',
+                                      arguments: c.createdId),
+                              child:
+                                  Text(visitCopy(context, VisitCopy.openVisit)),
+                            ),
+                        ] else if (c.uncertain)
                           Text(intakeCopy(context, IntakeCopy.doNotRetry))
                         else if (widget.appointmentId != null && p == null) ...[
                           Text(intakeCopy(

@@ -30,6 +30,8 @@ The verified appointment repository (`server/src/adapters/persistence/appointmen
 
 The intake repository (`server/src/adapters/persistence/intake/intake.repository.ts`) uses the same fixed UTC `to_char` projection for the persisted visit creation time. The existing verified read and write managers, TypeORM repositories and pessimistic row locks handle intake and appointment conversion; no new native runtime statement, schema migration or role grant is needed. `server/test/appointment-postgres.integration.ts` verifies the persisted visit and appointment timestamp agreement, current ownership, location and state conflicts, concurrency, audit and atomic rollback.
 
+The visit repository (`server/src/adapters/persistence/visit/visit.repository.ts`) reuses the fixed UTC `to_char` projection and bound `timestamptz` filter casts to preserve microseconds. A single verified QueryBuilder detail statement reads the visit and its ordered handovers together; the projection excludes sensitive optional personal fields. Open edits use verified repositories and vehicle-first pessimistic locks. No new native runtime statement, migration or role grant is needed. `server/test/appointment-postgres.integration.ts` covers tenant/location boundaries, historical visibility, exact opening-time filters, redaction, permission and version conflicts.
+
 Do not interpret this table as approval for broad raw SQL in future features. Each surviving runtime exception needs a specific source location and regression test; test-only legacy implementations cannot authorize a runtime exception.
 
 ## Audited support summary capability

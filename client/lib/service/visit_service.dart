@@ -1,0 +1,39 @@
+import '../core/api_contract.dart';
+import '../core/visit.dart';
+import '../facade/visit_facade.dart';
+export '../core/visit.dart';
+
+class VisitException implements Exception {
+  const VisitException(this.statusCode);
+  final int statusCode;
+}
+
+class VisitService {
+  VisitService(this._facade);
+  final VisitFacade _facade;
+  Future<T> _run<T>(Future<T> Function() action) async {
+    try {
+      return await action();
+    } on ApiFailure catch (e) {
+      throw VisitException(e.statusCode);
+    }
+  }
+
+  Future<List<Visit>> list(String tenant, String location,
+          {String? locationId,
+          String? status,
+          String? from,
+          String? to,
+          int offset = 0}) =>
+      _run(() => _facade.list(tenant, location,
+          locationId: locationId,
+          status: status,
+          from: from,
+          to: to,
+          offset: offset));
+  Future<Visit> detail(String tenant, String location, String id) =>
+      _run(() => _facade.detail(tenant, location, id));
+  Future<Visit> update(String tenant, String location, String id,
+          Map<String, Object?> body) =>
+      _run(() => _facade.update(tenant, location, id, body));
+}

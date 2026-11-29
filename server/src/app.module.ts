@@ -41,6 +41,9 @@ import { OrmSupportSessions } from "./adapters/persistence/support-sessions/orm-
 import { IntakeModule } from "./adapters/http/intake/module";
 import { IntakeService } from "./application/intake/service";
 import { ScopedIntake } from "./adapters/persistence/intake/intake.repository";
+import { VisitModule } from "./adapters/http/visit/module";
+import { VisitService } from "./application/visit/service";
+import { ScopedVisits } from "./adapters/persistence/visit/scoped-visits";
 
 export const SUPPORT_READ_PORT = Symbol("SUPPORT_READ_PORT");
 
@@ -128,6 +131,9 @@ export class AppModule {
           new IntakeService(
             new ScopedIntake(contextService, service, sources.tenant),
           ),
+        ),
+        VisitModule.register(
+          new VisitService(new ScopedVisits(contextService, sources.tenant)),
         ),
         TenantUsersModule.register(
           new TenantUsersService(

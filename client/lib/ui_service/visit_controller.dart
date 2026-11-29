@@ -1,0 +1,215 @@
+import 'package:flutter/foundation.dart';
+import '../service/staff_context_service.dart' show ContextOption;
+import '../service/visit_service.dart';
+import 'staff_context_controller.dart';
+
+enum VisitError {
+  contextRequired,
+  sessionExpired,
+  forbidden,
+  notFound,
+  conflict,
+  invalid,
+  unavailable,
+  unknownOutcome
+}
+
+class VisitController extends ChangeNotifier {
+  VisitController(this._service, this._context) {
+    _context.addListener(_changed);
+  }
+  final VisitService _service;
+  final StaffContextController _context;
+  List<Visit> items = [];
+  Visit? selected;
+  VisitError? error;
+  String? reloadId, filterLocation, filterStatus, from, to;
+  int offset = 0, revision = 0, _generation = 0;
+  bool busy = false, mutating = false, _disposed = false;
+  String get tenantName => _context.selection?.tenant.name ?? '—';
+  String get locationName => _context.selection?.location.name ?? '—';
+  String? get activeLocationId => _context.selection?.location.id;
+  List<ContextOption> get locations => _context.locations;
+  bool get canNext => items.length == 25 && offset < 1000000;
+  String locationLabel(String id) {
+    for (final location in locations) {
+      if (location.id == id) return '${location.name} (#$id)';
+    }
+    return '#$id';
+  }
+
+  void _clear() {
+    items = [];
+    selected = null;
+    reloadId = null;
+    filterLocation = filterStatus = from = to = null;
+    offset = 0;
+    revision++;
+  }
+
+  void _changed() {
+    _generation++;
+    _clear();
+    busy = false;
+    error = null;
+    notifyListeners();
+  }
+
+  void cancelPending() {
+    if (mutating) return;
+    _generation++;
+    busy = false;
+    notifyListeners();
+  }
+
+  void clearAccess() {
+    _generation++;
+    _clear();
+    busy = false;
+    error = VisitError.forbidden;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _generation++;
+    _context.removeListener(_changed);
+    super.dispose();
+  }
+
+  bool _valid(String t, String l, int g) =>
+      g == _generation &&
+      _context.selection?.tenant.id == t &&
+      _context.selection?.location.id == l;
+  Future<bool> _run(Future<void> Function(String, String, int) work,
+      {bool mutation = false, String? editId}) async {
+    if (mutating || (mutation && busy)) return false;
+    final selection = _context.selection;
+    if (selection == null) {
+      error = VisitError.contextRequired;
+      notifyListeners();
+      return false;
+    }
+    final generation = ++_generation;
+    busy = true;
+    if (mutation) mutating = true;
+    error = null;
+    notifyListeners();
+    try {
+      await work(selection.tenant.id, selection.location.id, generation);
+      return generation == _generation &&
+          identical(selection, _context.selection);
+    } catch (e) {
+      if (generation != _generation) return false;
+      final status = e is VisitException ? e.statusCode : 0;
+      if (status == 401 || status == 403) _clear();
+      if (mutation &&
+          editId != null &&
+          (status == 409 || status == 404 || status == 0 || status >= 500)) {
+        selected = null;
+        reloadId = editId;
+      }
+      error = switch (status) {
+        400 => VisitError.invalid,
+        401 => VisitError.sessionExpired,
+        403 => VisitError.forbidden,
+        404 => VisitError.notFound,
+        409 => VisitError.conflict,
+        _ => mutation
+            ? VisitError.unknownOutcome
+            : e is FormatException
+                ? VisitError.invalid
+                : VisitError.unavailable,
+      };
+    } finally {
+      if (mutation) mutating = false;
+      if (generation == _generation) busy = false;
+      if (!_disposed && (generation == _generation || mutation)) {
+        notifyListeners();
+      }
+    }
+    return false;
+  }
+
+  Future<void> search(
+      {String? locationId, String? status, String? start, String? end}) async {
+    if (mutating) return;
+    filterLocation = locationId;
+    filterStatus = status;
+    from = start;
+    to = end;
+    items = [];
+    offset = 0;
+    await _page(0);
+  }
+
+  Future<void> _page(int next) async {
+    await _run((t, l, g) async {
+      final data = await _service.list(t, l,
+          locationId: filterLocation,
+          status: filterStatus,
+          from: from,
+          to: to,
+          offset: next);
+      if (_valid(t, l, g)) {
+        items = data;
+        offset = next;
+      }
+    });
+  }
+
+  Future<void> nextPage() async {
+    if (canNext) await _page(offset + 25);
+  }
+
+  Future<void> previousPage() async {
+    if (offset > 0) await _page(offset - 25);
+  }
+
+  Future<void> refreshList() => _page(offset);
+  Future<bool> open(String id) => _run((t, l, g) async {
+        final data = await _service.detail(t, l, id);
+        if (data.id != id || data.complaint == null || data.handovers == null) {
+          throw const FormatException('Invalid visit detail');
+        }
+        if (_valid(t, l, g)) {
+          selected = data;
+          reloadId = null;
+        }
+      });
+  Future<bool> save(
+      Visit existing, String complaint, int? odometerKm, String? reason) {
+    if (!identical(existing, selected) ||
+        existing.status != 'open' ||
+        existing.locationId != activeLocationId ||
+        reloadId != null) {
+      return Future.value(false);
+    }
+    return _run((t, l, g) async {
+      final data = await _service.update(t, l, existing.id, {
+        'version': existing.version,
+        'complaint': complaint,
+        'odometerKm': odometerKm,
+        'odometerUnavailableReason': reason,
+      });
+      if (data.id != existing.id ||
+          data.locationId != existing.locationId ||
+          data.customerId != existing.customerId ||
+          data.vehicleId != existing.vehicleId ||
+          data.status != 'open' ||
+          data.complaint != complaint.trim() ||
+          data.odometerKm != odometerKm ||
+          data.odometerUnavailableReason !=
+              (reason?.trim().isEmpty ?? true ? null : reason!.trim()) ||
+          data.handovers == null ||
+          BigInt.parse(data.version) <= BigInt.parse(existing.version)) {
+        throw const FormatException('Invalid updated visit');
+      }
+      if (_valid(t, l, g)) {
+        selected = data;
+        reloadId = null;
+      }
+    }, mutation: true, editId: existing.id);
+  }
+}

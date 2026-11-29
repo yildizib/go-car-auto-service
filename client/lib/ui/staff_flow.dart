@@ -20,6 +20,7 @@ class StaffFlow extends StatefulWidget {
     this.showAudit = false,
     this.showAppointments = false,
     this.showIntake = false,
+    this.showVisits = false,
     this.administration,
   });
   final StaffAuthController auth;
@@ -31,6 +32,7 @@ class StaffFlow extends StatefulWidget {
   final bool showAudit;
   final bool showAppointments;
   final bool showIntake;
+  final bool showVisits;
   @override
   State<StaffFlow> createState() => _StaffFlowState();
 }
@@ -118,6 +120,7 @@ class _StaffFlowState extends State<StaffFlow> with WidgetsBindingObserver {
       showAudit: widget.showAudit,
       showAppointments: widget.showAppointments,
       showIntake: widget.showIntake,
+      showVisits: widget.showVisits,
       administration: widget.administration,
       onChangeLocation: widget.contextController.start,
       onSignOut: widget.auth.signOut,

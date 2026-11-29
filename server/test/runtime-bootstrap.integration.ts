@@ -447,7 +447,7 @@ describe("scoped ORM runtime bootstrap", () => {
     }
   });
 
-  it("serves staff appointment intake through the production module", async () => {
+  it("serves staff appointment intake and visit detail through the production module", async () => {
     await fixture.owner.query("BEGIN");
     let customerId: string, vehicleId: string;
     try {
@@ -485,7 +485,7 @@ describe("scoped ORM runtime bootstrap", () => {
         .post("/api/v1/staff/sessions/sign-in")
         .send({ loginName: "fixture-A", password: "ExamplePassword123!" })
         .expect(200);
-      const call = (method: "get" | "post", path: string) => {
+      const call = (method: "get" | "post" | "patch", path: string) => {
         const agent = request(app.getHttpServer());
         return agent[method](path)
           .set("authorization", `Bearer ${session.body.accessToken}`)
@@ -540,6 +540,34 @@ describe("scoped ORM runtime bootstrap", () => {
         status: "open",
       });
       expect(visit.body.createdAt).toMatch(/\.\d{6}Z$/);
+      const list = await call("get", "/api/v1/visits?status=open").expect(200);
+      expect(list.body.items).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id: visit.body.id, status: "open" }),
+        ]),
+      );
+      const detail = await call(
+        "get",
+        `/api/v1/visits/${visit.body.id}`,
+      ).expect(200);
+      expect(detail.body).toMatchObject({
+        customerName: "Boot Strap",
+        plate: "BOOT",
+      });
+      await call("patch", `/api/v1/visits/${visit.body.id}`)
+        .send({
+          version: detail.body.version,
+          complaint: "Updated",
+          odometerKm: 2,
+        })
+        .expect(200)
+        .expect(({ body }) =>
+          expect(body).toMatchObject({
+            complaint: "Updated",
+            odometerKm: 2,
+            version: "2",
+          }),
+        );
     } finally {
       await app.close();
     }
