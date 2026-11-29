@@ -173,6 +173,9 @@ async function createSources(
           "tenant_context_location",
           "tenant_has_permission",
           "tenant_assert_staff_session",
+          "tenant_staff_read_allowed",
+          "tenant_create_user",
+          "tenant_reset_user_password",
         ],
         staff: [
           "staff_has_active_membership",
@@ -231,7 +234,12 @@ async function createSources(
                 "staff_context_locations(text,bigint)",
                 "staff_context_selection(text,bigint,bigint)",
               ]
-            : ["tenant_assert_staff_session(text)"];
+            : [
+                "tenant_assert_staff_session(text)",
+                "tenant_staff_read_allowed(text,bigint)",
+                "tenant_create_user(text,text,timestamptz,text)",
+                "tenant_reset_user_password(bigint,text,timestamptz)",
+              ];
         const [capability] = await source.dataSource.query(
           `SELECT
             EXISTS (SELECT 1 FROM unnest($1::text[]) AS s(signature)

@@ -3,6 +3,9 @@ import { HealthController } from "./adapters/http/health.controller";
 import { PlatformAuthModule } from "./adapters/http/platform-auth/platform-auth.module";
 import { StaffContextModule } from "./adapters/http/staff-context/module";
 import { StaffContextService } from "./application/staff-context/service";
+import { TenantUsersService } from "./application/tenant-users/service";
+import { TenantUsersModule } from "./adapters/http/tenant-users/module";
+import { OrmTenantUsers } from "./adapters/persistence/tenant-users/tenant-users.repository";
 import { StaffAuthModule } from "./adapters/http/staff-auth/module";
 import { PostgresHealth } from "./adapters/persistence/postgres-health";
 import { CheckReadiness } from "./application/check-readiness";
@@ -46,6 +49,11 @@ export class AppModule {
           platform.trustedProxies,
         ),
         StaffContextModule.register(contextService),
+        TenantUsersModule.register(
+          new TenantUsersService(
+            new OrmTenantUsers(contextService, sources.tenant),
+          ),
+        ),
       ],
       providers: [
         {

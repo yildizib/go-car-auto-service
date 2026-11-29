@@ -109,6 +109,25 @@ async function provision(): Promise<void> {
       await db.query(
         `GRANT EXECUTE ON FUNCTION ${schema}.tenant_assert_staff_session(text) TO ${role}`,
       );
+    const readGuard = await db.query("SELECT to_regprocedure($1) AS fn", [
+      `${schema}.tenant_staff_read_allowed(text,bigint)`,
+    ]);
+    if (readGuard.rows[0].fn)
+      await db.query(
+        `GRANT EXECUTE ON FUNCTION ${schema}.tenant_staff_read_allowed(text,bigint) TO ${role}`,
+      );
+    for (const signature of [
+      "tenant_create_user(text,text,timestamptz,text)",
+      "tenant_reset_user_password(bigint,text,timestamptz)",
+    ]) {
+      const result = await db.query("SELECT to_regprocedure($1) AS fn", [
+        `${schema}.${signature}`,
+      ]);
+      if (result.rows[0].fn)
+        await db.query(
+          `GRANT EXECUTE ON FUNCTION ${schema}.${signature} TO ${role}`,
+        );
+    }
     await db.query("COMMIT");
   } catch (error) {
     await db.query("ROLLBACK");

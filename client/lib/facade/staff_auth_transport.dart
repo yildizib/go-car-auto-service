@@ -1,15 +1,19 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:http/http.dart' as http;
+
 import '../core/api_contract.dart';
 import '../core/staff_auth.dart';
 
 /// One dedicated client per service instance; never follows credential redirects.
 class StaffHttpTransport implements StaffAuthTransport {
-  StaffHttpTransport(this._base,
-      {http.Client? client, bool allowInsecureLoopback = false})
-      : _client = client ?? http.Client() {
+  StaffHttpTransport(
+    this._base, {
+    http.Client? client,
+    bool allowInsecureLoopback = false,
+  }) : _client = client ?? http.Client() {
     if (!_base.hasAuthority ||
         _base.host.isEmpty ||
         _base.userInfo.isNotEmpty ||
@@ -28,14 +32,66 @@ class StaffHttpTransport implements StaffAuthTransport {
   final http.Client _client;
   void close() => _client.close();
   @override
-  Future<Map<String, Object?>> send(String method, String path,
-      {Map<String, Object?>? body, String? bearer}) async {
+  Future<Map<String, Object?>> send(
+    String method,
+    String path, {
+    Map<String, Object?>? body,
+    String? bearer,
+  }) async {
+    return _send(method, path, body: body, bearer: bearer);
+  }
+
+  Future<Map<String, Object?>> sendTenantUsers(
+    String method,
+    String path, {
+    required String bearer,
+    required String tenantId,
+    required String locationId,
+    Map<String, Object?>? body,
+  }) {
+    final id = RegExp(r'^[1-9][0-9]*$');
+    if (!id.hasMatch(tenantId) || !id.hasMatch(locationId)) {
+      throw ArgumentError('Invalid selection');
+    }
+    final allowed = method == 'GET' &&
+            RegExp(r'^/api/v1/staff/users(?:\?limit=25&offset=(?:0|[1-9][0-9]*))?$')
+                .hasMatch(path) ||
+        method == 'GET' &&
+            RegExp(r'^/api/v1/staff/users/[1-9][0-9]*$').hasMatch(path) ||
+        method == 'GET' && path == '/api/v1/staff/users/options' ||
+        method == 'PATCH' &&
+            RegExp(r'^/api/v1/staff/users/[1-9][0-9]*$').hasMatch(path) ||
+        method == 'POST' &&
+            RegExp(r'^/api/v1/staff/users(?:/[1-9][0-9]*/credentials)?$')
+                .hasMatch(path) ||
+        method == 'PUT' &&
+            RegExp(r'^/api/v1/staff/users/[1-9][0-9]*/assignments/(?:role|location)/[1-9][0-9]*$')
+                .hasMatch(path);
+    if (!allowed) throw ArgumentError('Invalid API operation');
+    return _send(
+      method,
+      path,
+      bearer: bearer,
+      body: body,
+      tenantId: tenantId,
+      locationId: locationId,
+    );
+  }
+
+  Future<Map<String, Object?>> _send(
+    String method,
+    String path, {
+    Map<String, Object?>? body,
+    String? bearer,
+    String? tenantId,
+    String? locationId,
+  }) async {
     const operations = {
       'POST /api/v1/staff/sessions/sign-in',
       'POST /api/v1/staff/sessions/refresh',
       'POST /api/v1/staff/sessions/password',
       'POST /api/v1/staff/sessions/sign-out',
-      'GET /api/v1/staff/sessions/current'
+      'GET /api/v1/staff/sessions/current',
     };
     final contextRead = method == 'GET' &&
         (path == '/api/v1/staff/context/tenants' ||
@@ -45,7 +101,8 @@ class StaffHttpTransport implements StaffAuthTransport {
         method == 'POST' && path == '/api/v1/staff/context/selection';
     if (!operations.contains('$method $path') &&
         !contextRead &&
-        !contextSelect) {
+        !contextSelect &&
+        tenantId == null) {
       throw ArgumentError('Invalid API operation');
     }
     try {
@@ -55,6 +112,10 @@ class StaffHttpTransport implements StaffAuthTransport {
       if (bearer != null) {
         request.headers[HttpHeaders.authorizationHeader] = 'Bearer $bearer';
       }
+      if (tenantId != null && locationId != null) {
+        request.headers['X-Tenant-Id'] = tenantId;
+        request.headers['X-Location-Id'] = locationId;
+      }
       if (body != null) {
         request.headers[HttpHeaders.contentTypeHeader] = 'application/json';
         request.body = jsonEncode(body);
@@ -62,8 +123,9 @@ class StaffHttpTransport implements StaffAuthTransport {
       final response =
           await _client.send(request).timeout(const Duration(seconds: 15));
       final bytes = <int>[];
-      await for (final chunk
-          in response.stream.timeout(const Duration(seconds: 15))) {
+      await for (final chunk in response.stream.timeout(
+        const Duration(seconds: 15),
+      )) {
         bytes.addAll(chunk);
         if (bytes.length > 65536) throw const StaffProtocolException();
       }

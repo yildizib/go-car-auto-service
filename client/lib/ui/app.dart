@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../ui_service/shell_controller.dart';
 import '../ui_service/staff_auth_controller.dart';
 import '../ui_service/platform_auth_controller.dart';
@@ -9,6 +10,8 @@ import 'shell.dart';
 import 'staff_auth_screen.dart';
 import 'staff_context_screen.dart';
 import 'workflow.dart';
+import '../ui_service/tenant_users_controller.dart';
+import 'tenant_users_screen.dart';
 
 /// A presentation route contract; the server remains the authorization boundary.
 class AppDestination {
@@ -18,17 +21,20 @@ class AppDestination {
 }
 
 class FoundationApp extends StatelessWidget {
-  const FoundationApp(
-      {super.key,
-      required this.controller,
-      this.staffAuth,
-      this.platformAuth,
-      this.staffContext,
-      this.destinations = const {}});
+  const FoundationApp({
+    super.key,
+    required this.controller,
+    this.staffAuth,
+    this.platformAuth,
+    this.staffContext,
+    this.tenantUsers,
+    this.destinations = const {},
+  });
   final ShellController controller;
   final StaffAuthController? staffAuth;
   final PlatformAuthController? platformAuth;
   final StaffContextController? staffContext;
+  final TenantUsersControllerFactory? tenantUsers;
 
   /// Additional product routes must declare whether they require a session.
   final Map<String, AppDestination> destinations;
@@ -47,40 +53,51 @@ class FoundationApp extends StatelessWidget {
     final routes = <String, AppDestination>{
       ...destinations,
       if (!controller.isPlatform) ...{
+        if (tenantUsers != null)
+          '/users': AppDestination(
+            requiresSession: true,
+            builder: (_) => _TenantUsersEntry(factory: tenantUsers!),
+          ),
         '/appointments/new': AppDestination(
           requiresSession: true,
           builder: (_) => WorkflowScreen(
-              controller: controller,
-              definition: const WorkflowDefinition(
-                title: 'Appointment',
-                steps: ['Contact and time', 'Review'],
-              )),
+            controller: controller,
+            definition: const WorkflowDefinition(
+              title: 'Appointment',
+              steps: ['Contact and time', 'Review'],
+            ),
+          ),
         ),
         '/intake': AppDestination(
           requiresSession: true,
           builder: (_) => WorkflowScreen(
-              controller: controller,
-              definition: const WorkflowDefinition(
-                title: 'Intake',
-                steps: ['Customer and vehicle', 'Intake details', 'Review'],
-              )),
+            controller: controller,
+            definition: const WorkflowDefinition(
+              title: 'Intake',
+              steps: ['Customer and vehicle', 'Intake details', 'Review'],
+            ),
+          ),
         ),
       },
       '/': AppDestination(
-          requiresSession: false,
-          builder: (_) => staffAuth != null && staffContext != null
-              ? StaffFlow(
-                  auth: staffAuth!,
-                  contextController: staffContext!,
-                  shell: controller)
-              : Shell(
-                  controller: controller,
-                  signedOutContent: signedOut(),
-                  onPlatformSignOut: signOut)),
+        requiresSession: false,
+        builder: (_) => staffAuth != null && staffContext != null
+            ? StaffFlow(
+                auth: staffAuth!,
+                contextController: staffContext!,
+                shell: controller,
+              )
+            : Shell(
+                controller: controller,
+                signedOutContent: signedOut(),
+                onPlatformSignOut: signOut,
+              ),
+      ),
       '/home': AppDestination(
-          requiresSession: true,
-          builder: (_) =>
-              Shell(controller: controller, onPlatformSignOut: signOut)),
+        requiresSession: true,
+        builder: (_) =>
+            Shell(controller: controller, onPlatformSignOut: signOut),
+      ),
     };
     return MaterialApp(
       supportedLocales: controller.isPlatform
@@ -97,36 +114,43 @@ class FoundationApp extends StatelessWidget {
               listenable: Listenable.merge([
                 controller,
                 if (staffAuth != null) staffAuth!,
-                if (staffContext != null) staffContext!
+                if (staffContext != null) staffContext!,
               ]),
-              builder: (context, _) => destination.requiresSession &&
-                      !controller.hasSession
-                  ? staffAuth != null && staffContext != null
-                      ? staffAuth!.state == StaffAuthView.ready
-                          ? Scaffold(
-                              appBar: AppBar(
-                                  title: const Text('Go Electric'),
-                                  actions: [
-                                    IconButton(
+              builder: (context, _) =>
+                  destination.requiresSession && !controller.hasSession
+                      ? staffAuth != null && staffContext != null
+                          ? staffAuth!.state == StaffAuthView.ready
+                              ? Scaffold(
+                                  appBar: AppBar(
+                                    title: const Text('Go Electric'),
+                                    actions: [
+                                      IconButton(
                                         onPressed: staffAuth!.signOut,
                                         icon: const Icon(Icons.logout),
-                                        tooltip: 'Sign out')
-                                  ]),
-                              body:
-                                  StaffContextScreen(controller: staffContext!))
-                          : StaffAuthScreen(controller: staffAuth!)
-                      : Shell(
-                          controller: controller,
-                          signedOutContent: signedOut(),
-                          onPlatformSignOut: signOut)
-                  : destination.builder(context),
+                                        tooltip: 'Sign out',
+                                      ),
+                                    ],
+                                  ),
+                                  body: StaffContextScreen(
+                                    controller: staffContext!,
+                                  ),
+                                )
+                              : StaffAuthScreen(controller: staffAuth!)
+                          : Shell(
+                              controller: controller,
+                              signedOutContent: signedOut(),
+                              onPlatformSignOut: signOut,
+                            )
+                      : destination.builder(context),
             );
             if (destination.requiresSession &&
                 !controller.isPlatform &&
                 staffAuth != null &&
                 staffContext != null) {
               return _StaffRouteEntry(
-                  controller: staffContext!, child: guarded);
+                controller: staffContext!,
+                child: guarded,
+              );
             }
             return guarded;
           },
@@ -134,6 +158,26 @@ class FoundationApp extends StatelessWidget {
       },
     );
   }
+}
+
+class _TenantUsersEntry extends StatefulWidget {
+  const _TenantUsersEntry({required this.factory});
+  final TenantUsersControllerFactory factory;
+  @override
+  State<_TenantUsersEntry> createState() => _TenantUsersEntryState();
+}
+
+class _TenantUsersEntryState extends State<_TenantUsersEntry> {
+  late final TenantUsersController users = widget.factory.create();
+
+  @override
+  void dispose() {
+    users.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => TenantUsersScreen(controller: users);
 }
 
 /// Do not build protected content until the current selection is revalidated.

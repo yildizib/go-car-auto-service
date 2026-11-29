@@ -29,6 +29,48 @@ export async function assertStaffSession(
   await manager.query("SELECT tenant_assert_staff_session($1)", [hash]);
 }
 
+export async function staffReadAllowed(
+  manager: EntityManager,
+  hash: string,
+  locationId: string,
+): Promise<boolean> {
+  assertVerifiedManager(manager);
+  const [result] = await manager.query(
+    "SELECT tenant_staff_read_allowed($1,$2) AS allowed",
+    [hash, locationId],
+  );
+  return result?.allowed === true;
+}
+
+export async function createTenantUserIdentity(
+  manager: EntityManager,
+  login: string,
+  hash: string,
+  expiry: Date,
+  name: string,
+): Promise<string> {
+  assertVerifiedManager(manager);
+  const [row] = await manager.query(
+    "SELECT tenant_create_user($1,$2,$3,$4) AS id",
+    [login, hash, expiry, name],
+  );
+  return row.id as string;
+}
+
+export async function resetTenantUserIdentity(
+  manager: EntityManager,
+  id: string,
+  hash: string,
+  expiry: Date,
+): Promise<boolean> {
+  assertVerifiedManager(manager);
+  const [row] = await manager.query(
+    "SELECT tenant_reset_user_password($1,$2,$3) AS allowed",
+    [id, hash, expiry],
+  );
+  return row?.allowed === true;
+}
+
 export function getVerifiedRepository<T extends ObjectLiteral>(
   manager: EntityManager,
   target: EntityTarget<T>,

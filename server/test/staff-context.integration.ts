@@ -26,8 +26,12 @@ import { ScopedDataSource } from "../src/adapters/persistence/orm/runtime-source
 import { CustomerEntity } from "../src/adapters/persistence/orm/customer.entity";
 import { getVerifiedRepository } from "../src/adapters/persistence/orm/tenant-scope";
 import { withStaffContextWrite } from "../src/adapters/persistence/staff-context/write";
+import { withStaffContextRead } from "../src/adapters/persistence/staff-context/read";
 import { StaffAuthModule } from "../src/adapters/http/staff-auth/module";
 import { StaffContextModule } from "../src/adapters/http/staff-context/module";
+import { TenantUsersModule } from "../src/adapters/http/tenant-users/module";
+import { TenantUsersService } from "../src/application/tenant-users/service";
+import { OrmTenantUsers } from "../src/adapters/persistence/tenant-users/tenant-users.repository";
 import { configureApp } from "../src/app";
 
 describe("authenticated tenant and location context", () => {
@@ -130,6 +134,9 @@ describe("authenticated tenant and location context", () => {
       imports: [
         StaffAuthModule.register(auth),
         StaffContextModule.register(context),
+        TenantUsersModule.register(
+          new TenantUsersService(new OrmTenantUsers(context, tenantSource)),
+        ),
       ],
     }).compile();
     app = module.createNestApplication();
@@ -152,6 +159,274 @@ describe("authenticated tenant and location context", () => {
   const signIn = () =>
     auth.signIn("fixture-A", "ExamplePassword123!", randomUUID());
 
+  it("provisions a single-tenant user, assigns access, and resets credentials without exposing hashes", async () => {
+    const session = await signIn();
+    const headers = {
+      Authorization: `Bearer ${session.accessToken}`,
+      "X-Tenant-Id": f.a.id,
+      "X-Location-Id": f.a.location,
+    };
+    await expect(f.pool.query("SELECT * FROM app_user")).rejects.toThrow();
+    await expect(
+      authPool.query("SELECT tenant_create_user('x','x',now(),'x')"),
+    ).rejects.toThrow();
+    await expect(
+      authPool.query("SELECT tenant_reset_user_password(1,'x',now())"),
+    ).rejects.toThrow();
+    const created = await request(app.getHttpServer())
+      .post("/api/v1/staff/users")
+      .set(headers)
+      .send({ login: "new-tenant-user", displayName: "New user" })
+      .expect(200);
+    const options = await request(app.getHttpServer())
+      .get("/api/v1/staff/users/options")
+      .set(headers)
+      .expect(200);
+    expect(
+      options.body.roles.some(
+        (role: { name: string }) => role.name === "Tenant Admin",
+      ),
+    ).toBe(true);
+    expect(
+      options.body.locations.some(
+        (location: { id: string }) => location.id === f.a.location,
+      ),
+    ).toBe(true);
+    const page = await request(app.getHttpServer())
+      .get("/api/v1/staff/users?limit=1&offset=0")
+      .set(headers)
+      .expect(200);
+    const nextPage = await request(app.getHttpServer())
+      .get("/api/v1/staff/users?limit=1&offset=1")
+      .set(headers)
+      .expect(200);
+    expect(page.body.items[0].id).not.toBe(nextPage.body.items[0].id);
+    await request(app.getHttpServer())
+      .get("/api/v1/staff/users?limit=01")
+      .set(headers)
+      .expect(400);
+    expect(created.body.temporaryPassword).toHaveLength(43);
+    const id = created.body.id as string;
+    const detail = await request(app.getHttpServer())
+      .get(`/api/v1/staff/users/${id}`)
+      .set(headers)
+      .expect(200);
+    expect(detail.body).toMatchObject({
+      roleIds: [],
+      locationIds: [],
+      version: "1",
+    });
+    const assignment = await request(app.getHttpServer())
+      .put(`/api/v1/staff/users/${id}/assignments/location/${f.a.location}`)
+      .set(headers)
+      .send({ version: "1", granted: true })
+      .expect(200);
+    const grantEvents = await f.owner.query(
+      "SELECT action,created_by FROM audit_event WHERE request_id=$1 AND subject_type='membership_location'",
+      [assignment.headers["x-request-id"]],
+    );
+    expect(grantEvents).toMatchObject([
+      { action: "grant.assign", created_by: f.a.actor },
+    ]);
+    const updated = await request(app.getHttpServer())
+      .get(`/api/v1/staff/users/${id}`)
+      .set(headers)
+      .expect(200);
+    expect(updated.body).toMatchObject({
+      locationIds: [f.a.location],
+      version: "2",
+    });
+    const newSession = await auth.signIn(
+      "new-tenant-user",
+      created.body.temporaryPassword,
+      randomUUID(),
+    );
+    expect(newSession.mustChangePassword).toBe(true);
+    const reset = await request(app.getHttpServer())
+      .post(`/api/v1/staff/users/${id}/credentials`)
+      .set(headers)
+      .send({ version: "2" })
+      .expect(200);
+    expect(reset.body.temporaryPassword).not.toEqual(
+      created.body.temporaryPassword,
+    );
+    await expect(auth.current(newSession.accessToken, false)).rejects.toThrow();
+    await f.owner.query(
+      "UPDATE app_user SET temp_password_expires_at=now()-interval '1 minute',updated_at=now(),updated_by=$1 WHERE login_name=$2",
+      [f.system, "new-tenant-user"],
+    );
+    await expect(
+      auth.signIn(
+        "new-tenant-user",
+        reset.body.temporaryPassword,
+        randomUUID(),
+      ),
+    ).rejects.toMatchObject({ kind: "expired" });
+    const duplicate = await request(app.getHttpServer())
+      .post("/api/v1/staff/users")
+      .set(headers)
+      .send({ login: "new-tenant-user", displayName: "New user" })
+      .expect(409);
+    expect(JSON.stringify(duplicate.body)).not.toContain("new-tenant-user");
+    const audit = await f.owner.query(
+      "SELECT before_data,after_data FROM audit_event WHERE request_id=$1",
+      [reset.headers["x-request-id"]],
+    );
+    expect(JSON.stringify(audit)).not.toContain(reset.body.temporaryPassword);
+    expect(JSON.stringify(audit)).not.toContain("password_hash");
+    const shared = (
+      await f.owner.query(
+        "SELECT m.id,m.version FROM tenant_membership m JOIN actor a ON a.app_user_id=m.user_id WHERE a.id=$1 AND m.tenant_id=$2",
+        [f.a.actor, f.a.id],
+      )
+    )[0];
+    await request(app.getHttpServer())
+      .post(`/api/v1/staff/users/${shared.id}/credentials`)
+      .set(headers)
+      .send({ version: shared.version })
+      .expect(409);
+    const role = (
+      await f.owner.query(
+        "SELECT id FROM tenant_role WHERE tenant_id=$1 AND protected_admin",
+        [f.a.id],
+      )
+    )[0].id;
+    await request(app.getHttpServer())
+      .put(`/api/v1/staff/users/${shared.id}/assignments/role/${role}`)
+      .set(headers)
+      .send({ version: shared.version, granted: false })
+      .expect(409);
+  });
+
+  it("lists only tenant memberships and rejects last-admin deactivation", async () => {
+    const session = await signIn();
+    const headers = {
+      Authorization: `Bearer ${session.accessToken}`,
+      "X-Tenant-Id": f.a.id,
+      "X-Location-Id": f.a.location,
+    };
+    const listed = await request(app.getHttpServer())
+      .get("/api/v1/staff/users")
+      .set(headers)
+      .expect(200);
+    await request(app.getHttpServer()).get("/api/v1/staff/users").expect(401);
+    await request(app.getHttpServer())
+      .get("/api/v1/staff/users")
+      .set({ ...headers, "X-Tenant-Id": f.b.id, "X-Location-Id": f.b.location })
+      .expect(403);
+    await request(app.getHttpServer())
+      .patch("/api/v1/staff/users/01")
+      .set(headers)
+      .send({ version: "1", displayName: "Name", status: "active" })
+      .expect(400);
+    await request(app.getHttpServer())
+      .patch("/api/v1/staff/users/1")
+      .set(headers)
+      .send({
+        version: "1",
+        displayName: "Name",
+        status: "active",
+        actorId: "1",
+      })
+      .expect(400);
+    const otherMember = (
+      await f.owner.query(
+        "SELECT id FROM tenant_membership WHERE tenant_id=$1 ORDER BY id LIMIT 1",
+        [f.b.id],
+      )
+    )[0].id;
+    await request(app.getHttpServer())
+      .patch(`/api/v1/staff/users/${otherMember}`)
+      .set(headers)
+      .send({ version: "1", displayName: "Name", status: "active" })
+      .expect(404);
+    expect(listed.body.items.length).toBeGreaterThan(0);
+    expect(JSON.stringify(listed.body)).not.toContain("password");
+    const member = (
+      await f.owner.query(
+        "SELECT m.id FROM tenant_membership m JOIN actor a ON a.app_user_id=m.user_id WHERE a.id=$1 AND m.tenant_id=$2",
+        [f.a.actor, f.a.id],
+      )
+    )[0].id;
+    const admin = listed.body.items.find(
+      (item: { id: string }) => item.id === member,
+    );
+    expect(admin).toBeDefined();
+    const reader = listed.body.items.find(
+      (item: { displayName: string }) => item.displayName === "Reader",
+    );
+    expect(reader).toBeDefined();
+    const changed = await request(app.getHttpServer())
+      .patch(`/api/v1/staff/users/${reader.id}`)
+      .set(headers)
+      .send({
+        version: reader.version,
+        displayName: "Reader updated",
+        status: "inactive",
+      })
+      .expect(200);
+    expect(changed.body).toMatchObject({
+      displayName: "Reader updated",
+      status: "inactive",
+    });
+    const events = await f.owner.query(
+      "SELECT action FROM audit_event WHERE tenant_id=$1 AND subject_id=$2 AND action='user.membership.update'",
+      [f.a.id, reader.id],
+    );
+    expect(events.length).toBeGreaterThan(0);
+    await request(app.getHttpServer())
+      .patch(`/api/v1/staff/users/${member}`)
+      .set(headers)
+      .send({
+        version: admin.version,
+        displayName: admin.displayName,
+        status: "inactive",
+      })
+      .expect(409);
+    await request(app.getHttpServer())
+      .patch(`/api/v1/staff/users/${member}`)
+      .set(headers)
+      .send({
+        version: "999",
+        displayName: admin.displayName,
+        status: "active",
+      })
+      .expect(409);
+  });
+
+  it("rechecks the selected session inside a read-only tenant transaction", async () => {
+    const session = await signIn();
+    const run = (service: StaffContextService) =>
+      withStaffContextRead(
+        service,
+        tenantSource,
+        session.accessToken,
+        f.a.id,
+        f.a.location,
+        randomUUID(),
+        async (manager) => {
+          const [setting] = await manager.query("SHOW transaction_read_only");
+          return setting.transaction_read_only;
+        },
+      );
+    expect(await run(context)).toBe("on");
+    const selection = await context.resolve(
+      session.accessToken,
+      f.a.id,
+      f.a.location,
+    );
+    await f.owner.query(
+      "UPDATE auth_session SET revoked_at=now(),updated_at=now(),updated_by=$1 WHERE access_token_hash=$2",
+      [f.system, tokenHash(session.accessToken)],
+    );
+    const resolve = jest.spyOn(context, "resolve").mockResolvedValue(selection);
+    try {
+      await expect(run(context)).rejects.toThrow();
+    } finally {
+      resolve.mockRestore();
+    }
+  });
+
   it("applies staff context after both support migrations and preserves role boundaries", async () => {
     const rows = await f.owner.query(
       "SELECT name FROM migrations WHERE timestamp >= 1800000000011 ORDER BY timestamp",
@@ -160,19 +435,25 @@ describe("authenticated tenant and location context", () => {
       "SupportReadCapability1800000000011",
       "SupportLockOrder1800000000012",
       "StaffContext1800000000013",
+      "StaffContextRead1800000000014",
+      "TenantUserAdministration1800000000015",
     ]);
     const [grants] = await f.owner.query(
       `SELECT has_function_privilege($1, 'staff_context_selection(text,bigint,bigint)', 'EXECUTE') AS staff_selection,
        has_function_privilege($1, 'tenant_assert_staff_session(text)', 'EXECUTE') AS staff_guard,
+       has_function_privilege($1, 'tenant_staff_read_allowed(text,bigint)', 'EXECUTE') AS staff_read,
        has_function_privilege($2, 'staff_context_selection(text,bigint,bigint)', 'EXECUTE') AS tenant_selection,
-       has_function_privilege($2, 'tenant_assert_staff_session(text)', 'EXECUTE') AS tenant_guard`,
+       has_function_privilege($2, 'tenant_assert_staff_session(text)', 'EXECUTE') AS tenant_guard,
+       has_function_privilege($2, 'tenant_staff_read_allowed(text,bigint)', 'EXECUTE') AS tenant_read`,
       [role, (await f.pool.query("SELECT current_user AS name")).rows[0].name],
     );
     expect(grants).toEqual({
       staff_selection: true,
       staff_guard: false,
+      staff_read: false,
       tenant_selection: false,
       tenant_guard: true,
+      tenant_read: true,
     });
   });
 
@@ -186,7 +467,10 @@ describe("authenticated tenant and location context", () => {
       .filter((name) => name.endsWith(".js"))
       .map((name) => join(directory, name));
     const prior = migrations.filter(
-      (path) => !path.endsWith("1800000000013-StaffContext.js"),
+      (path) =>
+        !path.endsWith("1800000000013-StaffContext.js") &&
+        !path.endsWith("1800000000014-StaffContextRead.js") &&
+        !path.endsWith("1800000000015-TenantUserAdministration.js"),
     );
     const source = (files: string[]) =>
       new DataSource({
@@ -213,7 +497,11 @@ describe("authenticated tenant and location context", () => {
       await db.initialize();
       expect(
         (await db.runMigrations()).map((migration) => migration.name),
-      ).toEqual(["StaffContext1800000000013"]);
+      ).toEqual([
+        "StaffContext1800000000013",
+        "StaffContextRead1800000000014",
+        "TenantUserAdministration1800000000015",
+      ]);
       expect(await db.runMigrations()).toEqual([]);
     } finally {
       if (db?.isInitialized) await db.destroy();
@@ -294,6 +582,15 @@ describe("authenticated tenant and location context", () => {
     expect(doc.paths["/api/v1/staff/context/selection"].post.security).toEqual([
       { staffAccess: [] },
     ]);
+    for (const [path, method] of [
+      ["/api/v1/staff/users", "get"],
+      ["/api/v1/staff/users", "post"],
+      ["/api/v1/staff/users/{id}", "get"],
+      ["/api/v1/staff/users/{id}", "patch"],
+      ["/api/v1/staff/users/{id}/credentials", "post"],
+      ["/api/v1/staff/users/{id}/assignments/{kind}/{targetId}", "put"],
+    ])
+      expect(doc.paths[path][method].security).toEqual([{ staffAccess: [] }]);
   });
 
   it("permits an assigned-location write and denies another location", async () => {
@@ -492,5 +789,57 @@ describe("authenticated tenant and location context", () => {
     await expect(
       context.resolve(session.accessToken, f.a.id, f.a.otherLocation),
     ).rejects.toThrow();
+  });
+
+  it("preserves an administrator when concurrent removals race", async () => {
+    const session = await signIn();
+    const headers = {
+      Authorization: `Bearer ${session.accessToken}`,
+      "X-Tenant-Id": f.a.id,
+      "X-Location-Id": f.a.location,
+    };
+    const created = await request(app.getHttpServer())
+      .post("/api/v1/staff/users")
+      .set(headers)
+      .send({ login: "second-admin", displayName: "Second admin" })
+      .expect(200);
+    const role = (
+      await f.owner.query(
+        "SELECT id FROM tenant_role WHERE tenant_id=$1 AND protected_admin",
+        [f.a.id],
+      )
+    )[0].id;
+    const first = (
+      await f.owner.query(
+        "SELECT m.id,m.version FROM tenant_membership m JOIN actor a ON a.app_user_id=m.user_id WHERE a.id=$1 AND m.tenant_id=$2",
+        [f.a.actor, f.a.id],
+      )
+    )[0];
+    await request(app.getHttpServer())
+      .put(`/api/v1/staff/users/${created.body.id}/assignments/role/${role}`)
+      .set(headers)
+      .send({ version: "1", granted: true })
+      .expect(200);
+    const [a, b] = await Promise.all([
+      request(app.getHttpServer())
+        .put(`/api/v1/staff/users/${first.id}/assignments/role/${role}`)
+        .set(headers)
+        .send({ version: first.version, granted: false }),
+      request(app.getHttpServer())
+        .put(`/api/v1/staff/users/${created.body.id}/assignments/role/${role}`)
+        .set(headers)
+        .send({ version: "2", granted: false }),
+    ]);
+    expect(
+      [a.status, b.status].filter((status) => status === 200),
+    ).toHaveLength(1);
+    expect(
+      [a.status, b.status].every((status) => [200, 403, 409].includes(status)),
+    ).toBe(true);
+    const [result] = await f.owner.query(
+      "SELECT count(*)::int AS count FROM membership_role g JOIN tenant_membership m ON m.id=g.membership_id AND m.tenant_id=g.tenant_id JOIN app_user u ON u.id=m.user_id WHERE g.tenant_id=$1 AND g.role_id=$2 AND g.deleted_at IS NULL AND m.status='active' AND u.status='active'",
+      [f.a.id, role],
+    );
+    expect(result.count).toBe(1);
   });
 });
