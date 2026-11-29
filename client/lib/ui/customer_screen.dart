@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../ui_service/customer_controller.dart';
 import 'shell.dart';
+import 'business_copy.dart';
 
 class CustomerScreen extends StatefulWidget {
   const CustomerScreen({super.key, required this.controller});
@@ -114,7 +115,12 @@ class _CustomerScreenState extends State<CustomerScreen> {
                     (contactName.text.trim().isEmpty ||
                         contactPhone.text.trim().isEmpty))))) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Complete the required fields')),
+        SnackBar(
+          content: Semantics(
+            liveRegion: true,
+            child: Text(customerCopy(context, CustomerCopy.requiredFields)),
+          ),
+        ),
       );
       return;
     }
@@ -154,25 +160,31 @@ class _CustomerScreenState extends State<CustomerScreen> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, refresh) => AlertDialog(
-          title: const Text('Contact'),
+          title: Text(customerCopy(context, CustomerCopy.contact)),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
                   controller: name,
-                  decoration: const InputDecoration(labelText: 'Name *'),
+                  decoration: InputDecoration(
+                      labelText:
+                          customerCopy(context, CustomerCopy.nameRequired)),
                 ),
                 TextField(
                   controller: number,
-                  decoration: const InputDecoration(labelText: 'Phone *'),
+                  decoration: InputDecoration(
+                      labelText:
+                          customerCopy(context, CustomerCopy.phoneRequired)),
                 ),
                 TextField(
                   controller: mail,
-                  decoration: const InputDecoration(labelText: 'Email'),
+                  decoration: InputDecoration(
+                      labelText: customerCopy(context, CustomerCopy.email)),
                 ),
                 CheckboxListTile(
-                  title: const Text('Primary contact'),
+                  title:
+                      Text(customerCopy(context, CustomerCopy.primaryContact)),
                   value: primary,
                   onChanged: (value) => refresh(() => primary = value ?? false),
                 ),
@@ -182,7 +194,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
+              child: Text(customerCopy(context, CustomerCopy.cancel)),
             ),
             TextButton(
               onPressed: () {
@@ -196,7 +208,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
                   });
                 }
               },
-              child: const Text('Save'),
+              child: Text(customerCopy(context, CustomerCopy.save)),
             ),
           ],
         ),
@@ -223,7 +235,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
           final selected = c.selected;
           return Scaffold(
             appBar: AppBar(
-              title: const Text('Customers'),
+              title: Text(customerCopy(context, CustomerCopy.customers)),
               bottom: PreferredSize(
                 preferredSize: Size.fromHeight(
                     MediaQuery.textScalerOf(context).scale(20) * 2 + 8),
@@ -247,22 +259,40 @@ class _CustomerScreenState extends State<CustomerScreen> {
               children: [
                 if (c.busy) const LinearProgressIndicator(),
                 if (c.error != null)
-                  Text(c.error!, style: const TextStyle(color: Colors.red)),
+                  Semantics(
+                      liveRegion: true,
+                      child: Text(
+                          customerCopy(
+                              context,
+                              switch (c.error!) {
+                                CustomerError.contextRequired =>
+                                  CustomerCopy.contextRequired,
+                                CustomerError.forbidden =>
+                                  CustomerCopy.forbidden,
+                                CustomerError.conflict => CustomerCopy.conflict,
+                                CustomerError.sessionExpired =>
+                                  CustomerCopy.sessionExpired,
+                                CustomerError.unavailable =>
+                                  CustomerCopy.unavailable
+                              }),
+                          style: const TextStyle(color: Colors.red))),
                 if (page == 'list') ...[
                   TextField(
                     controller: search,
-                    decoration: const InputDecoration(
-                      labelText: 'Search name or phone',
+                    decoration: InputDecoration(
+                      labelText:
+                          customerCopy(context, CustomerCopy.searchNamePhone),
                     ),
                     onSubmitted: c.search,
                   ),
                   TextButton(
                     onPressed: () => c.search(search.text),
-                    child: const Text('Search'),
+                    child: Text(customerCopy(context, CustomerCopy.search)),
                   ),
                   TextButton(
                     onPressed: () => form(),
-                    child: const Text('New customer'),
+                    child:
+                        Text(customerCopy(context, CustomerCopy.newCustomer)),
                   ),
                   for (final customer in c.items)
                     ListTile(
@@ -270,17 +300,23 @@ class _CustomerScreenState extends State<CustomerScreen> {
                       subtitle: Text(customer.phone ?? ''),
                       onTap: () => open(customer.id),
                     ),
-                  Row(children: [
-                    TextButton(
-                        onPressed:
-                            c.busy || c.offset == 0 ? null : c.previousPage,
-                        child: const Text('Previous')),
-                    Text('Page ${c.offset ~/ 25 + 1}'),
-                    TextButton(
-                        onPressed:
-                            c.busy || c.items.length < 25 ? null : c.nextPage,
-                        child: const Text('Next')),
-                  ]),
+                  Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        TextButton(
+                            onPressed:
+                                c.busy || c.offset == 0 ? null : c.previousPage,
+                            child: Text(
+                                customerCopy(context, CustomerCopy.previous))),
+                        Text(
+                            '${customerCopy(context, CustomerCopy.page)} ${c.offset ~/ 25 + 1}'),
+                        TextButton(
+                            onPressed: c.busy || c.items.length < 25
+                                ? null
+                                : c.nextPage,
+                            child:
+                                Text(customerCopy(context, CustomerCopy.next))),
+                      ]),
                 ] else if (page == 'detail' && selected != null) ...[
                   Text(
                     selected.name,
@@ -290,93 +326,120 @@ class _CustomerScreenState extends State<CustomerScreen> {
                   Text(selected.email ?? ''),
                   TextButton(
                     onPressed: () => form(edit: true),
-                    child: const Text('Edit customer'),
+                    child:
+                        Text(customerCopy(context, CustomerCopy.editCustomer)),
                   ),
-                  const Text('Contacts'),
+                  Text(customerCopy(context, CustomerCopy.contacts)),
                   for (var i = 0; i < selected.contacts.length; i++)
                     ListTile(
                       title: Text(selected.contacts[i].fullName),
                       subtitle: Text(
-                        '${selected.contacts[i].phone}${selected.contacts[i].isPrimary ? ' · Primary' : ''}',
+                        '${selected.contacts[i].phone}${selected.contacts[i].isPrimary ? ' · ${customerCopy(context, CustomerCopy.primary)}' : ''}',
                       ),
                       onTap: () => contactDialog(index: i),
                     ),
                   TextButton(
                     onPressed: () => contactDialog(),
-                    child: const Text('Add contact'),
+                    child: Text(customerCopy(context, CustomerCopy.addContact)),
                   ),
                 ] else if (page == 'form') ...[
-                  DropdownButton<String>(
-                    value: status,
-                    items: const [
-                      DropdownMenuItem(value: 'active', child: Text('Active')),
-                      DropdownMenuItem(
-                          value: 'inactive', child: Text('Inactive')),
-                    ],
-                    onChanged: (value) => setState(() => status = value!),
+                  Semantics(
+                    label: customerCopy(context, CustomerCopy.customerStatus),
+                    child: DropdownButton<String>(
+                      value: status,
+                      items: [
+                        DropdownMenuItem(
+                            value: 'active',
+                            child: Text(businessStatus(context, 'active'))),
+                        DropdownMenuItem(
+                            value: 'inactive',
+                            child: Text(businessStatus(context, 'inactive'))),
+                      ],
+                      onChanged: (value) => setState(() => status = value!),
+                    ),
                   ),
-                  DropdownButton<String>(
-                    value: kind,
-                    items: const [
-                      DropdownMenuItem(value: 'person', child: Text('Person')),
-                      DropdownMenuItem(
-                        value: 'organization',
-                        child: Text('Organization'),
-                      ),
-                    ],
-                    onChanged: (value) => setState(() => kind = value!),
+                  Semantics(
+                    label: customerCopy(context, CustomerCopy.customerType),
+                    child: DropdownButton<String>(
+                      value: kind,
+                      items: [
+                        DropdownMenuItem(
+                          value: 'person',
+                          child:
+                              Text(customerCopy(context, CustomerCopy.person)),
+                        ),
+                        DropdownMenuItem(
+                          value: 'organization',
+                          child: Text(
+                              customerCopy(context, CustomerCopy.organization)),
+                        ),
+                      ],
+                      onChanged: (value) => setState(() => kind = value!),
+                    ),
                   ),
                   if (kind == 'person') ...[
                     TextField(
                       controller: first,
-                      decoration:
-                          const InputDecoration(labelText: 'First name *'),
+                      decoration: InputDecoration(
+                          labelText: customerCopy(
+                              context, CustomerCopy.firstNameRequired)),
                     ),
                     TextField(
                       controller: last,
-                      decoration:
-                          const InputDecoration(labelText: 'Last name *'),
+                      decoration: InputDecoration(
+                          labelText: customerCopy(
+                              context, CustomerCopy.lastNameRequired)),
                     ),
                   ] else
                     TextField(
                       controller: organization,
-                      decoration: const InputDecoration(
-                        labelText: 'Organization name *',
+                      decoration: InputDecoration(
+                        labelText: customerCopy(
+                            context, CustomerCopy.organizationNameRequired),
                       ),
                     ),
                   TextField(
                     controller: phone,
                     decoration: InputDecoration(
-                      labelText: kind == 'person' ? 'Phone *' : 'Phone',
+                      labelText: customerCopy(
+                          context,
+                          kind == 'person'
+                              ? CustomerCopy.phoneRequired
+                              : CustomerCopy.phone),
                     ),
                   ),
                   TextField(
                     controller: email,
-                    decoration: const InputDecoration(labelText: 'Email'),
+                    decoration: InputDecoration(
+                        labelText: customerCopy(context, CustomerCopy.email)),
                   ),
                   TextField(
                     controller: nationalId,
-                    decoration: const InputDecoration(
-                      labelText: 'National ID (optional)',
+                    decoration: InputDecoration(
+                      labelText: customerCopy(
+                          context, CustomerCopy.nationalIdOptional),
                     ),
                   ),
                   TextField(
                     controller: taxId,
-                    decoration: const InputDecoration(
-                      labelText: 'Tax ID (optional)',
+                    decoration: InputDecoration(
+                      labelText:
+                          customerCopy(context, CustomerCopy.taxIdOptional),
                     ),
                   ),
                   if (kind == 'organization' && !editing) ...[
                     TextField(
                       controller: contactName,
-                      decoration: const InputDecoration(
-                        labelText: 'Primary contact name *',
+                      decoration: InputDecoration(
+                        labelText: customerCopy(
+                            context, CustomerCopy.primaryNameRequired),
                       ),
                     ),
                     TextField(
                       controller: contactPhone,
-                      decoration: const InputDecoration(
-                        labelText: 'Primary contact phone *',
+                      decoration: InputDecoration(
+                        labelText: customerCopy(
+                            context, CustomerCopy.primaryPhoneRequired),
                       ),
                     ),
                   ],
@@ -384,10 +447,11 @@ class _CustomerScreenState extends State<CustomerScreen> {
                     onPressed: () => c.findSuggestions(
                       kind == 'person' ? phone.text : organization.text,
                     ),
-                    child: const Text('Check possible matches'),
+                    child:
+                        Text(customerCopy(context, CustomerCopy.checkMatches)),
                   ),
                   if (c.suggestions.isNotEmpty)
-                    const Text('Possible matches — no records are merged'),
+                    Text(customerCopy(context, CustomerCopy.possibleMatches)),
                   for (final match in c.suggestions)
                     ListTile(
                       title: Text(match.name),
@@ -396,7 +460,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
                     ),
                   TextButton(
                     onPressed: c.busy ? null : save,
-                    child: const Text('Save'),
+                    child: Text(customerCopy(context, CustomerCopy.save)),
                   ),
                 ],
               ],

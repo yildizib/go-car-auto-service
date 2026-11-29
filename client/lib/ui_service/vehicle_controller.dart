@@ -4,6 +4,16 @@ import '../service/customer_service.dart';
 import '../service/vehicle_service.dart';
 import 'staff_context_controller.dart';
 
+enum VehicleError {
+  contextRequired,
+  forbidden,
+  conflict,
+  sessionExpired,
+  unavailable,
+  customerForbidden,
+  customersUnavailable,
+}
+
 class VehicleController extends ChangeNotifier {
   VehicleController(this._service, this._customers, this._context) {
     _context.addListener(_contextChanged);
@@ -12,7 +22,7 @@ class VehicleController extends ChangeNotifier {
   final CustomerService _customers;
   final StaffContextController _context;
   bool busy = false;
-  String? error;
+  VehicleError? error;
   List<Vehicle> items = [], matches = [];
   List<Customer> customers = [];
   Vehicle? selected;
@@ -67,7 +77,7 @@ class VehicleController extends ChangeNotifier {
       {String? conflictId}) async {
     final selection = _context.selection;
     if (selection == null) {
-      error = 'Select a tenant and location';
+      error = VehicleError.contextRequired;
       notifyListeners();
       return false;
     }
@@ -89,23 +99,22 @@ class VehicleController extends ChangeNotifier {
         reloadId = conflictId;
       }
       error = switch (e.statusCode) {
-        403 => 'Access forbidden',
-        409 =>
-          'Conflict: the record may have changed, the VIN may be in use, or delivery may lock changes. Reload and try again.',
-        401 => 'Session expired',
-        _ => 'Unable to save or load vehicle',
+        403 => VehicleError.forbidden,
+        409 => VehicleError.conflict,
+        401 => VehicleError.sessionExpired,
+        _ => VehicleError.unavailable,
       };
     } on CustomerException catch (e) {
       if (generation != _generation) return false;
       if (e.statusCode == 401 || e.statusCode == 403) _clearProtected();
       error = switch (e.statusCode) {
-        401 => 'Session expired',
-        403 => 'Customer access forbidden',
-        _ => 'Unable to load customers',
+        401 => VehicleError.sessionExpired,
+        403 => VehicleError.customerForbidden,
+        _ => VehicleError.customersUnavailable,
       };
     } catch (_) {
       if (generation != _generation) return false;
-      error = 'Unable to save or load vehicle';
+      error = VehicleError.unavailable;
     } finally {
       if (generation == _generation) {
         busy = false;

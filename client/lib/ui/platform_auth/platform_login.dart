@@ -1,45 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../ui_service/platform_auth_controller.dart';
-
-const _copy = {
-  'en': [
-    'Platform administration',
-    'Platform session ready.',
-    'Authentication code',
-    'Verify',
-    'The code was invalid or the challenge expired.',
-    'Try again',
-    'Unable to sign in.',
-    'Login',
-    'Password',
-    'Continue'
-  ],
-  'tr': [
-    'Platform yönetimi',
-    'Platform oturumu hazır.',
-    'Doğrulama kodu',
-    'Doğrula',
-    'Kod geçersiz veya doğrulama süresi doldu.',
-    'Tekrar dene',
-    'Giriş yapılamadı.',
-    'Kullanıcı adı',
-    'Parola',
-    'Devam et'
-  ],
-  'es': [
-    'Administración de la plataforma',
-    'Sesión de plataforma lista.',
-    'Código de autenticación',
-    'Verificar',
-    'El código no es válido o la verificación ha caducado.',
-    'Intentar de nuevo',
-    'No se pudo iniciar sesión.',
-    'Usuario',
-    'Contraseña',
-    'Continuar'
-  ],
-};
+import '../localized_copy.dart';
 
 class PlatformLogin extends StatefulWidget {
   const PlatformLogin({super.key, required this.controller});
@@ -62,51 +24,57 @@ class _PlatformLoginState extends State<PlatformLogin> {
 
   @override
   Widget build(BuildContext context) {
-    final text =
-        _copy[Localizations.localeOf(context).languageCode] ?? _copy['en']!;
     return ListenableBuilder(
       listenable: widget.controller,
       builder: (context, _) => Scaffold(
-        appBar: AppBar(title: Text(text[0])),
+        appBar: AppBar(title: Text(copy(context, Copy.platformAdmin))),
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
-            child: Padding(
+            child: SingleChildScrollView(
+                child: Padding(
               padding: const EdgeInsets.all(24),
               child: switch (widget.controller.state) {
                 PlatformAuthState.loading => const CircularProgressIndicator(),
-                PlatformAuthState.authenticated => Text(text[1]),
+                PlatformAuthState.authenticated =>
+                  Text(copy(context, Copy.platformReady)),
                 PlatformAuthState.challenge => Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       TextField(
                         controller: code,
+                        textInputAction: TextInputAction.done,
                         keyboardType: TextInputType.number,
-                        decoration: InputDecoration(labelText: text[2]),
+                        decoration: InputDecoration(
+                            labelText: copy(context, Copy.authCode)),
                       ),
                       ElevatedButton(
                         onPressed: () => widget.controller.verify(code.text),
-                        child: Text(text[3]),
+                        child: Text(copy(context, Copy.verify)),
                       ),
                     ],
                   ),
                 PlatformAuthState.expiredOrRevoked => Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(text[4]),
+                      Semantics(
+                          liveRegion: true,
+                          child: Text(copy(context, Copy.challengeExpired))),
                       TextButton(
                         onPressed: widget.controller.retry,
-                        child: Text(text[5]),
+                        child: Text(copy(context, Copy.tryAgain)),
                       ),
                     ],
                   ),
                 PlatformAuthState.failure => Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(text[6]),
+                      Semantics(
+                          liveRegion: true,
+                          child: Text(copy(context, Copy.unableToSignIn))),
                       TextButton(
                         onPressed: widget.controller.retry,
-                        child: Text(text[5]),
+                        child: Text(copy(context, Copy.tryAgain)),
                       ),
                     ],
                   ),
@@ -115,12 +83,16 @@ class _PlatformLoginState extends State<PlatformLogin> {
                     children: [
                       TextField(
                         controller: login,
-                        decoration: InputDecoration(labelText: text[7]),
+                        textInputAction: TextInputAction.next,
+                        decoration: InputDecoration(
+                            labelText: copy(context, Copy.login)),
                       ),
                       TextField(
                         controller: password,
+                        textInputAction: TextInputAction.done,
                         obscureText: true,
-                        decoration: InputDecoration(labelText: text[8]),
+                        decoration: InputDecoration(
+                            labelText: copy(context, Copy.password)),
                       ),
                       ElevatedButton(
                         onPressed: () {
@@ -128,12 +100,12 @@ class _PlatformLoginState extends State<PlatformLogin> {
                           password.clear();
                           widget.controller.begin(login.text, secret);
                         },
-                        child: Text(text[9]),
+                        child: Text(copy(context, Copy.continueLabel)),
                       ),
                     ],
                   ),
               },
-            ),
+            )),
           ),
         ),
       ),

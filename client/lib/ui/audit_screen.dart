@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../ui_service/audit_controller.dart';
 import '../ui_service/shell_controller.dart';
+import 'audit_copy.dart';
 import 'shell.dart';
 
 class AuditScreen extends StatefulWidget {
@@ -23,25 +24,25 @@ class AuditScreen extends StatefulWidget {
 }
 
 class _AuditScreenState extends State<AuditScreen> {
-  static const fields = {
-    'actorId': 'Actor ID',
-    'from': 'From (ISO offset)',
-    'to': 'To (ISO offset)',
-    'locationId': 'Location ID',
-    'subjectType': 'Subject type',
-    'subjectId': 'Subject ID',
-    'action': 'Action',
-    'reason': 'Reason',
-    'before': 'Before (status or name)',
-    'after': 'After (status or name)',
-    'requestId': 'Request ID',
-  };
+  static const fields = [
+    'actorId',
+    'from',
+    'to',
+    'locationId',
+    'subjectType',
+    'subjectId',
+    'action',
+    'reason',
+    'before',
+    'after',
+    'requestId',
+  ];
   final inputs = <String, TextEditingController>{};
   late int contextRevision;
   @override
   void initState() {
     super.initState();
-    for (final key in fields.keys) {
+    for (final key in fields) {
       inputs[key] = TextEditingController(text: widget.controller.filters[key]);
     }
     contextRevision = widget.controller.contextRevision;
@@ -84,6 +85,18 @@ class _AuditScreenState extends State<AuditScreen> {
     return time == null ? '—' : time.toLocal().toString();
   }
 
+  String displayValue(BuildContext context, MapEntry<String, Object?> entry) {
+    final value = entry.value;
+    return switch (entry.key) {
+      'createdAt' => displayTime(value),
+      'action' => auditAction(context, value),
+      'subjectType' => auditSubject(context, value),
+      _ => value is Map || value is List
+          ? jsonEncode(value)
+          : value?.toString() ?? '—',
+    };
+  }
+
   @override
   Widget build(BuildContext context) => Shell(
         controller: widget.shell,
@@ -96,24 +109,26 @@ class _AuditScreenState extends State<AuditScreen> {
             return ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                const Text('Audit inspection', style: TextStyle(fontSize: 22)),
+                Text(auditLabel(context, 'title'),
+                    style: const TextStyle(fontSize: 22)),
                 if (c.detail != null) ...[
                   TextButton(
                     onPressed: () => c.list(page: c.offset),
-                    child: const Text('Back to audit list'),
+                    child: Text(auditLabel(context, 'back')),
                   ),
                   for (final entry in c.detail!.entries)
                     SelectableText(
-                      '${entry.key}: ${entry.key == 'createdAt' ? displayTime(entry.value) : entry.value is Map || entry.value is List ? jsonEncode(entry.value) : entry.value ?? '—'}',
+                      '${auditLabel(context, entry.key)}: ${displayValue(context, entry)}',
                     ),
                 ] else ...[
                   ExpansionTile(
-                    title: const Text('Filters'),
+                    title: Text(auditLabel(context, 'filters')),
                     children: [
-                      for (final entry in fields.entries)
+                      for (final key in fields)
                         TextField(
-                          controller: inputs[entry.key],
-                          decoration: InputDecoration(labelText: entry.value),
+                          controller: inputs[key],
+                          decoration: InputDecoration(
+                              labelText: auditLabel(context, key)),
                         ),
                       TextButton(
                         onPressed: () {
@@ -124,29 +139,29 @@ class _AuditScreenState extends State<AuditScreen> {
                           }
                           c.list(query: query);
                         },
-                        child: const Text('Apply filters'),
+                        child: Text(auditLabel(context, 'apply')),
                       ),
                     ],
                   ),
                   if (!c.loading && c.error == null && c.items.isEmpty)
-                    const Text('No audit events.'),
+                    Text(auditLabel(context, 'empty')),
                   for (final item in c.items)
                     ListTile(
                       title: Text(
-                        '${item['action']} — ${item['subjectType']} #${item['subjectId']}',
+                        '${auditAction(context, item['action'])} — ${auditSubject(context, item['subjectType'])} #${item['subjectId']}',
                       ),
                       subtitle: Text(
                         '${item['actorName']} · ${displayTime(item['createdAt'])}',
                       ),
                       onTap: () => c.show('${item['id']}'),
                     ),
-                  Row(
+                  Wrap(
                     children: [
                       TextButton(
                         onPressed: c.loading || c.offset == 0
                             ? null
                             : () => c.list(page: c.offset - 25),
-                        child: const Text('Previous'),
+                        child: Text(auditLabel(context, 'previous')),
                       ),
                       TextButton(
                         onPressed: c.loading ||
@@ -154,13 +169,16 @@ class _AuditScreenState extends State<AuditScreen> {
                                 c.offset >= 1000000
                             ? null
                             : () => c.list(page: c.offset + 25),
-                        child: const Text('Next'),
+                        child: Text(auditLabel(context, 'next')),
                       ),
                     ],
                   ),
                 ],
                 if (c.loading) const Center(child: CircularProgressIndicator()),
-                if (c.error != null) Text(c.error!),
+                if (c.error != null)
+                  Semantics(
+                      liveRegion: true,
+                      child: Text(auditError(context, c.error!))),
               ],
             );
           },

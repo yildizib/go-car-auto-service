@@ -18,6 +18,8 @@ import 'package:go_electric_client/ui_service/shell_controller.dart';
 import 'package:go_electric_client/ui_service/staff_auth_controller.dart';
 import 'package:go_electric_client/ui_service/staff_context_controller.dart';
 import 'package:go_electric_client/ui_service/tenant_administration_controller.dart';
+import 'package:go_electric_client/ui/tenant_users_screen.dart';
+import 'tenant_users_test.dart' as users_fixture;
 
 class _Session implements SessionFacade {
   @override
@@ -132,6 +134,74 @@ class _Harness {
 }
 
 void main() {
+  for (final entry in {
+    'en': [
+      'Roles',
+      'Customer — Read',
+      'Tenant users',
+      'Edit membership',
+      'Enter a valid login and display name.'
+    ],
+    'tr': [
+      'Roller',
+      'Müşteri — Görüntüle',
+      'İşletme kullanıcıları',
+      'Üyeliği düzenle',
+      'Geçerli bir kullanıcı adı ve görünen ad girin.'
+    ],
+    'es': [
+      'Roles',
+      'Cliente — Consultar',
+      'Usuarios de la empresa',
+      'Editar membresía',
+      'Introduzca un usuario y nombre visible válidos.'
+    ],
+  }.entries) {
+    testWidgets('administration and users in ${entry.key} at narrow size',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      Widget app(Widget child) => MaterialApp(
+            locale: Locale(entry.key),
+            supportedLocales: const [Locale('en'), Locale('tr'), Locale('es')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            home: child,
+          );
+      final h = _Harness();
+      await tester.pumpWidget(
+          app(TenantRolesScreen(controller: h.controller, shell: h.shell)));
+      await tester.pumpAndSettle();
+      expect(find.text(entry.value[0]), findsOneWidget);
+      await tester.tap(find.text('Mechanic'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('customer.read'), 150,
+          scrollable: find.byType(Scrollable).first);
+      expect(find.text('customer.read'), findsOneWidget);
+      expect(find.text(entry.value[1]), findsOneWidget);
+      expect(find.text('Mechanic'), findsWidgets);
+      final u = users_fixture.UsersHarness();
+      await tester.pumpWidget(app(TenantUsersScreen(controller: u.controller)));
+      await tester.pumpAndSettle();
+      expect(find.text(entry.value[2]), findsOneWidget);
+      await tester.tap(find.text('Reader'));
+      await tester.pumpAndSettle();
+      expect(find.text(entry.value[3]), findsOneWidget);
+      expect(find.text('Chief'), findsOneWidget);
+      Navigator.of(tester.element(find.byType(AlertDialog))).pop();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.person_add));
+      await tester.pumpAndSettle();
+      await u.controller.create('', '');
+      await tester.pump();
+      expect(find.text(entry.value[4]), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      u.controller.dispose();
+      h.dispose();
+    });
+  }
   testWidgets('role matrix writes a versioned grant and protects admin',
       (tester) async {
     final h = _Harness();

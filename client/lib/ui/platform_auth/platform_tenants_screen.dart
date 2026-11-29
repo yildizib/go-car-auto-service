@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../ui_service/platform_tenants_controller.dart';
+import '../localized_copy.dart';
 
 final platformTenantsRouteObserver = RouteObserver<ModalRoute<void>>();
 
@@ -67,85 +68,90 @@ class _PlatformTenantsScreenState extends State<PlatformTenantsScreen>
           return ListView(
             padding: const EdgeInsets.all(24),
             children: [
-              const Text('Tenants', style: TextStyle(fontSize: 24)),
+              Text(copy(context, Copy.tenants),
+                  style: const TextStyle(fontSize: 24)),
               if (widget.showSupport)
                 TextButton(
                     onPressed: () =>
                         Navigator.pushNamed(context, '/platform/support'),
-                    child: const Text('Support sessions')),
+                    child: Text(copy(context, Copy.supportSessions))),
               if (c.loading) const LinearProgressIndicator(),
-              if (c.error != null) Text(c.error!),
+              if (c.error != null)
+                Semantics(
+                    liveRegion: true,
+                    child: Text(platformErrorCopy(context, c.error!))),
               TextButton(
                 onPressed: c.loading ? null : () => c.load(),
-                child: const Text('Refresh'),
+                child: Text(copy(context, Copy.refresh)),
               ),
-              Row(children: [
+              Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
                 TextButton(
                   onPressed: c.loading || c.offset == 0
                       ? null
                       : () => c.load(c.offset - 25),
-                  child: const Text('Previous'),
+                  child: Text(copy(context, Copy.previous)),
                 ),
-                Text('Page ${c.offset ~/ 25 + 1}'),
+                Text('${copy(context, Copy.page)} ${c.offset ~/ 25 + 1}'),
                 TextButton(
                   onPressed:
                       c.loading || c.items.length < 25 || c.offset >= 1000000
                           ? null
                           : () => c.load(c.offset + 25),
-                  child: const Text('Next'),
+                  child: Text(copy(context, Copy.next)),
                 ),
               ]),
               for (final tenant in c.items)
                 ListTile(
                   title: Text(tenant.name),
-                  subtitle: Text(tenant.status),
+                  subtitle: Text(statusCopy(context, tenant.status)),
                   onTap: c.loading ? null : () => c.detail(tenant.id),
                 ),
               if (c.selected != null)
                 Text(
-                    'Selected: ${c.selected!.name} (${c.selected!.id})\nStatus: ${c.selected!.status}\nDefault locale: ${c.selected!.locale}'),
+                    '${copy(context, Copy.selected)}: ${c.selected!.name} (${c.selected!.id})\n${copy(context, Copy.status)}: ${statusCopy(context, c.selected!.status)}\n${copy(context, Copy.defaultLocale)}: ${c.selected!.locale}'),
               if (c.temporaryPassword != null) ...[
-                const Text(
-                  'Transfer this temporary password securely. It will not be shown again.',
-                ),
+                Text(copy(context, Copy.temporaryHandoff)),
                 SelectableText(c.temporaryPassword!),
                 ElevatedButton(
                   onPressed: c.acknowledge,
-                  child: const Text('Handoff complete'),
+                  child: Text(copy(context, Copy.handoffComplete)),
                 ),
               ] else ...[
-                const Text('Provision tenant and first administrator'),
+                Text(copy(context, Copy.provisionTitle)),
                 TextField(
                   controller: name,
-                  decoration: const InputDecoration(labelText: 'Tenant name'),
+                  decoration: InputDecoration(
+                      labelText: copy(context, Copy.tenantName)),
                 ),
                 TextField(
                   controller: location,
-                  decoration:
-                      const InputDecoration(labelText: 'Initial location'),
+                  decoration: InputDecoration(
+                      labelText: copy(context, Copy.initialLocation)),
                 ),
                 TextField(
                   controller: login,
-                  decoration: const InputDecoration(
-                    labelText: 'Administrator login',
+                  decoration: InputDecoration(
+                    labelText: copy(context, Copy.adminLogin),
                   ),
                 ),
                 TextField(
                   controller: admin,
-                  decoration: const InputDecoration(
-                    labelText: 'Administrator name',
+                  decoration: InputDecoration(
+                    labelText: copy(context, Copy.adminName),
                   ),
                 ),
-                DropdownButton<String>(
-                  value: locale,
-                  items: const [
-                    DropdownMenuItem(value: 'en', child: Text('English')),
-                    DropdownMenuItem(value: 'tr', child: Text('Türkçe')),
-                    DropdownMenuItem(value: 'es', child: Text('Español')),
-                  ],
-                  onChanged: (value) =>
-                      setState(() => locale = value ?? locale),
-                ),
+                Semantics(
+                    label: copy(context, Copy.defaultLocale),
+                    child: DropdownButton<String>(
+                      value: locale,
+                      items: const [
+                        DropdownMenuItem(value: 'en', child: Text('English')),
+                        DropdownMenuItem(value: 'tr', child: Text('Türkçe')),
+                        DropdownMenuItem(value: 'es', child: Text('Español')),
+                      ],
+                      onChanged: (value) =>
+                          setState(() => locale = value ?? locale),
+                    )),
                 ElevatedButton(
                   onPressed: c.loading
                       ? null
@@ -156,7 +162,7 @@ class _PlatformTenantsScreenState extends State<PlatformTenantsScreen>
                             'adminName': admin.text,
                             'defaultLocale': locale,
                           }),
-                  child: const Text('Provision'),
+                  child: Text(copy(context, Copy.provision)),
                 ),
               ],
             ],
