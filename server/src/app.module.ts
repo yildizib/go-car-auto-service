@@ -20,6 +20,9 @@ import { ScopedCustomers } from "./adapters/persistence/customer/scoped-customer
 import { TemplateModule } from "./adapters/http/templates/module";
 import { TemplateService } from "./application/templates/service";
 import { ScopedTemplates } from "./adapters/persistence/templates/scoped-templates";
+import { TenantAdministrationModule } from "./adapters/http/tenant-administration/module";
+import { TenantAdministrationService } from "./application/tenant-administration/service";
+import { ScopedRolesLocations } from "./adapters/persistence/tenant-administration/scoped-roles-locations";
 
 export const SUPPORT_READ_PORT = Symbol("SUPPORT_READ_PORT");
 
@@ -55,6 +58,11 @@ export class AppModule {
           platform.trustedProxies,
         ),
         StaffContextModule.register(contextService),
+        TenantAdministrationModule.register(
+          new TenantAdministrationService(
+            new ScopedRolesLocations(contextService, sources.tenant),
+          ),
+        ),
         TemplateModule.register(
           new TemplateService(
             new ScopedTemplates(contextService, sources.tenant),

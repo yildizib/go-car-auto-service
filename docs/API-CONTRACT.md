@@ -14,7 +14,7 @@ The current and previous deployed client minor versions must remain supported wi
 
 Future owning issues define and add OpenAPI operations for:
 
-- Tenant location, role, and permission administration; platform tenant provisioning and support sessions are separate from the implemented platform authentication path.
+- Platform tenant provisioning and support sessions are separate from the implemented platform authentication path.
 - Vehicles, associations, and appointments.
 - Visits, handovers, operations, checklists, parts, and media.
 - Audit, timeline, trash, and the separate platform tenant/support path.
@@ -36,6 +36,29 @@ The `/api/v1/staff/users` routes require a staff bearer token, `X-Tenant-Id` and
 | `POST /{id}/credentials` | Issue a new temporary password to an eligible identity and revoke its existing sessions. |
 
 Edits, assignments and credential resets require the current membership `version` in the request body. The server generates temporary passwords valid for 24 hours; their plaintext is returned only in the creation or reset response and the first sign-in requires a password change. Creation only provisions new identities: an unavailable global login returns a generic conflict, without disclosing its owner or tenant. Enrollment of an existing identity into another tenant is outside this flow, and resetting credentials for an identity with another tenant membership is rejected. Membership status changes are tenant-scoped. Last-admin protection and grant audit history remain enforced by the database. Stale versions, unavailable credentials and last-admin violations return `409`.
+
+## Tenant role, location and settings administration
+
+All `/api/v1/staff/administration` operations require an active staff bearer token and verified tenant/location selection in `X-Tenant-Id` and `X-Location-Id`. Responses use `Cache-Control: no-store`. Each operation checks its permission inside the scoped transaction.
+
+| Method and relative path | Operation | Permission |
+| --- | --- | --- |
+| `GET /access` | Return the selected staff member's effective permission keys for refreshing navigation. | Verified selection |
+| `GET /roles` | List nondeleted tenant roles by ascending ID. | `role.manage` |
+| `GET /roles/catalog` | Return the fixed permission catalog keys. | `role.manage` |
+| `GET /roles/{id}` | Read role name, status, protected flag and version. | `role.manage` |
+| `GET /roles/{id}/permissions` | List active granted keys for a role. | `role.manage` |
+| `POST /roles` | Create an active nonprotected role from its name. | `role.manage` |
+| `PATCH /roles/{id}` | Change name and active/inactive status. | `role.manage` |
+| `PUT /roles/{id}/permissions/{key}` | Change a grant using `granted` and the current role version. | `role.manage` |
+| `GET /locations` | List tenant locations, including inactive locations, by ascending ID. | `location.manage` |
+| `GET /locations/{id}` | Read location name, status and version. | `location.manage` |
+| `POST /locations` | Create an active location from its name. | `location.manage` |
+| `PATCH /locations/{id}` | Change location name and active/inactive status. | `location.manage` |
+| `GET /settings` | Read tenant name, default locale, status and version. | `tenant.settings` |
+| `PATCH /settings` | Change tenant name and default locale (`tr`, `en`, `es`). | `tenant.settings` |
+
+List responses wrap records or permission keys in `items`. All updates and grant changes use a decimal-string `version` precondition. Protected Admin role changes and stale versions return `409`. Regranting a revoked permission retains its original tuple identity. Locations are deactivated, never trashed; inactive locations cannot be selected for staff work. Tenant status is read-only in this flow. Successful changes are audited in the same transaction. Clients refresh effective permission keys and revalidate selected context after administration changes; each subsequent request still independently verifies access.
 
 ## Customer records
 

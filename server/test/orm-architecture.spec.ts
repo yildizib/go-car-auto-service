@@ -60,6 +60,9 @@ function violations(name: string, source: string): string[] {
   const tenantUsers = normalized.endsWith(
     "/src/adapters/persistence/tenant-users/tenant-users.repository.ts",
   );
+  const tenantAdministration = normalized.endsWith(
+    "/src/adapters/persistence/tenant-administration/scoped-roles-locations.ts",
+  );
   const migration =
     normalized.endsWith("/src/adapters/persistence/data-source.ts") ||
     /\/src\/adapters\/persistence\/migrations\/[^/]+\.ts$/.test(normalized);
@@ -229,11 +232,18 @@ function violations(name: string, source: string): string[] {
                       "createTenantUserIdentity",
                       "resetTenantUserIdentity",
                     ]
-                  : permissionRepository || mediaCatalog
-                    ? ["getVerifiedRepository"]
-                    : name.endsWith(".repository.ts")
-                      ? ["getVerifiedRepository", "assertVerifiedManager"]
-                      : [];
+                  : tenantAdministration
+                    ? [
+                        "getVerifiedRepository",
+                        "readTenantSettings",
+                        "updateTenantSettings",
+                        "TenantSettingsRow",
+                      ]
+                    : permissionRepository || mediaCatalog
+                      ? ["getVerifiedRepository"]
+                      : name.endsWith(".repository.ts")
+                        ? ["getVerifiedRepository", "assertVerifiedManager"]
+                        : [];
         if (
           !bindings ||
           !ts.isNamedImports(bindings) ||

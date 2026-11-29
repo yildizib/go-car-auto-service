@@ -119,6 +119,8 @@ async function provision(): Promise<void> {
     for (const signature of [
       "tenant_create_user(text,text,timestamptz,text)",
       "tenant_reset_user_password(bigint,text,timestamptz)",
+      "tenant_settings_read()",
+      "tenant_settings_update(bigint,text,text)",
     ]) {
       const result = await db.query("SELECT to_regprocedure($1) AS fn", [
         `${schema}.${signature}`,

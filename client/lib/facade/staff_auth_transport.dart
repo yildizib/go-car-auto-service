@@ -157,6 +157,35 @@ class StaffHttpTransport implements StaffAuthTransport {
         body: body, bearer: bearer, tenantId: tenantId, locationId: locationId);
   }
 
+  Future<Map<String, Object?>> sendAdministration(
+    String method,
+    String path, {
+    required String bearer,
+    required String tenantId,
+    required String locationId,
+    Map<String, Object?>? body,
+  }) {
+    DecimalId(tenantId);
+    DecimalId(locationId);
+    const base = '/api/v1/staff/administration';
+    final allowed = switch (method) {
+      'GET' => RegExp(
+          '^$base/(?:access|roles(?:/catalog|/[1-9][0-9]*(?:/permissions)?)?|locations(?:/[1-9][0-9]*)?|settings)\$',
+        ).hasMatch(path),
+      'POST' => path == '$base/roles' || path == '$base/locations',
+      'PATCH' => RegExp(
+          '^$base/(?:(?:roles|locations)/[1-9][0-9]*|settings)\$',
+        ).hasMatch(path),
+      'PUT' => RegExp(
+          '^$base/roles/[1-9][0-9]*/permissions/[a-z]+(?:\\.[a-z_]+)+\$',
+        ).hasMatch(path),
+      _ => false,
+    };
+    if (!allowed) throw ArgumentError('Invalid API operation');
+    return _send(method, path,
+        body: body, bearer: bearer, tenantId: tenantId, locationId: locationId);
+  }
+
   Future<Map<String, Object?>> _send(
     String method,
     String path, {

@@ -5,16 +5,20 @@ import 'staff_auth_controller.dart';
 import 'staff_context_controller.dart';
 
 class TenantUsersControllerFactory {
-  const TenantUsersControllerFactory(this.service, this.context, this.auth);
+  const TenantUsersControllerFactory(this.service, this.context, this.auth,
+      {this.onAccessChanged});
   final TenantUsersService service;
   final StaffContextController context;
   final StaffAuthController auth;
+  final Future<void> Function()? onAccessChanged;
   TenantUsersController create() =>
-      TenantUsersController(service, context, auth);
+      TenantUsersController(service, context, auth,
+          onAccessChanged: onAccessChanged);
 }
 
 class TenantUsersController extends ChangeNotifier {
-  TenantUsersController(this._service, this._context, this._auth) {
+  TenantUsersController(this._service, this._context, this._auth,
+      {this.onAccessChanged}) {
     _selection = _context.selection;
     _context.addListener(_contextChanged);
     _auth.addListener(_authChanged);
@@ -22,6 +26,7 @@ class TenantUsersController extends ChangeNotifier {
   final TenantUsersService _service;
   final StaffContextController _context;
   final StaffAuthController _auth;
+  final Future<void> Function()? onAccessChanged;
   Object? _selection;
   int contextRevision = 0;
   bool _disposed = false;
@@ -229,6 +234,10 @@ class TenantUsersController extends ChangeNotifier {
             rethrow;
           }
           if (!valid()) return false;
+          if (onAccessChanged != null) {
+            await onAccessChanged!();
+            return true;
+          }
           // Disable further mutations until the new version has been read.
           detail = null;
           final updated =
@@ -261,6 +270,10 @@ class TenantUsersController extends ChangeNotifier {
             rethrow;
           }
           if (!valid()) return false;
+          if (onAccessChanged != null) {
+            await onAccessChanged!();
+            return true;
+          }
           detail = null;
           try {
             final result = await _service.list(tenant, location, offset);

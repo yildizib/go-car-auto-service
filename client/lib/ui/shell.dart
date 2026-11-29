@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../ui_service/shell_controller.dart';
+import '../ui_service/tenant_administration_controller.dart';
 
 class ActiveContextHeader extends StatelessWidget {
   const ActiveContextHeader(
@@ -29,6 +30,7 @@ class Shell extends StatelessWidget {
     this.onChangeLocation,
     this.onSignOut,
     this.showTemplates = false,
+    this.administration,
   });
   final ShellController controller;
   final Widget? content;
@@ -37,10 +39,14 @@ class Shell extends StatelessWidget {
   final VoidCallback? onChangeLocation;
   final VoidCallback? onSignOut;
   final bool showTemplates;
+  final TenantAdministrationController? administration;
+
+  bool _allows(String key) => administration?.allows(key) ?? true;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: controller,
+        listenable: Listenable.merge(
+            [controller, if (administration != null) administration!]),
         builder: (context, _) {
           final title =
               controller.isPlatform ? 'Platform administration' : 'Go Electric';
@@ -106,22 +112,51 @@ class Shell extends StatelessWidget {
                                 : 'Service workflows are not available yet.',
                           ),
                           if (!controller.isPlatform) ...[
-                            TextButton(
-                              onPressed: () =>
-                                  Navigator.pushNamed(context, '/users'),
-                              child: const Text('Tenant users'),
-                            ),
-                            TextButton(
-                              onPressed: () =>
-                                  Navigator.pushNamed(context, '/customers'),
-                              child: const Text('Customers'),
-                            ),
-                            if (showTemplates)
+                            if (_allows('user.manage'))
+                              TextButton(
+                                onPressed: () =>
+                                    Navigator.pushNamed(context, '/users'),
+                                child: const Text('Tenant users'),
+                              ),
+                            if (_allows('customer.read'))
+                              TextButton(
+                                onPressed: () =>
+                                    Navigator.pushNamed(context, '/customers'),
+                                child: const Text('Customers'),
+                              ),
+                            if (showTemplates && _allows('template.manage'))
                               TextButton(
                                 onPressed: () =>
                                     Navigator.pushNamed(context, '/templates'),
                                 child: const Text('Maintenance templates'),
                               ),
+                            if (administration != null) ...[
+                              if (administration!.loading)
+                                const LinearProgressIndicator(),
+                              if (administration!.error)
+                                TextButton(
+                                  onPressed: administration!.refreshAccess,
+                                  child: const Text('Retry permissions'),
+                                ),
+                              if (_allows('role.manage'))
+                                TextButton(
+                                  onPressed: () =>
+                                      Navigator.pushNamed(context, '/roles'),
+                                  child: const Text('Roles'),
+                                ),
+                              if (_allows('location.manage'))
+                                TextButton(
+                                  onPressed: () => Navigator.pushNamed(
+                                      context, '/locations'),
+                                  child: const Text('Locations'),
+                                ),
+                              if (_allows('tenant.settings'))
+                                TextButton(
+                                  onPressed: () =>
+                                      Navigator.pushNamed(context, '/settings'),
+                                  child: const Text('Tenant settings'),
+                                ),
+                            ],
                             TextButton(
                               onPressed: () => Navigator.pushNamed(
                                 context,
@@ -147,14 +182,15 @@ class Shell extends StatelessWidget {
                                 Expanded(
                                   child: Padding(
                                     padding: const EdgeInsets.all(24),
-                                    child: content,
+                                    child:
+                                        SingleChildScrollView(child: content),
                                   ),
                                 ),
                               ],
                             )
                           : Padding(
                               padding: const EdgeInsets.all(16),
-                              child: content,
+                              child: SingleChildScrollView(child: content),
                             );
                     },
                   ),
