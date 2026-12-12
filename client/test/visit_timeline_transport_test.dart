@@ -33,17 +33,18 @@ void main() {
                     }
                   ]
                 }
-              : {'items': []}),
+              : {'items': [], 'nextCursor': null}),
           200);
     }));
     final facade =
         VisitTimelineFacade(StaffAuthFacade(transport, Store()), transport);
     final service = VisitTimelineService(facade);
-    await service.list('1', '2', '9', from: '2026-01-01T00:00:00Z', offset: 25);
+    await service.list('1', '2', '9',
+        from: '2026-01-01T00:00:00Z', cursor: 'YWJj');
     await service.detail('1', '2', '9', id);
     expect(calls[0].url.path, '/api/v1/visits/9/timeline');
     expect(calls[0].url.queryParameters,
-        {'limit': '25', 'offset': '25', 'from': '2026-01-01T00:00:00Z'});
+        {'limit': '25', 'cursor': 'YWJj', 'from': '2026-01-01T00:00:00Z'});
     expect(calls[1].url.path, '/api/v1/visits/9/timeline/$id');
     expect(calls[0].headers['X-Tenant-Id'], '1');
     expect(calls[0].headers['X-Location-Id'], '2');

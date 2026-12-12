@@ -45,6 +45,24 @@ class TimelineSummary {
   final List<TimelineEventType> eventTypes;
 }
 
+class TimelinePage {
+  TimelinePage.fromJson(Map<String, Object?> json)
+      : items = (json['items'] as List)
+            .map((value) => TimelineSummary.fromJson(
+                Map<String, Object?>.from(value as Map)))
+            .toList(growable: false),
+        nextCursor = json['nextCursor'] as String? {
+    if (nextCursor != null &&
+        (nextCursor!.isEmpty ||
+            nextCursor!.length > 1024 ||
+            !RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(nextCursor!))) {
+      throw const FormatException('Invalid cursor');
+    }
+  }
+  final List<TimelineSummary> items;
+  final String? nextCursor;
+}
+
 class TimelineEvent extends TimelineEventType {
   TimelineEvent.fromJson(super.json)
       : id = DecimalId(json['id'] as String).value,

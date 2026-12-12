@@ -20,7 +20,7 @@ describe("visit timeline HTTP contract", () => {
     const module = await Test.createTestingModule({
       imports: [
         VisitTimelineModule.register({
-          list,
+          listWithCursor: list,
           detail,
         } as unknown as VisitTimelineService),
       ],
@@ -51,7 +51,8 @@ describe("visit timeline HTTP contract", () => {
         request: response.headers["x-request-id"],
       },
       "9",
-      { from: "2026-01-01T00:00:00.000Z", to: undefined, limit: 2, offset: 0 },
+      { from: "2026-01-01T00:00:00.000Z", to: undefined, limit: 2 },
+      undefined,
     );
     await get(`${path}/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa`).expect(200);
     expect(detail).toHaveBeenCalled();
@@ -75,5 +76,15 @@ describe("visit timeline HTTP contract", () => {
     expect(
       spec.body.paths["/api/v1/visits/{visitId}/timeline/{requestId}"].get,
     ).toBeDefined();
+    const operation = spec.body.paths["/api/v1/visits/{visitId}/timeline"].get;
+    const names = operation.parameters.map((p: { name: string }) => p.name);
+    expect(names).toContain("cursor");
+    expect(names).not.toContain("offset");
+    expect(operation.responses["200"].description).toContain("history.read");
+    expect(operation.responses["200"].description).toContain("visit.read");
+    expect(
+      spec.body.paths["/api/v1/visits/{visitId}/timeline/{requestId}"].get
+        .responses["200"].description,
+    ).toContain("history.read");
   });
 });

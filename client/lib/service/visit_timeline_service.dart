@@ -19,13 +19,13 @@ class VisitTimelineService {
     }
   }
 
-  Future<List<TimelineSummary>> list(
+  Future<TimelinePage> list(
     String tenant,
     String location,
     String visit, {
     String? from,
     String? to,
-    int offset = 0,
+    String? cursor,
   }) =>
       _run(
         () => _facade.list(
@@ -34,7 +34,7 @@ class VisitTimelineService {
           visit,
           from: from,
           to: to,
-          offset: offset,
+          cursor: cursor,
         ),
       );
   Future<TimelineDetail> detail(

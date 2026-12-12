@@ -54,11 +54,10 @@ class _VisitTimelineState extends State<VisitTimeline> {
   String text(String en, String tr, String es) => _text(context, en, tr, es);
   String? field(TextEditingController value) =>
       value.text.trim().isEmpty ? null : value.text.trim();
-  void list([int page = 0]) => widget.controller.list(
+  void list() => widget.controller.list(
         widget.visitId,
         start: field(from),
         end: field(to),
-        page: page,
       );
 
   String fieldName(String key) => switch (key) {
@@ -115,7 +114,7 @@ class _VisitTimelineState extends State<VisitTimeline> {
                 Semantics(liveRegion: true, child: Text(error)),
               if (c.detail case final detail?) ...[
                 TextButton(
-                  onPressed: c.loading ? null : () => list(c.offset),
+                  onPressed: c.loading ? null : c.backToList,
                   child: Text(
                     text(
                       'Back to timeline',
@@ -190,15 +189,12 @@ class _VisitTimelineState extends State<VisitTimeline> {
                 Wrap(
                   children: [
                     TextButton(
-                      onPressed: c.loading || c.offset == 0
-                          ? null
-                          : () => list(c.offset - 25),
+                      onPressed:
+                          c.loading || !c.canPrevious ? null : c.previousPage,
                       child: Text(auditLabel(context, 'previous')),
                     ),
                     TextButton(
-                      onPressed: c.loading || !c.canNext
-                          ? null
-                          : () => list(c.offset + 25),
+                      onPressed: c.loading || !c.canNext ? null : c.nextPage,
                       child: Text(auditLabel(context, 'next')),
                     ),
                   ],

@@ -12,13 +12,14 @@ const instant = '2026-01-02T00:00:00.123456Z';
 
 class FakeTimeline extends ChangeNotifier implements VisitTimelineController {
   String? lastFrom, lastTo;
-  int? lastPage;
   @override
   bool loading = false;
   @override
   TimelineError? error;
   @override
-  int offset = 0;
+  int pageIndex = 0;
+  @override
+  bool get canPrevious => false;
   @override
   bool get canNext => false;
   @override
@@ -36,11 +37,9 @@ class FakeTimeline extends ChangeNotifier implements VisitTimelineController {
     })
   ];
   @override
-  Future<void> list(String visit,
-      {String? start, String? end, int page = 0}) async {
+  Future<void> list(String visit, {String? start, String? end}) async {
     lastFrom = start;
     lastTo = end;
-    lastPage = page;
     detail = null;
   }
 
@@ -73,20 +72,22 @@ class FakeTimeline extends ChangeNotifier implements VisitTimelineController {
 
 class TimelineService implements VisitTimelineService {
   @override
-  Future<List<TimelineSummary>> list(
-          String tenant, String location, String visit,
-          {String? from, String? to, int offset = 0}) async =>
-      [
-        TimelineSummary.fromJson({
-          'requestId': id,
-          'createdAt': instant,
-          'actorName': 'Historical name',
-          'eventCount': 1,
-          'eventTypes': [
-            {'action': 'visit.update_open', 'subjectType': 'service_visit'}
-          ],
-        })
-      ];
+  Future<TimelinePage> list(String tenant, String location, String visit,
+          {String? from, String? to, String? cursor}) async =>
+      TimelinePage.fromJson({
+        'items': [
+          {
+            'requestId': id,
+            'createdAt': instant,
+            'actorName': 'Historical name',
+            'eventCount': 1,
+            'eventTypes': [
+              {'action': 'visit.update_open', 'subjectType': 'service_visit'}
+            ],
+          }
+        ],
+        'nextCursor': null,
+      });
   @override
   Future<TimelineDetail> detail(
           String tenant, String location, String visit, String request) =>
@@ -137,7 +138,7 @@ void main() {
   testWidgets('visit detail loads timeline and clears it on permission loss',
       (tester) async {
     final context = visits.selection();
-    final access = visits.FakeAccess();
+    final access = visits.FakeAccess()..permissions.add('history.read');
     final timeline = VisitTimelineController(TimelineService(), context);
     final controller =
         VisitController(visits.FakeVisits(), context, timeline: timeline);
@@ -151,6 +152,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(timeline.items, isEmpty);
     expect(find.text('Access denied.'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    controller.dispose();
+    access.dispose();
+    context.dispose();
+  });
+
+  testWidgets('revoking history hides timeline without hiding visit',
+      (tester) async {
+    final context = visits.selection();
+    final access = visits.FakeAccess()..permissions.add('history.read');
+    final timeline = VisitTimelineController(TimelineService(), context);
+    final controller =
+        VisitController(visits.FakeVisits(), context, timeline: timeline);
+    await tester.pumpWidget(MaterialApp(
+        home: VisitScreen(
+            controller: controller, administration: access, initialId: '8')));
+    await tester.pumpAndSettle();
+    expect(timeline.items, hasLength(1));
+    access.revoke('history.read');
+    await tester.pumpAndSettle();
+    expect(timeline.items, isEmpty);
+    expect(controller.selected, isNotNull);
+    expect(find.text('Access forbidden.'), findsOneWidget);
+    expect(find.text('Timeline'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     controller.dispose();
     access.dispose();
@@ -174,6 +199,5 @@ void main() {
     await tester.pump();
     expect(controller.lastFrom, '2026-01-01T00:00:00Z');
     expect(controller.lastTo, '2026-02-01T00:00:00Z');
-    expect(controller.lastPage, 0);
   });
 }

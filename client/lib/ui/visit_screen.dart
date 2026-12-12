@@ -6,6 +6,7 @@ import 'shell.dart';
 import 'visit_copy.dart';
 import 'visit_media_widget.dart';
 import 'visit_timeline_widget.dart';
+import 'audit_copy.dart';
 
 class VisitScreen extends StatefulWidget {
   const VisitScreen(
@@ -82,6 +83,7 @@ class _VisitScreenState extends State<VisitScreen> {
   void accessChanged() {
     if (!mounted) return;
     final canRead = allows('visit.read');
+    if (!allows('history.read')) widget.controller.timeline?.clear();
     widget.media?.setAccess(read: canRead, write: false);
     if (!canRead && readAllowed) {
       widget.controller.clearAccess();
@@ -296,9 +298,13 @@ class _VisitScreenState extends State<VisitScreen> {
         VisitMediaGallery(controller: widget.media!, visitId: value.id)
       else
         Text(label(VisitCopy.mediaPending)),
-      if (widget.controller.timeline != null && allows('visit.read'))
+      if (widget.controller.timeline != null &&
+          allows('visit.read') &&
+          allows('history.read'))
         VisitTimeline(
             controller: widget.controller.timeline!, visitId: value.id)
+      else if (!allows('history.read'))
+        Text(auditLabel(context, 'forbidden'))
       else
         Text(label(VisitCopy.timelinePending)),
       if (value.status == 'open' &&

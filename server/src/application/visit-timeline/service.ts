@@ -2,6 +2,46 @@ import { AuditRecord } from "../../ports/audit-inspection";
 import { AppointmentSelection } from "../../ports/appointment";
 import { TimelineFilter, VisitTimelinePort } from "../../ports/visit-timeline";
 import { VisitFailure, VisitInvalid } from "../visit/service";
+import { auditInstant } from "../../domain/audit-inspection/instant";
+
+function decodeCursor(
+  value: string,
+  selection: AppointmentSelection,
+  visitId: string,
+  filter: TimelineFilter,
+) {
+  try {
+    if (value.length > 1024 || !/^[A-Za-z0-9_-]+$/.test(value))
+      throw new Error();
+    const bytes = Buffer.from(value, "base64url");
+    if (bytes.toString("base64url") !== value) throw new Error();
+    const item: unknown = JSON.parse(bytes.toString("utf8"));
+    if (!item || typeof item !== "object" || Array.isArray(item))
+      throw new Error();
+    const v = item as Record<string, unknown>;
+    if (
+      Object.keys(v).sort().join(",") !==
+        "eventId,from,tenant,to,visitId,createdAt"
+          .split(",")
+          .sort()
+          .join(",") ||
+      v.tenant !== selection.tenant ||
+      v.visitId !== visitId ||
+      v.from !== (filter.from ?? null) ||
+      v.to !== (filter.to ?? null) ||
+      typeof v.createdAt !== "string" ||
+      !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z$/.test(v.createdAt) ||
+      auditInstant(v.createdAt) !== v.createdAt ||
+      typeof v.eventId !== "string" ||
+      !/^[1-9]\d{0,18}$/.test(v.eventId) ||
+      BigInt(v.eventId) > 9223372036854775807n
+    )
+      throw new Error();
+    return { createdAt: v.createdAt, eventId: v.eventId };
+  } catch {
+    throw new VisitInvalid();
+  }
+}
 
 // Only enumerated, non-personal values may leave the audit stream. Never copy
 // arbitrary JSON keys or free text into the ordinary staff projection.
@@ -80,7 +120,8 @@ export class VisitTimelineService {
     visitId: string,
     filter: TimelineFilter,
   ) {
-    const actions = group(await this.port.list(selection, visitId, filter));
+    const page = await this.port.list(selection, visitId, filter);
+    const actions = group(page.records);
     return {
       items: actions.map(({ events, ...action }) => ({
         ...action,
@@ -90,7 +131,33 @@ export class VisitTimelineService {
           subjectType,
         })),
       })),
+      nextCursor: page.next
+        ? Buffer.from(
+            JSON.stringify({
+              tenant: selection.tenant,
+              visitId,
+              from: filter.from ?? null,
+              to: filter.to ?? null,
+              ...page.next,
+            }),
+          ).toString("base64url")
+        : null,
     };
+  }
+
+  listWithCursor(
+    selection: AppointmentSelection,
+    visitId: string,
+    filter: TimelineFilter,
+    cursor?: string,
+  ) {
+    return this.list(selection, visitId, {
+      ...filter,
+      cursor:
+        cursor === undefined
+          ? undefined
+          : decodeCursor(cursor, selection, visitId, filter),
+    });
   }
 
   async detail(

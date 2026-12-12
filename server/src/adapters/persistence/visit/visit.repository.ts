@@ -43,6 +43,11 @@ export class VisitRepository {
       throw new VisitFailure("forbidden");
   }
 
+  async historyPermission() {
+    if (!(await permissionAllowed(this.manager, "history.read")))
+      throw new VisitFailure("forbidden");
+  }
+
   async list(filter: VisitFilter) {
     await this.readPermission();
     const query = this.projection();

@@ -31,12 +31,14 @@ class TestContext extends ChangeNotifier implements StaffContextController {
 }
 
 class TestService implements VisitTimelineService {
-  final pending = <Completer<List<TimelineSummary>>>[];
+  final pending = <Completer<TimelinePage>>[];
+  final cursors = <String?>[];
+  TimelineDetail? detailResponse;
   @override
-  Future<List<TimelineSummary>> list(
-      String tenant, String location, String visit,
-      {String? from, String? to, int offset = 0}) {
-    final result = Completer<List<TimelineSummary>>();
+  Future<TimelinePage> list(String tenant, String location, String visit,
+      {String? from, String? to, String? cursor}) {
+    cursors.add(cursor);
+    final result = Completer<TimelinePage>();
     pending.add(result);
     return result.future;
   }
@@ -44,7 +46,9 @@ class TestService implements VisitTimelineService {
   @override
   Future<TimelineDetail> detail(
           String tenant, String location, String visit, String request) =>
-      Future.error(const TimelineException(403));
+      detailResponse == null
+          ? Future.error(const TimelineException(403))
+          : Future.value(detailResponse);
 }
 
 void main() {
@@ -90,7 +94,10 @@ void main() {
     context.select(const ContextSelection(
         ContextOption('1', 'One'), ContextOption('3', 'South')));
     final current = controller.list('9');
-    service.pending[1].complete([TimelineSummary.fromJson(summary())]);
+    service.pending[1].complete(TimelinePage.fromJson({
+      'items': [summary()],
+      'nextCursor': null
+    }));
     await current;
     service.pending[0].completeError(const TimelineException(403));
     await old;
@@ -111,13 +118,53 @@ void main() {
     final service = TestService();
     final controller = VisitTimelineController(service, context);
     final first = controller.list('9',
-        start: '2026-01-01T00:00:00Z', end: '2026-02-01T00:00:00Z', page: 25);
-    service.pending.single.complete([TimelineSummary.fromJson(summary())]);
+        start: '2026-01-01T00:00:00Z', end: '2026-02-01T00:00:00Z');
+    service.pending.single.complete(TimelinePage.fromJson({
+      'items': [summary()],
+      'nextCursor': 'YWJj'
+    }));
     await first;
-    expect(controller.offset, 25);
+    expect(controller.pageIndex, 0);
+    final next = controller.nextPage();
+    expect(service.cursors.last, 'YWJj');
+    service.pending.last.complete(TimelinePage.fromJson({
+      'items': [summary()],
+      'nextCursor': null
+    }));
+    await next;
+    expect(controller.pageIndex, 1);
+    service.detailResponse = TimelineDetail.fromJson({
+      'requestId': requestId,
+      'createdAt': timestamp,
+      'actorName': 'Historical name',
+      'events': [
+        {
+          'id': '4',
+          'action': 'visit.update_open',
+          'subjectType': 'service_visit',
+          'createdAt': timestamp,
+          'actorName': 'Historical name',
+          'before': <String, Object?>{},
+          'after': <String, Object?>{},
+        }
+      ],
+    });
+    await controller.show(requestId);
+    expect(controller.detail, isNotNull);
+    final callsBeforeBack = service.pending.length;
+    controller.backToList();
+    expect(controller.pageIndex, 1);
+    expect(service.pending.length, callsBeforeBack);
+    final previous = controller.previousPage();
+    expect(service.cursors.last, isNull);
+    service.pending.last
+        .complete(TimelinePage.fromJson({'items': [], 'nextCursor': null}));
+    await previous;
+    expect(controller.items, hasLength(1));
     expect(controller.from, '2026-01-01T00:00:00Z');
     expect(controller.to, '2026-02-01T00:00:00Z');
     final expired = controller.list('9');
+    expect(service.cursors.last, isNull);
     service.pending.last.completeError(const TimelineException(401));
     await expired;
     expect(controller.error, TimelineError.expired);

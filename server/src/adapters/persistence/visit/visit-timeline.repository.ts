@@ -33,7 +33,9 @@ export class ScopedVisitTimeline implements VisitTimelinePort {
       async (manager) => {
         // Reuse the existing tenant-wide visit authorization and visibility
         // rules; the returned visit data is never included in the timeline.
-        await new VisitRepository(manager, s.location).detail(visitId);
+        const visits = new VisitRepository(manager, s.location);
+        await visits.historyPermission();
+        await visits.detail(visitId);
         return work(manager);
       },
     );
@@ -78,6 +80,10 @@ export class ScopedVisitTimeline implements VisitTimelinePort {
         .select("event.requestId", "request_id")
         .addSelect("MAX(event.createdAt)", "last_time")
         .addSelect("MAX(event.id)", "last_id")
+        .addSelect(
+          `to_char(MAX(event.createdAt) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+          "last_time_utc",
+        )
         .where("event.tenantId = :tenant AND event.visitId = :visitId", {
           tenant: s.tenant,
           visitId,
@@ -87,18 +93,37 @@ export class ScopedVisitTimeline implements VisitTimelinePort {
         query.andHaving("MAX(event.createdAt) >= :from", { from: filter.from });
       if (filter.to)
         query.andHaving("MAX(event.createdAt) < :to", { to: filter.to });
+      if (filter.cursor)
+        query.andHaving(
+          "(MAX(event.createdAt), MAX(event.id)) < (CAST(:cursorTime AS timestamptz), CAST(:cursorId AS bigint))",
+          {
+            cursorTime: filter.cursor.createdAt,
+            cursorId: filter.cursor.eventId,
+          },
+        );
       const groups = await query
         .orderBy("last_time", "DESC")
         .addOrderBy("last_id", "DESC")
-        .limit(filter.limit)
-        .offset(filter.offset)
-        .getRawMany<{ request_id: string }>();
-      const requests = groups.map((row) => row.request_id);
+        .limit(filter.limit + 1)
+        .getRawMany<{
+          request_id: string;
+          last_time_utc: string;
+          last_id: string;
+        }>();
+      const page = groups.slice(0, filter.limit);
+      const requests = page.map((row) => row.request_id);
       const records = await this.records(manager, s.tenant, visitId, requests);
       const order = new Map(requests.map((id, index) => [id, index]));
-      return records.sort(
-        (a, b) => order.get(a.requestId)! - order.get(b.requestId)!,
-      );
+      const last = page.at(-1);
+      return {
+        records: records.sort(
+          (a, b) => order.get(a.requestId)! - order.get(b.requestId)!,
+        ),
+        next:
+          groups.length > filter.limit && last
+            ? { createdAt: last.last_time_utc, eventId: last.last_id }
+            : null,
+      };
     });
   }
 

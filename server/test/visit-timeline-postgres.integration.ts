@@ -220,6 +220,7 @@ describe("visit timeline with PostgreSQL and authenticated HTTP", () => {
     );
     await get(`${path}?to=2020-01-02T00%3A00%3A00.123456Z`).expect(200, {
       items: [],
+      nextCursor: null,
     });
   });
   it("rejects absent permission, invalid active location, and foreign visits", async () => {
@@ -233,6 +234,75 @@ describe("visit timeline with PostgreSQL and authenticated HTTP", () => {
     await get(
       `/api/v1/visits/${foreignVisit}/timeline/${groupedRequest}`,
     ).expect(404);
+  });
+  it("requires both permissions and rechecks revocation for list and detail", async () => {
+    await f.owner.query(
+      "SELECT set_config('app.tenant_id',$1,false),set_config('app.request_id',$2,false),set_config('app.event_time',$3,false)",
+      [f.a.id, randomUUID(), new Date().toISOString()],
+    );
+    const grant = (key: string) =>
+      f.owner.query(
+        "INSERT INTO role_permission (tenant_id,role_id,permission_key,created_at,created_by) VALUES ($1,$2,$3,now(),$4)",
+        [f.a.id, f.a.customRole, key, f.system],
+      );
+    const path = `/api/v1/visits/${visit}/timeline`;
+    await grant("history.read");
+    await get(path, deniedToken).expect(403);
+    await get(`${path}/${groupedRequest}`, deniedToken).expect(403);
+    await grant("visit.read");
+    const page = await get(path, deniedToken).query({ limit: "1" }).expect(200);
+    expect(page.body.nextCursor).toBeTruthy();
+    await get(`${path}/${groupedRequest}`, deniedToken).expect(200);
+    await f.owner.query(
+      "UPDATE role_permission SET deleted_at=now(),deleted_by=$1 WHERE tenant_id=$2 AND role_id=$3 AND permission_key='history.read'",
+      [f.system, f.a.id, f.a.customRole],
+    );
+    await get(path, deniedToken).expect(403);
+    await get(path, deniedToken)
+      .query({ limit: "1", cursor: page.body.nextCursor })
+      .expect(403);
+    await get(`${path}/${groupedRequest}`, deniedToken).expect(403);
+  });
+  it("continues across an equal-time insertion without repeating or skipping", async () => {
+    const requests = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    const insert = (id: string) =>
+      f.owner.query(
+        "INSERT INTO audit_event (tenant_id,visit_id,action,subject_type,subject_id,actor_name_snapshot,request_id,created_at,created_by) VALUES ($1,$2,'visit.update_open','service_visit',$2,'Actor',$3,'2021-01-02T00:00:00.123456Z',$4)",
+        [f.a.id, visit, id, f.a.actor],
+      );
+    for (const id of requests.slice(0, 3)) await insert(id);
+    const path = `/api/v1/visits/${visit}/timeline`;
+    const query = {
+      from: "2021-01-01T00:00:00Z",
+      to: "2021-01-03T00:00:00Z",
+      limit: "1",
+    };
+    const first = await get(path).query(query).expect(200);
+    expect(first.body.items[0].requestId).toBe(requests[2]);
+    expect(first.body.nextCursor).toBeTruthy();
+    await insert(requests[3]);
+    const second = await get(path)
+      .query({ ...query, cursor: first.body.nextCursor })
+      .expect(200);
+    expect(second.body.items[0].requestId).toBe(requests[1]);
+    const third = await get(path)
+      .query({ ...query, cursor: second.body.nextCursor })
+      .expect(200);
+    expect(third.body.items[0].requestId).toBe(requests[0]);
+    expect(third.body.nextCursor).toBeNull();
+    await get(path)
+      .query({
+        ...query,
+        from: "2021-01-02T00:00:00Z",
+        cursor: first.body.nextCursor,
+      })
+      .expect(400);
+    await get(`/api/v1/visits/${otherVisit}/timeline`)
+      .query({ ...query, cursor: first.body.nextCursor })
+      .expect(400);
+    await get(path)
+      .query({ ...query, cursor: "not-valid" })
+      .expect(400);
   });
   it("retains the stored actor snapshot after membership rename and deactivation", async () => {
     const actionRequest = randomUUID();

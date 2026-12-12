@@ -52,6 +52,7 @@ class TimelineSummary {
 }
 class TimelineList {
   @ApiProperty({ type: [TimelineSummary] }) items!: TimelineSummary[];
+  @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
 }
 class TimelineEvent {
   @ApiProperty() id!: string;
@@ -138,7 +139,7 @@ export class VisitTimelineController {
   @ApiOkResponse({
     type: TimelineList,
     description:
-      "Actions grouped by request ID within this visit; newest first.",
+      "Requires visit.read and history.read in a valid active context. Actions are grouped by request ID within this visit; newest first.",
   })
   @ApiQuery({
     name: "from",
@@ -151,7 +152,11 @@ export class VisitTimelineController {
     description: "Exclusive action time, with offset",
   })
   @ApiQuery({ name: "limit", required: false })
-  @ApiQuery({ name: "offset", required: false })
+  @ApiQuery({
+    name: "cursor",
+    required: false,
+    description: "Opaque continuation bound to visit and date filters.",
+  })
   list(
     @Headers("authorization") auth: string,
     @Headers("x-tenant-id") tenant: string,
@@ -163,12 +168,12 @@ export class VisitTimelineController {
     const s = selection(auth, tenant, location, res);
     if (
       Object.keys(query).some(
-        (key) => !["from", "to", "limit", "offset"].includes(key),
+        (key) => !["from", "to", "limit", "cursor"].includes(key),
       ) ||
       Object.values(query).some((value) => typeof value !== "string")
     )
       throw new BadRequestException();
-    const { from, to, limit, offset } = query as Record<
+    const { from, to, limit, cursor } = query as Record<
       string,
       string | undefined
     >;
@@ -179,17 +184,26 @@ export class VisitTimelineController {
     if (start && end && comparable(start) >= comparable(end))
       throw new BadRequestException();
     return mapErrors(() =>
-      this.service.list(s, decimalId(visitId), {
-        ...pagination(limit, offset),
-        from: start,
-        to: end,
-      }),
+      this.service.listWithCursor(
+        s,
+        decimalId(visitId),
+        {
+          limit: pagination(limit, undefined).limit,
+          from: start,
+          to: end,
+        },
+        cursor,
+      ),
     );
   }
 
   @Get(":requestId")
   @Header("Cache-Control", "no-store")
-  @ApiOkResponse({ type: TimelineDetail })
+  @ApiOkResponse({
+    type: TimelineDetail,
+    description:
+      "Requires visit.read and history.read in a valid active context.",
+  })
   detail(
     @Headers("authorization") auth: string,
     @Headers("x-tenant-id") tenant: string,

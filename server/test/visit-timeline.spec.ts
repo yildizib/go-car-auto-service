@@ -48,9 +48,9 @@ describe("visit timeline projection", () => {
       action: "handover.create",
       beforeData: { status: "private status", odometer_km: -1 },
     };
-    port.list.mockResolvedValue([record, second]);
+    port.list.mockResolvedValue({ records: [record, second], next: null });
     port.detail.mockResolvedValue([record, second]);
-    const filter = { limit: 25, offset: 0 };
+    const filter = { limit: 25 };
     await expect(service.list(selection, "9", filter)).resolves.toEqual({
       items: [
         {
@@ -64,6 +64,7 @@ describe("visit timeline projection", () => {
           ],
         },
       ],
+      nextCursor: null,
     });
     expect(port.list).toHaveBeenCalledWith(selection, "9", filter);
     const detail = await service.detail(selection, "9", requestId);
@@ -93,11 +94,12 @@ describe("visit timeline projection", () => {
   });
 
   it("returns an empty list and rejects malformed or missing detail", async () => {
-    port.list.mockResolvedValue([]);
+    port.list.mockResolvedValue({ records: [], next: null });
     port.detail.mockResolvedValue([]);
-    await expect(
-      service.list(selection, "9", { limit: 1, offset: 0 }),
-    ).resolves.toEqual({ items: [] });
+    await expect(service.list(selection, "9", { limit: 1 })).resolves.toEqual({
+      items: [],
+      nextCursor: null,
+    });
     await expect(
       service.detail(selection, "9", "invalid"),
     ).rejects.toBeInstanceOf(VisitInvalid);
@@ -105,5 +107,33 @@ describe("visit timeline projection", () => {
     await expect(
       service.detail(selection, "9", requestId),
     ).rejects.toBeInstanceOf(VisitFailure);
+  });
+
+  it("preserves microseconds and bigint IDs in a bound cursor", async () => {
+    const position = {
+      createdAt: "2026-01-02T00:00:00.123456Z",
+      eventId: "9007199254740993",
+    };
+    port.list.mockResolvedValueOnce({ records: [record], next: position });
+    const first = await service.listWithCursor(selection, "9", {
+      limit: 1,
+      from: "2026-01-01T00:00:00.000Z",
+    });
+    expect(first.nextCursor).toBeTruthy();
+    port.list.mockResolvedValueOnce({ records: [], next: null });
+    await service.listWithCursor(
+      selection,
+      "9",
+      { limit: 1, from: "2026-01-01T00:00:00.000Z" },
+      first.nextCursor!,
+    );
+    expect(port.list).toHaveBeenLastCalledWith(selection, "9", {
+      limit: 1,
+      from: "2026-01-01T00:00:00.000Z",
+      cursor: position,
+    });
+    expect(() =>
+      service.listWithCursor(selection, "10", { limit: 1 }, first.nextCursor!),
+    ).toThrow(VisitInvalid);
   });
 });

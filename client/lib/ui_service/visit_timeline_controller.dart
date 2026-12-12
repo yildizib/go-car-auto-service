@@ -16,11 +16,14 @@ class VisitTimelineController extends ChangeNotifier {
   int _generation = 0;
   bool _disposed = false, loading = false;
   String? visitId, from, to;
-  int offset = 0;
+  int pageIndex = 0;
+  final List<String?> _cursors = [];
+  final List<TimelinePage> _pages = [];
   TimelineError? error;
   List<TimelineSummary> items = [];
   TimelineDetail? detail;
-  bool get canNext => items.length == 25 && offset < 1000000;
+  bool get canNext => _pages.isNotEmpty && _pages[pageIndex].nextCursor != null;
+  bool get canPrevious => pageIndex > 0;
 
   void _contextChanged() {
     if (identical(_selection, _context.selection)) return;
@@ -31,7 +34,9 @@ class VisitTimelineController extends ChangeNotifier {
   void clear({bool notify = true}) {
     _generation++;
     visitId = from = to = null;
-    offset = 0;
+    pageIndex = 0;
+    _cursors.clear();
+    _pages.clear();
     items = [];
     detail = null;
     error = null;
@@ -66,6 +71,9 @@ class VisitTimelineController extends ChangeNotifier {
         if (status == 401 || status == 403) {
           items = [];
           detail = null;
+          _cursors.clear();
+          _pages.clear();
+          pageIndex = 0;
         }
         error = switch (status) {
           401 => TimelineError.expired,
@@ -82,26 +90,55 @@ class VisitTimelineController extends ChangeNotifier {
     }
   }
 
-  Future<void> list(String visit, {String? start, String? end, int page = 0}) {
+  Future<void> list(String visit, {String? start, String? end}) {
     visitId = visit;
     from = start;
     to = end;
     detail = null;
     items = [];
+    pageIndex = 0;
+    _cursors.clear();
+    _pages.clear();
+    return _load(visit, null, 0);
+  }
+
+  Future<void> _load(String visit, String? cursor, int index) {
     return _run((tenant, location, generation) async {
       final result = await _service.list(
         tenant,
         location,
         visit,
-        from: start,
-        to: end,
-        offset: page,
+        from: from,
+        to: to,
+        cursor: cursor,
       );
       if (!_disposed && generation == _generation) {
-        items = result;
-        offset = page;
+        if (index < _pages.length) {
+          items = _pages[index].items;
+        } else {
+          _pages.add(result);
+          _cursors.add(cursor);
+          items = result.items;
+        }
+        pageIndex = index;
+        detail = null;
       }
     });
+  }
+
+  Future<void> nextPage() {
+    if (!canNext || visitId == null) return Future.value();
+    return _load(visitId!, _pages[pageIndex].nextCursor, pageIndex + 1);
+  }
+
+  Future<void> previousPage() {
+    if (!canPrevious || visitId == null) return Future.value();
+    return _load(visitId!, _cursors[pageIndex - 1], pageIndex - 1);
+  }
+
+  void backToList() {
+    detail = null;
+    notifyListeners();
   }
 
   Future<void> show(String request) {

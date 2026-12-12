@@ -8,20 +8,20 @@ class VisitTimelineFacade {
   final StaffAuthFacade _auth;
   final StaffHttpTransport _transport;
 
-  Future<List<TimelineSummary>> list(
+  Future<TimelinePage> list(
     String tenant,
     String location,
     String visit, {
     String? from,
     String? to,
-    int offset = 0,
+    String? cursor,
   }) async {
     final id = DecimalId(visit).value;
     final path = Uri(
       path: '/api/v1/visits/$id/timeline',
       queryParameters: {
         'limit': '25',
-        'offset': '$offset',
+        if (cursor != null) 'cursor': cursor,
         if (from != null) 'from': from,
         if (to != null) 'to': to,
       },
@@ -35,12 +35,7 @@ class VisitTimelineFacade {
         locationId: location,
       ),
     );
-    return (json['items'] as List)
-        .map(
-          (value) =>
-              TimelineSummary.fromJson(Map<String, Object?>.from(value as Map)),
-        )
-        .toList(growable: false);
+    return TimelinePage.fromJson(json);
   }
 
   Future<TimelineDetail> detail(
