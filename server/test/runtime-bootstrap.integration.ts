@@ -19,7 +19,7 @@ import { MediaAssetEntity } from "../src/adapters/persistence/orm/work-media.ent
 import { PlatformAuthActorEntity } from "../src/adapters/persistence/platform-auth/orm-platform-scope";
 import * as platformScope from "../src/adapters/persistence/platform-auth/orm-platform-scope";
 import { newToken, hashToken } from "../src/domain/platform-auth/crypto";
-import { hashPassword } from "../src/domain/staff-auth/password";
+import { hashPassword, tokenHash } from "../src/domain/staff-auth/password";
 import { RolePermissionEntity } from "../src/adapters/persistence/orm/role-permission.entity";
 import {
   createTwoTenantFixture,
@@ -625,6 +625,109 @@ describe("scoped ORM runtime bootstrap", () => {
       ]);
       const item = operation.body.items[0];
       const itemPath = `${operationPath}/${operation.body.operation.id}/items/${item.id}`;
+      await fixture.owner.startTransaction();
+      try {
+        await fixture.owner.query(
+          "SELECT set_config('app.actor_id',$1,true),set_config('app.tenant_id',$2,true),set_config('app.request_id',$3,true),set_config('app.event_time',$4,true),set_config('app.action','fixture',true)",
+          [
+            fixture.system,
+            fixture.a.id,
+            randomUUID(),
+            new Date().toISOString(),
+          ],
+        );
+        await fixture.owner.query(
+          "UPDATE service_operation SET updated_at='2026-01-01T00:00:00.123456Z',updated_by=$1 WHERE id=$2",
+          [fixture.system, operation.body.operation.id],
+        );
+        await fixture.owner.query(
+          "UPDATE operation_checklist_item SET updated_at='2026-01-01T00:00:00.654321Z',updated_by=$1 WHERE id=$2",
+          [fixture.system, item.id],
+        );
+        await fixture.owner.commitTransaction();
+      } catch (error) {
+        await fixture.owner.rollbackTransaction();
+        throw error;
+      }
+      const preciseList = await call("get", operationPath).expect(200);
+      expect(preciseList.body.items[0].updatedAt).toBe(
+        "2026-01-01T00:00:00.123456Z",
+      );
+      const preciseDetail = await call(
+        "get",
+        `${operationPath}/${operation.body.operation.id}`,
+      ).expect(200);
+      expect(preciseDetail.body.operation.updatedAt).toBe(
+        "2026-01-01T00:00:00.123456Z",
+      );
+      expect(preciseDetail.body.items[0].updatedAt).toBe(
+        "2026-01-01T00:00:00.654321Z",
+      );
+      const beforeExpiry = await fixture.owner.query(
+        "SELECT o.version AS operation_version, i.version AS item_version, i.status, (SELECT count(*)::int FROM audit_event WHERE tenant_id=$1 AND subject_id IN (o.id,i.id) AND subject_type IN ('service_operation','operation_checklist_item')) AS audits FROM service_operation o JOIN operation_checklist_item i ON i.operation_id=o.id WHERE o.id=$2 AND i.id=$3",
+        [fixture.a.id, operation.body.operation.id, item.id],
+      );
+      for (const expiry of ["access_expires_at", "expires_at"] as const) {
+        await fixture.owner.query(
+          `UPDATE auth_session SET ${expiry}=clock_timestamp()+interval '5 seconds' WHERE access_token_hash=$1`,
+          [tokenHash(session.body.accessToken)],
+        );
+        await fixture.owner.startTransaction();
+        let pending: Promise<request.Response> | undefined;
+        try {
+          if (expiry === "access_expires_at") {
+            await fixture.owner.query(
+              "SELECT pg_advisory_xact_lock(hashtextextended('go-electric-admin:' || $1::text,0))",
+              [fixture.a.id],
+            );
+          } else {
+            await fixture.owner.query(
+              "SELECT id FROM operation_checklist_item WHERE id=$1 FOR UPDATE",
+              [item.id],
+            );
+          }
+          pending = call("patch", itemPath)
+            .send({
+              operationVersion: operation.body.operation.version,
+              version: item.version,
+              status: "done",
+            })
+            .then((response) => response);
+          let waiting = false;
+          for (let attempt = 0; attempt < 80 && !waiting; attempt++) {
+            await fixture.owner.query("SELECT pg_stat_clear_snapshot()");
+            const [state] = await fixture.owner.query(
+              "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE $1 AND pid<>pg_backend_pid()) AS waiting",
+              [
+                expiry === "access_expires_at"
+                  ? "%pg_advisory_xact_lock%"
+                  : "%OperationChecklistItemEntity%",
+              ],
+            );
+            waiting = state.waiting;
+            if (!waiting) await fixture.owner.query("SELECT pg_sleep(0.05)");
+          }
+          expect(waiting).toBe(true);
+          await fixture.owner.query(
+            `SELECT pg_sleep(GREATEST(0,extract(epoch FROM (${expiry}-clock_timestamp())))+0.05) FROM auth_session WHERE access_token_hash=$1`,
+            [tokenHash(session.body.accessToken)],
+          );
+        } finally {
+          await fixture.owner.rollbackTransaction();
+        }
+        expect((await pending!).status).toBe(401);
+        expect(
+          await fixture.owner.query(
+            "SELECT o.version AS operation_version, i.version AS item_version, i.status, (SELECT count(*)::int FROM audit_event WHERE tenant_id=$1 AND subject_id IN (o.id,i.id) AND subject_type IN ('service_operation','operation_checklist_item')) AS audits FROM service_operation o JOIN operation_checklist_item i ON i.operation_id=o.id WHERE o.id=$2 AND i.id=$3",
+            [fixture.a.id, operation.body.operation.id, item.id],
+          ),
+        ).toEqual(beforeExpiry);
+        const replacement = await request(app.getHttpServer())
+          .post("/api/v1/staff/sessions/sign-in")
+          .send({ loginName: "fixture-A", password: "ExamplePassword123!" })
+          .expect(200);
+        session.body.accessToken = replacement.body.accessToken;
+      }
       await call("get", `${operationPath}/${operation.body.operation.id}`)
         .set("X-Location-Id", fixture.a.otherLocation)
         .expect(200);
@@ -845,7 +948,7 @@ describe("scoped ORM runtime bootstrap", () => {
       await app.close();
       await rm(mediaRoot, { recursive: true, force: true });
     }
-  });
+  }, 30000);
 });
 
 async function expectDestroyed(

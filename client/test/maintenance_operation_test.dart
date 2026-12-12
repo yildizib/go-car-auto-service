@@ -8,10 +8,10 @@ import 'package:go_electric_client/ui_service/maintenance_panel_controller.dart'
 import 'package:go_electric_client/service/template_service.dart';
 
 MaintenanceDetail makeDetail(
-        {String version = '1', String note = 'original'}) =>
+        {String id = '5', String version = '1', String note = 'original'}) =>
     MaintenanceDetail.fromJson({
       'operation': {
-        'id': '5',
+        'id': id,
         'visitId': '3',
         'version': version,
         'kind': 'maintenance',
@@ -99,6 +99,23 @@ class DelayedService extends FakeService {
       pending.future;
 }
 
+class SelectionService extends FakeService {
+  final pending = <String, Completer<MaintenanceDetail>>{};
+  String? writtenId, writtenVersion;
+  @override
+  Future<MaintenanceDetail> detail(
+          String tenant, String location, String visit, String operation) =>
+      (pending[operation] = Completer<MaintenanceDetail>()).future;
+  @override
+  Future<MaintenanceDetail> update(String tenant, String location, String visit,
+      String operation, String version, String? note) async {
+    updates++;
+    writtenId = operation;
+    writtenVersion = version;
+    return makeDetail(id: operation, version: version);
+  }
+}
+
 class FakeTemplates implements TemplateService {
   final List<String> paths = [];
   @override
@@ -121,6 +138,45 @@ class FakeTemplates implements TemplateService {
 }
 
 void main() {
+  test('selection detaches old detail, fails closed and retries current id',
+      () async {
+    final service = SelectionService();
+    final controller = MaintenanceOperationController(service, '1', '2', '3');
+    final first = controller.load('5');
+    service.pending['5']!.complete(makeDetail());
+    await first;
+    final second = controller.load('8');
+    expect(controller.detail, isNull);
+    await controller.saveNote('must not write');
+    service.pending['8']!.completeError(const StaffNetworkException());
+    await second;
+    expect(controller.selectedOperationId, '8');
+    expect(controller.detail, isNull);
+    await controller.create('4', null);
+    expect(service.updates, 0);
+    expect(service.creates, 0);
+    final retry = controller.load('8');
+    service.pending['8']!.complete(makeDetail(id: '8', version: '7'));
+    await retry;
+    await controller.saveNote('new');
+    expect(service.writtenId, '8');
+    expect(service.writtenVersion, '7');
+    controller.dispose();
+  });
+
+  test('late detail cannot replace newer selection', () async {
+    final service = SelectionService();
+    final controller = MaintenanceOperationController(service, '1', '2', '3');
+    final first = controller.load('5');
+    final second = controller.load('8');
+    service.pending['8']!.complete(makeDetail(id: '8'));
+    await second;
+    service.pending['5']!.complete(makeDetail());
+    await first;
+    expect(controller.detail!.operation.id, '8');
+    controller.dispose();
+  });
+
   test('requires a reason and reloads after a stale write', () async {
     final service = FakeService();
     final controller = MaintenanceOperationController(service, '1', '2', '3');

@@ -1,7 +1,10 @@
 import { ScopedOperations } from "../src/adapters/persistence/operations/scoped-operations";
 import { withStaffContextRead } from "../src/adapters/persistence/staff-context/read";
 import { withStaffContextWrite } from "../src/adapters/persistence/staff-context/write";
-import { StaffContextService } from "../src/application/staff-context/service";
+import {
+  StaffContextService,
+  StaffContextUnavailable,
+} from "../src/application/staff-context/service";
 import { ScopedDataSource } from "../src/adapters/persistence/orm/runtime-sources";
 import { AppointmentSelection } from "../src/ports/appointment";
 
@@ -59,4 +62,38 @@ it("routes each operation through the staff transaction with its audit action", 
     "checklist.update",
   ]);
   expect(read).toHaveBeenCalledTimes(2);
+});
+
+it("re-resolves only the guard rejection and propagates unrelated database failures", async () => {
+  const resolve = jest.fn();
+  const scoped = new ScopedOperations(
+    { resolve } as unknown as StaffContextService,
+    {} as ScopedDataSource<"tenant">,
+  );
+  const selection = {
+    token: "token",
+    tenant: "1",
+    location: "2",
+    request: "request",
+  } as AppointmentSelection;
+  const write = jest.mocked(withStaffContextWrite);
+  const databaseError = Object.assign(new Error("database unavailable"), {
+    code: "P0001",
+  });
+  write.mockRejectedValueOnce(databaseError);
+  await expect(scoped.create(selection, "3", "5", {})).rejects.toBe(
+    databaseError,
+  );
+  expect(resolve).not.toHaveBeenCalled();
+  const guardError = Object.assign(
+    new Error("staff session or selection unavailable"),
+    { code: "P0001" },
+  );
+  const unavailable = new StaffContextUnavailable();
+  write.mockRejectedValueOnce(guardError);
+  resolve.mockRejectedValueOnce(unavailable);
+  await expect(scoped.create(selection, "3", "5", {})).rejects.toBe(
+    unavailable,
+  );
+  expect(resolve).toHaveBeenCalledWith("token", "1", "2");
 });

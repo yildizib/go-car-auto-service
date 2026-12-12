@@ -10,6 +10,8 @@ import { withStaffContextRead } from "../staff-context/read";
 import { withStaffContextWrite } from "../staff-context/write";
 import { OperationRepository } from "./operation.repository";
 import { EntityManager } from "typeorm";
+import { tokenHash } from "../../../domain/staff-auth/password";
+import { assertStaffSession } from "../orm/tenant-scope";
 
 export class ScopedOperations implements OperationPort {
   constructor(
@@ -30,21 +32,34 @@ export class ScopedOperations implements OperationPort {
       (manager) => work(new OperationRepository(manager, s.tenant, s.location)),
     );
   }
-  private write<T>(
+  private async write<T>(
     s: AppointmentSelection,
     action: string,
     work: (manager: EntityManager) => Promise<T>,
   ) {
-    return withStaffContextWrite(
-      this.context,
-      this.source,
-      s.token,
-      s.tenant,
-      s.location,
-      s.request,
-      action,
-      work,
-    );
+    try {
+      return await withStaffContextWrite(
+        this.context,
+        this.source,
+        s.token,
+        s.tenant,
+        s.location,
+        s.request,
+        action,
+        work,
+      );
+    } catch (error) {
+      const failure = error as { code?: string; message?: string };
+      if (
+        failure?.code === "P0001" &&
+        failure.message === "staff session or selection unavailable"
+      ) {
+        // Re-resolve outside the rolled-back transaction to retain the existing
+        // distinction between an invalid session and an unavailable selection.
+        await this.context.resolve(s.token, s.tenant, s.location);
+      }
+      throw error;
+    }
   }
   list(s: AppointmentSelection, visitId: string) {
     return this.read(s, (repo) => repo.list(visitId));
@@ -59,11 +74,9 @@ export class ScopedOperations implements OperationPort {
     input: OperationEdit,
   ) {
     return this.write(s, "operation.create", (m) =>
-      new OperationRepository(m, s.tenant, s.location).create(
-        visitId,
-        revisionId,
-        input,
-      ),
+      new OperationRepository(m, s.tenant, s.location, () =>
+        assertStaffSession(m, tokenHash(s.token)!),
+      ).create(visitId, revisionId, input),
     );
   }
   update(
@@ -74,12 +87,9 @@ export class ScopedOperations implements OperationPort {
     input: OperationEdit,
   ) {
     return this.write(s, "operation.update_open", (m) =>
-      new OperationRepository(m, s.tenant, s.location).update(
-        visitId,
-        operationId,
-        version,
-        input,
-      ),
+      new OperationRepository(m, s.tenant, s.location, () =>
+        assertStaffSession(m, tokenHash(s.token)!),
+      ).update(visitId, operationId, version, input),
     );
   }
   updateItem(
@@ -92,7 +102,9 @@ export class ScopedOperations implements OperationPort {
     input: ChecklistEdit,
   ) {
     return this.write(s, "checklist.update", (m) =>
-      new OperationRepository(m, s.tenant, s.location).updateItem(
+      new OperationRepository(m, s.tenant, s.location, () =>
+        assertStaffSession(m, tokenHash(s.token)!),
+      ).updateItem(
         visitId,
         operationId,
         operationVersion,

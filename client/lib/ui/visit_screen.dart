@@ -317,7 +317,11 @@ class _VisitScreenState extends State<VisitScreen> {
       for (final handover in value.handovers ?? [])
         Text(
             '${label(handover.kind == 'dropoff' ? VisitCopy.dropoff : VisitCopy.pickup)}: ${handover.personName} ${handover.personPhone ?? ''} · ${DateTime.parse(handover.createdAt).toLocal()}'),
-      Text(label(VisitCopy.workPending)),
+      if (!(widget.controller.hasMaintenance &&
+          widget.controller.activeTenantId != null &&
+          widget.controller.activeLocationId != null &&
+          widget.administration?.allows('visit.read') == true))
+        Text(label(VisitCopy.workPending)),
       if (widget.media != null && allows('visit.read'))
         VisitMediaGallery(controller: widget.media!, visitId: value.id)
       else

@@ -103,13 +103,17 @@ class _MaintenanceOperationWidgetState
                 : text(MaintenanceCopy.reloadFailed)),
           if (controller.error != null)
             Text('${text(MaintenanceCopy.saveFailed)}: ${controller.error}'),
-          if (controller.reloadRequired && detail != null)
+          if ((controller.reloadRequired || detail == null) &&
+              controller.selectedOperationId != null)
             TextButton(
                 onPressed: controller.busy
                     ? null
-                    : () => controller.load(detail.operation.id),
+                    : () => controller.load(controller.selectedOperationId!),
                 child: Text(text(MaintenanceCopy.reload))),
-          if (detail == null && widget.canCreate && widget.visitOpen) ...[
+          if (detail == null &&
+              controller.selectedOperationId == null &&
+              widget.canCreate &&
+              widget.visitOpen) ...[
             DropdownButtonFormField<String>(
               initialValue: selected,
               decoration:

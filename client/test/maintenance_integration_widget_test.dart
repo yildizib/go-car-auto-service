@@ -17,6 +17,13 @@ class DelayedList extends maintenance.FakeService {
       pending.future;
 }
 
+class DeniedWithDelayedList extends DelayedList {
+  @override
+  Future<MaintenanceDetail> detail(String tenant, String location, String visit,
+          String operation) async =>
+      throw const ApiFailure(403, 'forbidden', 'request', '/path');
+}
+
 class InvalidTemplates extends maintenance.FakeTemplates {
   @override
   Future<Map<String, Object?>> request(
@@ -26,6 +33,24 @@ class InvalidTemplates extends maintenance.FakeTemplates {
 }
 
 void main() {
+  test('denied detail retires an in-flight list and clears protected data',
+      () async {
+    final service = DeniedWithDelayedList();
+    final controller = MaintenancePanelController(
+        service, maintenance.FakeTemplates(), '1', '2', '3', true);
+    await controller.loadChoices();
+    final list = controller.loadOperations();
+    await controller.operation.load('5');
+    expect(controller.denied, isTrue);
+    expect(controller.choices, isEmpty);
+    expect(controller.operation.detail, isNull);
+    service.pending.complete([maintenance.makeDetail().operation]);
+    await list;
+    expect(controller.operations, isEmpty);
+    expect(controller.loading, isFalse);
+    controller.dispose();
+  });
+
   test('malformed published choices are rejected without enabling selection',
       () async {
     final controller = MaintenancePanelController(

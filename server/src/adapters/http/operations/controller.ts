@@ -82,9 +82,10 @@ class OperationResponse {
   @ApiProperty({ nullable: true }) title!: string | null;
   @ApiProperty({ nullable: true }) note!: string | null;
   @ApiProperty() version!: string;
-  @ApiProperty() createdAt!: Date;
+  @ApiProperty({ type: String, format: "date-time" }) createdAt!: string;
   @ApiProperty() createdBy!: string;
-  @ApiProperty({ nullable: true }) updatedAt!: Date | null;
+  @ApiProperty({ type: String, format: "date-time", nullable: true })
+  updatedAt!: string | null;
   @ApiProperty({ nullable: true }) updatedBy!: string | null;
 }
 class ItemResponse {
@@ -99,9 +100,10 @@ class ItemResponse {
   @ApiProperty({ enum: ["pending", "done", "not_applicable"] }) status!: string;
   @ApiProperty({ nullable: true }) notApplicableReason!: string | null;
   @ApiProperty() version!: string;
-  @ApiProperty() createdAt!: Date;
+  @ApiProperty({ type: String, format: "date-time" }) createdAt!: string;
   @ApiProperty() createdBy!: string;
-  @ApiProperty({ nullable: true }) updatedAt!: Date | null;
+  @ApiProperty({ type: String, format: "date-time", nullable: true })
+  updatedAt!: string | null;
   @ApiProperty({ nullable: true }) updatedBy!: string | null;
 }
 class OperationDetailResponse {

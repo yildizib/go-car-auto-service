@@ -7,19 +7,38 @@ class MaintenanceOperationController extends ChangeNotifier {
   final MaintenanceOperationService _service;
   final String tenant, location, visit;
   MaintenanceDetail? detail;
+  String? selectedOperationId;
   bool busy = false, stale = false, reloadRequired = false;
   int? error;
   bool _disposed = false;
   int _generation = 0;
 
+  void clearProtectedData() {
+    _generation++;
+    detail = null;
+    selectedOperationId = null;
+    busy = false;
+    reloadRequired = false;
+    stale = false;
+    _notify();
+  }
+
   Future<void> load(String operation) async {
     final generation = ++_generation;
+    selectedOperationId = operation;
+    detail = null;
+    reloadRequired = false;
+    stale = false;
     busy = true;
     error = null;
     _notify();
     try {
       final result = await _service.detail(tenant, location, visit, operation);
       if (_disposed || generation != _generation) return;
+      if (result.operation.id != operation) {
+        error = 0;
+        return;
+      }
       detail = result;
       reloadRequired = false;
     } on ApiFailure catch (e) {
@@ -45,6 +64,7 @@ class MaintenanceOperationController extends ChangeNotifier {
   }
 
   Future<void> create(String revision, String? note) async {
+    if (selectedOperationId != null) return;
     await _write(
         () => _service.create(tenant, location, visit, revision, note));
   }
@@ -88,6 +108,14 @@ class MaintenanceOperationController extends ChangeNotifier {
     try {
       final result = await action();
       if (_disposed || generation != _generation) return;
+      if (selectedOperationId != null &&
+          result.operation.id != selectedOperationId) {
+        detail = null;
+        reloadRequired = true;
+        error = 0;
+        return;
+      }
+      selectedOperationId = result.operation.id;
       detail = result;
     } on ApiFailure catch (e) {
       if (_disposed || generation != _generation) return;
@@ -98,6 +126,11 @@ class MaintenanceOperationController extends ChangeNotifier {
           final result = await _service.detail(
               tenant, location, visit, detail!.operation.id);
           if (_disposed || generation != _generation) return;
+          if (result.operation.id != selectedOperationId) {
+            detail = null;
+            error = 0;
+            return;
+          }
           detail = result;
           reloadRequired = false;
         } on ApiFailure catch (reload) {

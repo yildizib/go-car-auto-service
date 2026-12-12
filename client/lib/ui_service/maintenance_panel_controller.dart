@@ -38,9 +38,7 @@ class MaintenancePanelController extends ChangeNotifier {
   void _changed() {
     if (_disposed) return;
     if (operation.error == 401 || operation.error == 403) {
-      denied = true;
-      operations = [];
-      choices.clear();
+      if (!denied) _retireAccess();
     } else {
       final current = operation.detail?.operation;
       if (current != null && !operations.any((item) => item.id == current.id)) {
@@ -48,6 +46,16 @@ class MaintenancePanelController extends ChangeNotifier {
       }
     }
     notifyListeners();
+  }
+
+  void _retireAccess() {
+    denied = true;
+    _generation++;
+    loading = false;
+    loadingChoices = false;
+    operations = [];
+    choices.clear();
+    operation.clearProtectedData();
   }
 
   void newOperation() {
@@ -59,6 +67,7 @@ class MaintenancePanelController extends ChangeNotifier {
   }
 
   Future<void> loadOperations() async {
+    if (denied || _disposed) return;
     final generation = ++_generation;
     loading = true;
     error = null;
@@ -71,9 +80,7 @@ class MaintenancePanelController extends ChangeNotifier {
       if (_disposed || generation != _generation) return;
       error = e.statusCode;
       if (e.statusCode == 401 || e.statusCode == 403) {
-        denied = true;
-        operations = [];
-        choices.clear();
+        _retireAccess();
       }
     } on StaffNetworkException {
       if (_disposed || generation != _generation) return;
@@ -84,9 +91,7 @@ class MaintenancePanelController extends ChangeNotifier {
     } on FormatException {
       if (_disposed || generation != _generation) return;
       error = 401;
-      denied = true;
-      operations = [];
-      choices.clear();
+      _retireAccess();
     } finally {
       if (!_disposed && generation == _generation) {
         loading = false;
@@ -131,6 +136,7 @@ class MaintenancePanelController extends ChangeNotifier {
     } on TemplateException catch (e) {
       if (_disposed || generation != _generation) return;
       choiceError = e.statusCode;
+      if (e.statusCode == 401) _retireAccess();
     } on StaffNetworkException {
       if (_disposed || generation != _generation) return;
       choiceError = 0;

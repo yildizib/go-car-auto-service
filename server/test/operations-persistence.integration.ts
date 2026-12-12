@@ -50,7 +50,7 @@ describe("maintenance operation persistence", () => {
       work,
     );
   const repo = (m: EntityManager, location = f.a.location) =>
-    new OperationRepository(m, f.a.id, location);
+    new OperationRepository(m, f.a.id, location, async () => {});
   jest.setTimeout(60000);
   beforeAll(async () => {
     if (!process.env.TEST_DATABASE_URL)
@@ -199,7 +199,7 @@ describe("maintenance operation persistence", () => {
       ),
     );
     expect(updated.items[0].updatedBy).toBe(f.a.actor);
-    expect(updated.items[0].updatedAt).toBeInstanceOf(Date);
+    expect(updated.items[0].updatedAt).toMatch(/\.\d{6}Z$/);
     await expect(
       tx("checklist.update", (m) =>
         repo(m).updateItem(

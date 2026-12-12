@@ -21,12 +21,22 @@ import {
   permissionWriteContext,
 } from "../permissions/orm-permission-security";
 
+const utc = (column: string) =>
+  `to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+
 export class OperationRepository {
   constructor(
     private readonly manager: EntityManager,
     private readonly tenant: string,
     private readonly location: string,
+    private readonly assertSession?: () => Promise<void>,
   ) {}
+
+  private async assertWriteSession() {
+    if (!this.assertSession)
+      throw new Error("Write session assertion required");
+    await this.assertSession();
+  }
 
   private async readPermission() {
     if (!(await permissionAllowed(this.manager, "visit.read")))
@@ -36,6 +46,7 @@ export class OperationRepository {
   private async writeVisit(visitId: string, permissions: PermissionKey[]) {
     const ctx = await permissionWriteContext(this.manager);
     await lockTenantAdministration(this.manager, this.tenant);
+    await this.assertWriteSession();
     await this.readPermission();
     for (const permission of permissions)
       if (!(await permissionAllowed(this.manager, permission, this.location)))
@@ -77,15 +88,62 @@ export class OperationRepository {
   }
 
   private async view(visitId: string, operationId: string) {
-    const operation = await this.operation(visitId, operationId);
+    const operation = await this.operationProjection()
+      .where("o.tenantId = :tenant AND o.visitId = :visit AND o.id = :id", {
+        tenant: this.tenant,
+        visit: visitId,
+        id: operationId,
+      })
+      .andWhere("o.deletedAt IS NULL")
+      .getRawOne();
+    if (!operation) throw new OperationFailure("not_found");
     const items = await getVerifiedRepository(
       this.manager,
       OperationChecklistItemEntity,
-    ).find({
-      where: { tenantId: this.tenant, operationId },
-      order: { sortOrder: "ASC", id: "ASC" },
-    });
+    )
+      .createQueryBuilder("i")
+      .select("i.id", "id")
+      .addSelect("i.tenantId", "tenantId")
+      .addSelect("i.operationId", "operationId")
+      .addSelect("i.templateItemId", "templateItemId")
+      .addSelect("i.sortOrder", "sortOrder")
+      .addSelect("i.labelTrSnapshot", "labelTrSnapshot")
+      .addSelect("i.labelEnSnapshot", "labelEnSnapshot")
+      .addSelect("i.labelEsSnapshot", "labelEsSnapshot")
+      .addSelect("i.status", "status")
+      .addSelect("i.notApplicableReason", "notApplicableReason")
+      .addSelect("i.version", "version")
+      .addSelect(utc("i.createdAt"), "createdAt")
+      .addSelect("i.createdBy", "createdBy")
+      .addSelect(utc("i.updatedAt"), "updatedAt")
+      .addSelect("i.updatedBy", "updatedBy")
+      .where("i.tenantId = :tenant AND i.operationId = :id", {
+        tenant: this.tenant,
+        id: operationId,
+      })
+      .orderBy("i.sortOrder", "ASC")
+      .addOrderBy("i.id", "ASC")
+      .getRawMany();
     return { operation, items };
+  }
+
+  private operationProjection() {
+    return getVerifiedRepository(this.manager, ServiceOperationEntity)
+      .createQueryBuilder("o")
+      .select("o.id", "id")
+      .addSelect("o.tenantId", "tenantId")
+      .addSelect("o.visitId", "visitId")
+      .addSelect("o.templateRevisionId", "templateRevisionId")
+      .addSelect("o.kind", "kind")
+      .addSelect("o.title", "title")
+      .addSelect("o.note", "note")
+      .addSelect("o.version", "version")
+      .addSelect(utc("o.createdAt"), "createdAt")
+      .addSelect("o.createdBy", "createdBy")
+      .addSelect(utc("o.updatedAt"), "updatedAt")
+      .addSelect("o.updatedBy", "updatedBy")
+      .addSelect(utc("o.deletedAt"), "deletedAt")
+      .addSelect("o.deletedBy", "deletedBy");
   }
 
   async list(visitId: string) {
@@ -95,10 +153,14 @@ export class OperationRepository {
       ServiceVisitEntity,
     ).findOneBy({ tenantId: this.tenant, id: visitId });
     if (!visit) throw new OperationFailure("not_found");
-    return getVerifiedRepository(this.manager, ServiceOperationEntity).find({
-      where: { tenantId: this.tenant, visitId, deletedAt: IsNull() },
-      order: { id: "ASC" },
-    });
+    return this.operationProjection()
+      .where("o.tenantId = :tenant AND o.visitId = :visit", {
+        tenant: this.tenant,
+        visit: visitId,
+      })
+      .andWhere("o.deletedAt IS NULL")
+      .orderBy("o.id", "ASC")
+      .getRawMany();
   }
 
   async detail(visitId: string, operationId: string) {
@@ -143,6 +205,7 @@ export class OperationRepository {
       this.manager,
       ServiceOperationEntity,
     );
+    await this.assertWriteSession();
     const operation = await operations.save(
       operations.create({
         tenantId: this.tenant,
@@ -189,6 +252,7 @@ export class OperationRepository {
     if (operation.kind !== "maintenance")
       throw new OperationFailure("not_found");
     if (operation.version !== version) throw new OperationFailure("conflict");
+    await this.assertWriteSession();
     operation.note = value.note ?? null;
     operation.version = (BigInt(operation.version) + 1n).toString();
     operation.updatedAt = ctx.eventTime;
@@ -225,6 +289,7 @@ export class OperationRepository {
     });
     if (!item) throw new OperationFailure("not_found");
     if (item.version !== itemVersion) throw new OperationFailure("conflict");
+    await this.assertWriteSession();
     item.status = value.status;
     item.notApplicableReason = value.notApplicableReason ?? null;
     item.version = (BigInt(item.version) + 1n).toString();
