@@ -40,3 +40,20 @@ tools/.issue-bodies/
 # Worktree-local Flutter SDK and caches
 .local-sdk/
 .flutter-releases.json
+
+# Project-local engineering tools, configuration, and caches
+/.rk/
+/.rtk/
+/.serena/
+/.beads/
+/.beads.gate.lock*
+/.agents/
+/.codex/
+/.opencode/
+/.claude/
+/.engineering-skills-lab.json
+
+# Local OpenSpec and Graphify artifacts
+/openspec/
+/graphify-out/
+/.graphify/
