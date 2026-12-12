@@ -6,7 +6,7 @@ The product owner and delivery roles need a single repo-owned roadmap and a main
 
 | Criterion | Expected outcome | Evidence |
 | --- | --- | --- |
-| K1 | Roadmap phases have a goal, exit criteria and a task index link. The main index preserves every GE ID and its existing issue, status and evidence. | Tester compares old and new records against the GitHub inventory, before CI. |
+| K1 | Roadmap phases in canonical `docs/PLAN.md` have a goal, exit criteria and a task index link. The main index preserves every GE ID and its existing issue, status and evidence. | Tester compares old and new records against the GitHub inventory, before CI. |
 | K2 | Open GE work links to an issue plan, a dependency-aware task table and a delivery record. Completed work retains its historical checks and evidence. | Tester checks links, ID uniqueness, open scopes, and preserved history, before CI. |
 | K3 | Active project setup and workflow do not depend on OpenSpec or Graphify. Local tool state is ignored; current user changes and archived evidence are preserved. | Tester checks project wiring and ignore behavior from a clean candidate, before CI. |
 | K4 | The documentation gate still enforces links, diagrams and planning consistency against the new layout. | Tester verifies the expected validator behavior; local CI runs the locked parser, fixture suite and checker after Tester clearance. |

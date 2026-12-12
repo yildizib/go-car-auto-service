@@ -1,6 +1,6 @@
 # Go Electric V1 delivery tasks
 
-Status: implementation in progress. The repository has a server and Flutter client foundation, database schema, tenant RLS, and an HTML prototype. Product flows remain incomplete. This file is the progress ledger for implementation; closed issues have passed their recorded historical gates. See the [roadmap](ROADMAP.md) and [historical ledger](TASKS-HISTORY.md). Priority is unranked until explicitly decided; mandatory identifies V1 backlog scope.
+Status: implementation in progress. The repository has a server and Flutter client foundation, database schema, tenant RLS, and an HTML prototype. Product flows remain incomplete. This file is the progress ledger for implementation; closed issues have passed their recorded historical gates. See the [roadmap](PLAN.md#v1-delivery-roadmap) and [historical ledger](TASKS-HISTORY.md). Priority is unranked until explicitly decided; mandatory identifies V1 backlog scope.
 
 The accepted product and delivery decisions live in [PLAN.md](PLAN.md), [FLOWS.md](FLOWS.md), [ERD.md](ERD.md), and [WORKFLOW.md](WORKFLOW.md). The [HTML prototype](../tools/go-electric-prototype/README.md) is a screen and state reference only. If a task exposes a decision conflict, reconcile the affected normative documents in the same review before implementing a new rule. V1 exclusions in the plan are not backlog items here.
 
@@ -18,6 +18,8 @@ The repository structure is `server/` for NestJS modules (domain, use cases/port
 - For every tenant write, use the authenticated actor and server UTC clock, a transaction, optimistic version checks, composite tenant keys, RLS transaction context, and the single database audit mechanism. Reject client-supplied lifecycle actors/times. New table migrations must add applicable RLS, audit trigger, indexes, and rollback or forward-fix verification before the feature PR merges.
 
 ## Parallel work plan and merge gates
+
+The following wave table is historical planning context, not the active roadmap. Use the [canonical phase roadmap](PLAN.md#v1-delivery-roadmap) and current issue dependencies for planning.
 
 | Gate | Agent A | Agent B | Agent C | Merge condition |
 | --- | --- | --- | --- | --- |
