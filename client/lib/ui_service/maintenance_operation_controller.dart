@@ -7,25 +7,40 @@ class MaintenanceOperationController extends ChangeNotifier {
   final MaintenanceOperationService _service;
   final String tenant, location, visit;
   MaintenanceDetail? detail;
-  bool busy = false, stale = false;
+  bool busy = false, stale = false, reloadRequired = false;
   int? error;
   bool _disposed = false;
+  int _generation = 0;
 
   Future<void> load(String operation) async {
+    final generation = ++_generation;
     busy = true;
     error = null;
     _notify();
     try {
-      detail = await _service.detail(tenant, location, visit, operation);
+      final result = await _service.detail(tenant, location, visit, operation);
+      if (_disposed || generation != _generation) return;
+      detail = result;
+      reloadRequired = false;
     } on ApiFailure catch (e) {
+      if (_disposed || generation != _generation) return;
       error = e.statusCode;
+      if (e.statusCode == 401 || e.statusCode == 403) detail = null;
     } on StaffNetworkException {
+      if (_disposed || generation != _generation) return;
       error = 0;
     } on StaffProtocolException {
+      if (_disposed || generation != _generation) return;
       error = 0;
+    } on FormatException {
+      if (_disposed || generation != _generation) return;
+      detail = null;
+      error = 401;
     } finally {
-      busy = false;
-      _notify();
+      if (!_disposed && generation == _generation) {
+        busy = false;
+        _notify();
+      }
     }
   }
 
@@ -64,36 +79,63 @@ class MaintenanceOperationController extends ChangeNotifier {
   }
 
   Future<void> _write(Future<MaintenanceDetail> Function() action) async {
-    if (busy) return;
+    if (busy || reloadRequired || _disposed) return;
+    final generation = ++_generation;
     busy = true;
     stale = false;
     error = null;
     _notify();
     try {
-      detail = await action();
+      final result = await action();
+      if (_disposed || generation != _generation) return;
+      detail = result;
     } on ApiFailure catch (e) {
+      if (_disposed || generation != _generation) return;
       if (e.statusCode == 409 && detail != null) {
         stale = true;
+        reloadRequired = true;
         try {
-          detail = await _service.detail(
+          final result = await _service.detail(
               tenant, location, visit, detail!.operation.id);
+          if (_disposed || generation != _generation) return;
+          detail = result;
+          reloadRequired = false;
         } on ApiFailure catch (reload) {
+          if (_disposed || generation != _generation) return;
           error = reload.statusCode;
+          if (reload.statusCode == 401 || reload.statusCode == 403) {
+            detail = null;
+          }
         } on StaffNetworkException {
+          if (_disposed || generation != _generation) return;
           error = 0;
         } on StaffProtocolException {
+          if (_disposed || generation != _generation) return;
           error = 0;
+        } on FormatException {
+          if (_disposed || generation != _generation) return;
+          detail = null;
+          error = 401;
         }
       } else {
         error = e.statusCode;
+        if (e.statusCode == 401 || e.statusCode == 403) detail = null;
       }
     } on StaffNetworkException {
+      if (_disposed || generation != _generation) return;
       error = 0;
     } on StaffProtocolException {
+      if (_disposed || generation != _generation) return;
       error = 0;
+    } on FormatException {
+      if (_disposed || generation != _generation) return;
+      detail = null;
+      error = 401;
     } finally {
-      busy = false;
-      _notify();
+      if (!_disposed && generation == _generation) {
+        busy = false;
+        _notify();
+      }
     }
   }
 
@@ -104,6 +146,7 @@ class MaintenanceOperationController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _generation++;
     super.dispose();
   }
 }

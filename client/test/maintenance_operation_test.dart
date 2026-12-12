@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_electric_client/service/maintenance_operation_service.dart';
 import 'package:go_electric_client/ui/maintenance_operation_widget.dart';
 import 'package:go_electric_client/ui_service/maintenance_operation_controller.dart';
+import 'package:go_electric_client/ui_service/maintenance_panel_controller.dart';
+import 'package:go_electric_client/service/template_service.dart';
 
 MaintenanceDetail makeDetail(
         {String version = '1', String note = 'original'}) =>
@@ -37,6 +40,8 @@ MaintenanceDetail makeDetail(
     });
 
 class FakeService implements MaintenanceOperationService {
+  @override
+  void close() {}
   int creates = 0, updates = 0, reads = 0, itemWrites = 0;
   bool conflict = false;
   bool networkFailure = false;
@@ -86,6 +91,35 @@ class FakeService implements MaintenanceOperationService {
   }
 }
 
+class DelayedService extends FakeService {
+  final pending = Completer<MaintenanceDetail>();
+  @override
+  Future<MaintenanceDetail> detail(
+          String tenant, String location, String visit, String operation) =>
+      pending.future;
+}
+
+class FakeTemplates implements TemplateService {
+  final List<String> paths = [];
+  @override
+  Future<Map<String, Object?>> request(
+      String method, String path, String tenant, String location,
+      [Map<String, Object?>? body]) async {
+    paths.add(path);
+    return {
+      'items': [
+        {
+          'id': '4',
+          'titleTr': 'Bakım',
+          'titleEn': 'Service',
+          'titleEs': 'Servicio',
+          'suggestAtKm': 5000
+        }
+      ]
+    };
+  }
+}
+
 void main() {
   test('requires a reason and reloads after a stale write', () async {
     final service = FakeService();
@@ -115,8 +149,38 @@ void main() {
     await controller.saveNote('stale');
     expect(controller.stale, isTrue);
     expect(controller.error, 0);
+    expect(controller.reloadRequired, isTrue);
     expect(controller.detail!.operation.version, '1');
+    await controller.saveNote('must not retry');
+    expect(service.updates, 1);
     controller.dispose();
+  });
+
+  test('retired controllers ignore late responses', () async {
+    final service = DelayedService();
+    final controller = MaintenanceOperationController(service, '1', '2', '3');
+    final pending = controller.load('5');
+    controller.dispose();
+    service.pending.complete(makeDetail());
+    await pending;
+    expect(controller.detail, isNull);
+  });
+
+  test('published choices remain advisory and require explicit confirmation',
+      () async {
+    final service = FakeService();
+    final templates = FakeTemplates();
+    final panel =
+        MaintenancePanelController(service, templates, '1', '2', '3', true);
+    await panel.loadOperations();
+    await panel.loadChoices();
+    expect(templates.paths, ['/published?limit=25&offset=0']);
+    expect(panel.choices.single.suggestAtKm, 5000);
+    expect(service.creates, 0);
+    await panel.operation.create(panel.choices.single.id, null);
+    expect(service.selectedRevision, '4');
+    expect(panel.operations.single.id, '5');
+    panel.dispose();
   });
 
   testWidgets(
@@ -149,6 +213,35 @@ void main() {
     expect(find.text('Brake'), findsOneWidget);
     expect(find.textContaining('7'), findsWidgets);
     expect(find.text('original'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    controller.dispose();
+  });
+
+  testWidgets('note and checklist permissions remain independent',
+      (tester) async {
+    final service = FakeService();
+    final controller = MaintenanceOperationController(service, '1', '2', '3');
+    await controller.load('5');
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: MaintenanceOperationWidget(
+            controller: controller,
+            publishedChoices: const [],
+            canCreate: false,
+            canUpdateOperation: false,
+            canUpdateChecklist: true,
+            visitOpen: true,
+          ),
+        ),
+      ),
+    ));
+    expect(find.text('Save note'), findsNothing);
+    expect(find.text('Done'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(service.itemWrites, 1);
+    expect(service.updates, 0);
     await tester.pumpWidget(const SizedBox());
     controller.dispose();
   });

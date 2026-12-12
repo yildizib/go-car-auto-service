@@ -60,6 +60,9 @@ import 'ui_service/visit_timeline_controller.dart';
 import 'facade/visit_media_facade.dart';
 import 'service/visit_media_service.dart';
 import 'ui_service/visit_media_controller.dart';
+import 'facade/maintenance_operation_facade.dart';
+import 'facade/maintenance_operation_transport.dart';
+import 'service/maintenance_operation_service.dart';
 
 // There is no identity integration yet; never invent an authenticated session.
 class UnavailableSession implements SessionFacade {
@@ -189,6 +192,13 @@ void startApp({required bool platform}) {
           VisitTimelineService(VisitTimelineFacade(facade, transport)),
           staffContext,
         ),
+        maintenance: MaintenanceOperationService(MaintenanceOperationFacade(
+          facade,
+          MaintenanceOperationTransport(Uri.parse(apiBase),
+              allowInsecureLoopback: allowLoopback),
+        )),
+        maintenanceTemplates:
+            TemplateService(TemplateFacade(facade, transport)),
       );
       visitMedia = VisitMediaController(
         VisitMediaService(VisitMediaFacade(facade, transport)),

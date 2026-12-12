@@ -186,6 +186,8 @@ export class OperationRepository {
     const value = normalizeOperation(input);
     const ctx = await this.writeVisit(visitId, ["operation.update_open"]);
     const operation = await this.operation(visitId, operationId, true);
+    if (operation.kind !== "maintenance")
+      throw new OperationFailure("not_found");
     if (operation.version !== version) throw new OperationFailure("conflict");
     operation.note = value.note ?? null;
     operation.version = (BigInt(operation.version) + 1n).toString();

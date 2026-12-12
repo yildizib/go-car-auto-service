@@ -7,6 +7,7 @@ class MaintenanceOperationFacade {
   MaintenanceOperationFacade(this._auth, this._transport);
   final StaffAuthFacade _auth;
   final MaintenanceOperationTransport _transport;
+  void close() => _transport.close();
 
   String _path(String visit, [String? operation, String? item]) {
     final v = DecimalId(visit).value;

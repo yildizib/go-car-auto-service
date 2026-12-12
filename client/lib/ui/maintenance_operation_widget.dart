@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../ui_service/maintenance_operation_controller.dart';
+import 'maintenance_copy.dart';
 
 class PublishedMaintenanceChoice {
   const PublishedMaintenanceChoice(this.id, this.tr, this.en, this.es,
@@ -21,12 +22,14 @@ class MaintenanceOperationWidget extends StatefulWidget {
       required this.canCreate,
       required this.canUpdateOperation,
       required this.canUpdateChecklist,
-      required this.visitOpen});
+      required this.visitOpen,
+      this.mileageKm});
   final MaintenanceOperationController controller;
 
   /// The integration owner supplies only revisions from the published choices endpoint.
   final List<PublishedMaintenanceChoice> publishedChoices;
   final bool canCreate, canUpdateOperation, canUpdateChecklist, visitOpen;
+  final int? mileageKm;
   @override
   State<MaintenanceOperationWidget> createState() =>
       _MaintenanceOperationWidgetState();
@@ -82,15 +85,11 @@ class _MaintenanceOperationWidgetState
   @override
   Widget build(BuildContext context) {
     final language = Localizations.localeOf(context).languageCode;
-    String text(String en, String tr, String es) => language == 'tr'
-        ? tr
-        : language == 'es'
-            ? es
-            : en;
+    String text(MaintenanceCopy key) => maintenanceCopy(context, key);
     String stateLabel(String state) => switch (state) {
-          'pending' => text('Pending', 'Bekliyor', 'Pendiente'),
-          'done' => text('Done', 'Tamamlandı', 'Hecho'),
-          _ => text('Not applicable', 'Uygulanamaz', 'No aplicable'),
+          'pending' => text(MaintenanceCopy.pending),
+          'done' => text(MaintenanceCopy.done),
+          _ => text(MaintenanceCopy.notApplicable),
         };
     return ListenableBuilder(
       listenable: widget.controller,
@@ -100,28 +99,26 @@ class _MaintenanceOperationWidgetState
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (controller.stale)
             Text(controller.error == null
-                ? text(
-                    'This record changed. Current data reloaded.',
-                    'Kayıt değişti. Güncel veriler yüklendi.',
-                    'El registro cambió. Se cargaron los datos actuales.')
-                : text(
-                    'This record changed. Reload failed.',
-                    'Kayıt değişti. Yeniden yüklenemedi.',
-                    'El registro cambió. Falló la recarga.')),
+                ? text(MaintenanceCopy.reloaded)
+                : text(MaintenanceCopy.reloadFailed)),
           if (controller.error != null)
-            Text(
-                '${text('Unable to save or load', 'Kaydetme veya yükleme başarısız', 'No se pudo guardar o cargar')}: ${controller.error}'),
+            Text('${text(MaintenanceCopy.saveFailed)}: ${controller.error}'),
+          if (controller.reloadRequired && detail != null)
+            TextButton(
+                onPressed: controller.busy
+                    ? null
+                    : () => controller.load(detail.operation.id),
+                child: Text(text(MaintenanceCopy.reload))),
           if (detail == null && widget.canCreate && widget.visitOpen) ...[
             DropdownButtonFormField<String>(
               initialValue: selected,
-              decoration: InputDecoration(
-                  labelText: text('Published checklist',
-                      'Yayımlanmış kontrol listesi', 'Lista publicada')),
+              decoration:
+                  InputDecoration(labelText: text(MaintenanceCopy.published)),
               items: widget.publishedChoices
                   .map((choice) => DropdownMenuItem(
                       value: choice.id,
                       child: Text(
-                          '${choice.title(language)}${choice.suggestAtKm == null ? '' : ' (${choice.suggestAtKm} km)'}')))
+                          '${choice.title(language)}${choice.suggestAtKm == null ? '' : ' (${choice.suggestAtKm} km)'}${widget.mileageKm != null && choice.suggestAtKm != null && widget.mileageKm! >= choice.suggestAtKm! ? ' · ${text(MaintenanceCopy.suggested)}' : ''}')))
                   .toList(),
               onChanged: controller.busy
                   ? null
@@ -131,25 +128,23 @@ class _MaintenanceOperationWidgetState
                 onPressed: controller.busy || selected == null
                     ? null
                     : () => controller.create(selected!, note.text),
-                child: Text(text(
-                    'Confirm checklist', 'Listeyi onayla', 'Confirmar lista'))),
+                child: Text(text(MaintenanceCopy.confirm))),
           ],
           if (detail != null) ...[
             TextField(
                 controller: note,
                 enabled: widget.visitOpen &&
                     widget.canUpdateOperation &&
-                    !controller.busy,
-                decoration: InputDecoration(
-                    labelText: text(
-                        'Operation note', 'İşlem notu', 'Nota de operación'))),
+                    !controller.busy &&
+                    !controller.reloadRequired,
+                decoration:
+                    InputDecoration(labelText: text(MaintenanceCopy.note))),
             if (widget.visitOpen && widget.canUpdateOperation)
               TextButton(
-                  onPressed: controller.busy
+                  onPressed: controller.busy || controller.reloadRequired
                       ? null
                       : () => controller.saveNote(note.text),
-                  child:
-                      Text(text('Save note', 'Notu kaydet', 'Guardar nota'))),
+                  child: Text(text(MaintenanceCopy.saveNote))),
             for (final item in detail.items) ...[
               ListTile(
                   title: Text(item.label(language)),
@@ -159,13 +154,13 @@ class _MaintenanceOperationWidgetState
                 TextField(
                     controller: reasons.putIfAbsent(item.id,
                         () => TextEditingController(text: item.reason)),
+                    enabled: !controller.busy && !controller.reloadRequired,
                     decoration: InputDecoration(
-                        labelText: text('Not applicable reason',
-                            'Uygulanamaz nedeni', 'Motivo de no aplicación'))),
+                        labelText: text(MaintenanceCopy.reason))),
                 Wrap(children: [
                   for (final state in ['pending', 'done', 'not_applicable'])
                     TextButton(
-                        onPressed: controller.busy
+                        onPressed: controller.busy || controller.reloadRequired
                             ? null
                             : () => controller.saveItem(
                                 item,

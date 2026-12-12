@@ -8,6 +8,7 @@ export '../core/staff_auth.dart'
 class MaintenanceOperationService {
   MaintenanceOperationService(this._facade);
   final MaintenanceOperationFacade _facade;
+  void close() => _facade.close();
 
   Future<List<MaintenanceOperation>> list(
           String tenant, String location, String visit) =>

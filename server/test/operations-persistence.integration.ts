@@ -337,6 +337,28 @@ describe("maintenance operation persistence", () => {
     );
     expect(["first", "second"]).toContain(afterRace.operation.note);
     await f.owner.startTransaction();
+    let freeId: string;
+    try {
+      await f.owner.query(
+        "SELECT set_config('app.tenant_id',$1,true),set_config('app.actor_id',$2,true),set_config('app.request_id',$3,true),set_config('app.event_time',$4,true),set_config('app.action','fixture',true)",
+        [f.a.id, f.a.actor, randomUUID(), new Date().toISOString()],
+      );
+      const [free] = await f.owner.query(
+        "INSERT INTO service_operation(tenant_id,visit_id,kind,title,created_at,created_by) VALUES($1,$2,'free','Existing',now(),$3) RETURNING id",
+        [f.a.id, visit, f.a.actor],
+      );
+      freeId = free.id;
+      await f.owner.commitTransaction();
+    } catch (error) {
+      await f.owner.rollbackTransaction();
+      throw error;
+    }
+    await expect(
+      tx("operation.update_open", (m) =>
+        repo(m).update(visit, freeId, "1", { note: "not allowed" }),
+      ),
+    ).rejects.toThrow("not_found");
+    await f.owner.startTransaction();
     try {
       await f.owner.query(
         "SELECT set_config('app.tenant_id',$1,true),set_config('app.actor_id',$2,true),set_config('app.request_id',$3,true),set_config('app.event_time',$4,true),set_config('app.action','fixture',true)",
