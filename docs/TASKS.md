@@ -249,6 +249,10 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ## Epic 4 — Integration, operations, and pilot readiness
 
+### FIX-001 — Restore the server development dependency audit gate
+
+**Priority:** Blocking. **Phase:** 4. **Mandatory:** V1 delivery gate. **Status:** Sürüyor. **Issue:** [#101](https://github.com/yildizib/go-car-auto-service/issues/101). **Unblocks:** GE-204, GE-303, GE-306. **Details:** [plan](fixes/FIX-001-server-dev-dependency-audit/plan.md), [tasks](fixes/FIX-001-server-dev-dependency-audit/tasks.md), [delivery](fixes/FIX-001-server-dev-dependency-audit/teslim-kaydi.md).
+
 ### GE-401 — Run complete security and data acceptance suite
 
 **Priority:** Unranked. **Phase:** 4. **Mandatory:** V1. **Status:** Planned. **Issue:** [#42](https://github.com/yildizib/go-car-auto-service/issues/42). **Dependencies:** GE-107, GE-211, GE-309. **Flows:** F1–F17. **Details:** [plan](features/ge-401/plan.md), [tasks](features/ge-401/tasks.md), [delivery](features/ge-401/teslim-kaydi.md).
