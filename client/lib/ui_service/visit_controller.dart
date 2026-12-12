@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import '../service/staff_context_service.dart' show ContextOption;
 import '../service/visit_service.dart';
 import 'staff_context_controller.dart';
+import 'visit_timeline_controller.dart';
 
 enum VisitError {
   contextRequired,
@@ -15,11 +16,12 @@ enum VisitError {
 }
 
 class VisitController extends ChangeNotifier {
-  VisitController(this._service, this._context) {
+  VisitController(this._service, this._context, {this.timeline}) {
     _context.addListener(_changed);
   }
   final VisitService _service;
   final StaffContextController _context;
+  final VisitTimelineController? timeline;
   List<Visit> items = [];
   Visit? selected;
   VisitError? error;
@@ -63,6 +65,7 @@ class VisitController extends ChangeNotifier {
   }
 
   void clearAccess() {
+    timeline?.clear();
     _generation++;
     _clear();
     busy = false;
@@ -75,6 +78,7 @@ class VisitController extends ChangeNotifier {
     _disposed = true;
     _generation++;
     _context.removeListener(_changed);
+    timeline?.dispose();
     super.dispose();
   }
 

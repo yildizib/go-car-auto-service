@@ -54,6 +54,9 @@ import 'ui_service/intake_controller.dart';
 import 'facade/visit_facade.dart';
 import 'service/visit_service.dart';
 import 'ui_service/visit_controller.dart';
+import 'facade/visit_timeline_facade.dart';
+import 'service/visit_timeline_service.dart';
+import 'ui_service/visit_timeline_controller.dart';
 import 'facade/visit_media_facade.dart';
 import 'service/visit_media_service.dart';
 import 'ui_service/visit_media_controller.dart';
@@ -110,8 +113,12 @@ void startApp({required bool platform}) {
   final platformSupport = platformFacade == null || platformAuth == null
       ? null
       : PlatformSupportController(
-          PlatformSupportService(PlatformSupportFacade(
-              platformFacade, PlatformTenantsFacade(platformFacade))),
+          PlatformSupportService(
+            PlatformSupportFacade(
+              platformFacade,
+              PlatformTenantsFacade(platformFacade),
+            ),
+          ),
           onSessionExpired: platformAuth.signOut,
         );
   StaffAuthController? staffAuth;
@@ -178,6 +185,10 @@ void startApp({required bool platform}) {
       visits = VisitController(
         VisitService(VisitFacade(facade, transport)),
         staffContext,
+        timeline: VisitTimelineController(
+          VisitTimelineService(VisitTimelineFacade(facade, transport)),
+          staffContext,
+        ),
       );
       visitMedia = VisitMediaController(
         VisitMediaService(VisitMediaFacade(facade, transport)),

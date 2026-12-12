@@ -47,15 +47,29 @@ class StaffHttpTransport implements StaffAuthTransport {
     final uri = Uri.parse(path);
     final list = uri.path == '/api/v1/visits';
     final detail = RegExp(r'^/api/v1/visits/[1-9][0-9]*$').hasMatch(uri.path);
+    final timelineList =
+        RegExp(r'^/api/v1/visits/[1-9][0-9]*/timeline$').hasMatch(uri.path);
+    final timelineDetail = RegExp(
+      r'^/api/v1/visits/[1-9][0-9]*/timeline/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+    ).hasMatch(uri.path);
     if (uri.hasAuthority ||
         uri.hasScheme ||
         uri.hasFragment ||
-        !((method == 'GET' && (list || (detail && !uri.hasQuery))) ||
+        !((method == 'GET' &&
+                (list ||
+                    timelineList ||
+                    ((detail || timelineDetail) && !uri.hasQuery))) ||
             (method == 'PATCH' && detail && !uri.hasQuery))) {
       throw ArgumentError('Invalid API operation');
     }
-    return _send(method, path,
-        bearer: bearer, tenantId: tenantId, locationId: locationId, body: body);
+    return _send(
+      method,
+      path,
+      bearer: bearer,
+      tenantId: tenantId,
+      locationId: locationId,
+      body: body,
+    );
   }
 
   Future<Uint8List> sendVisitMedia({
@@ -105,8 +119,9 @@ class StaffHttpTransport implements StaffAuthTransport {
           ? maxVisitMediaBytes
           : 1024 * 1024;
       final bytes = BytesBuilder(copy: false);
-      await for (final chunk
-          in response.stream.timeout(const Duration(seconds: 15))) {
+      await for (final chunk in response.stream.timeout(
+        const Duration(seconds: 15),
+      )) {
         if (bytes.length + chunk.length > limit) {
           throw const StaffProtocolException();
         }

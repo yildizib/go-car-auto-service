@@ -43,6 +43,9 @@ import { IntakeService } from "./application/intake/service";
 import { ScopedIntake } from "./adapters/persistence/intake/intake.repository";
 import { VisitModule } from "./adapters/http/visit/module";
 import { VisitService } from "./application/visit/service";
+import { VisitTimelineService } from "./application/visit-timeline/service";
+import { VisitTimelineModule } from "./adapters/http/visit-timeline/module";
+import { ScopedVisitTimeline } from "./adapters/persistence/visit/visit-timeline.repository";
 import { ScopedVisits } from "./adapters/persistence/visit/scoped-visits";
 import { VisitMediaModule } from "./adapters/http/visit-media/module";
 import { ScopedVisitMedia } from "./adapters/persistence/media/scoped-visit-media";
@@ -139,6 +142,11 @@ export class AppModule {
         ),
         VisitModule.register(
           new VisitService(new ScopedVisits(contextService, sources.tenant)),
+        ),
+        VisitTimelineModule.register(
+          new VisitTimelineService(
+            new ScopedVisitTimeline(contextService, sources.tenant),
+          ),
         ),
         VisitMediaModule.register(
           new ScopedVisitMedia(
