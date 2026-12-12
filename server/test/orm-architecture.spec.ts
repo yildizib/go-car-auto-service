@@ -53,6 +53,12 @@ function violations(name: string, source: string): string[] {
   const templateRepository = normalized.endsWith(
     "/src/adapters/persistence/templates/template.repository.ts",
   );
+  const operationRepository = normalized.endsWith(
+    "/src/adapters/persistence/operations/operation.repository.ts",
+  );
+  const operationScope = normalized.endsWith(
+    "/src/adapters/persistence/operations/scoped-operations.ts",
+  );
   const auditRepository = normalized.endsWith(
     "/src/adapters/persistence/audit-inspection/audit.repository.ts",
   );
@@ -266,13 +272,15 @@ function violations(name: string, source: string): string[] {
                         "updateTenantSettings",
                         "TenantSettingsRow",
                       ]
-                    : visitMediaCatalog || visitMediaScope
-                      ? ["getVerifiedRepository", "assertStaffSession"]
-                      : permissionRepository || mediaCatalog
-                        ? ["getVerifiedRepository"]
-                        : name.endsWith(".repository.ts")
-                          ? ["getVerifiedRepository", "assertVerifiedManager"]
-                          : [];
+                    : operationScope
+                      ? ["assertStaffSession"]
+                      : visitMediaCatalog || visitMediaScope
+                        ? ["getVerifiedRepository", "assertStaffSession"]
+                        : permissionRepository || mediaCatalog
+                          ? ["getVerifiedRepository"]
+                          : name.endsWith(".repository.ts")
+                            ? ["getVerifiedRepository", "assertVerifiedManager"]
+                            : [];
         if (
           !bindings ||
           !ts.isNamedImports(bindings) ||
@@ -343,6 +351,7 @@ function violations(name: string, source: string): string[] {
         !intakeRepository &&
         !visitRepository &&
         !templateRepository &&
+        !operationRepository &&
         !auditRepository &&
         !mediaCatalog &&
         !visitMediaScope &&

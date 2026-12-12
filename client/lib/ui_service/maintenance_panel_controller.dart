@@ -1,0 +1,165 @@
+import 'package:flutter/foundation.dart';
+import '../service/maintenance_operation_service.dart';
+import '../service/template_service.dart';
+import 'maintenance_operation_controller.dart';
+
+class MaintenanceChoice {
+  const MaintenanceChoice(this.id, this.tr, this.en, this.es, this.suggestAtKm);
+  final String id, tr, en, es;
+  final int? suggestAtKm;
+}
+
+class MaintenancePanelController extends ChangeNotifier {
+  MaintenancePanelController(this._service, this._templates, this.tenant,
+      this.location, this.visit, this.canCreate) {
+    _newOperationController();
+  }
+  final MaintenanceOperationService _service;
+  final TemplateService _templates;
+  final String tenant, location, visit;
+  final bool canCreate;
+  late MaintenanceOperationController operation;
+  List<MaintenanceOperation> operations = [];
+  final List<MaintenanceChoice> choices = [];
+  bool loading = false,
+      loadingChoices = false,
+      moreChoices = true,
+      denied = false;
+  int? error, choiceError;
+  int _generation = 0;
+  bool _disposed = false;
+
+  void _newOperationController() {
+    operation =
+        MaintenanceOperationController(_service, tenant, location, visit);
+    operation.addListener(_changed);
+  }
+
+  void _changed() {
+    if (_disposed) return;
+    if (operation.error == 401 || operation.error == 403) {
+      if (!denied) _retireAccess();
+    } else {
+      final current = operation.detail?.operation;
+      if (current != null && !operations.any((item) => item.id == current.id)) {
+        operations = [...operations, current];
+      }
+    }
+    notifyListeners();
+  }
+
+  void _retireAccess() {
+    denied = true;
+    _generation++;
+    loading = false;
+    loadingChoices = false;
+    operations = [];
+    choices.clear();
+    operation.clearProtectedData();
+  }
+
+  void newOperation() {
+    if (operation.busy || denied || !canCreate) return;
+    operation.removeListener(_changed);
+    operation.dispose();
+    _newOperationController();
+    notifyListeners();
+  }
+
+  Future<void> loadOperations() async {
+    if (denied || _disposed) return;
+    final generation = ++_generation;
+    loading = true;
+    error = null;
+    notifyListeners();
+    try {
+      final result = await _service.list(tenant, location, visit);
+      if (_disposed || generation != _generation) return;
+      operations = result.where((item) => item.kind == 'maintenance').toList();
+    } on ApiFailure catch (e) {
+      if (_disposed || generation != _generation) return;
+      error = e.statusCode;
+      if (e.statusCode == 401 || e.statusCode == 403) {
+        _retireAccess();
+      }
+    } on StaffNetworkException {
+      if (_disposed || generation != _generation) return;
+      error = 0;
+    } on StaffProtocolException {
+      if (_disposed || generation != _generation) return;
+      error = 0;
+    } on FormatException {
+      if (_disposed || generation != _generation) return;
+      error = 401;
+      _retireAccess();
+    } finally {
+      if (!_disposed && generation == _generation) {
+        loading = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<void> loadChoices() async {
+    if (loadingChoices || !moreChoices || denied || !canCreate || _disposed) {
+      return;
+    }
+    final generation = _generation;
+    loadingChoices = true;
+    choiceError = null;
+    notifyListeners();
+    try {
+      final result = await _templates.request('GET',
+          '/published?limit=25&offset=${choices.length}', tenant, location);
+      final raw = result['items'];
+      if (raw is! List) throw const FormatException('Invalid choices');
+      final next = raw.map((value) {
+        if (value is! Map) throw const FormatException('Invalid choice');
+        final item = Map<String, Object?>.from(value);
+        final id = item['id'],
+            tr = item['titleTr'],
+            en = item['titleEn'],
+            es = item['titleEs'],
+            km = item['suggestAtKm'];
+        if (id is! String ||
+            tr is! String ||
+            en is! String ||
+            es is! String ||
+            (km != null && km is! int)) {
+          throw const FormatException('Invalid choice');
+        }
+        return MaintenanceChoice(id, tr, en, es, km as int?);
+      }).toList();
+      if (_disposed || generation != _generation) return;
+      choices.addAll(next);
+      moreChoices = next.length == 25;
+    } on TemplateException catch (e) {
+      if (_disposed || generation != _generation) return;
+      choiceError = e.statusCode;
+      if (e.statusCode == 401) _retireAccess();
+    } on StaffNetworkException {
+      if (_disposed || generation != _generation) return;
+      choiceError = 0;
+    } on StaffProtocolException {
+      if (_disposed || generation != _generation) return;
+      choiceError = 0;
+    } on FormatException {
+      if (_disposed || generation != _generation) return;
+      choiceError = 0;
+    } finally {
+      if (!_disposed && generation == _generation) {
+        loadingChoices = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _generation++;
+    operation.removeListener(_changed);
+    operation.dispose();
+    super.dispose();
+  }
+}

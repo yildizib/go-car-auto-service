@@ -1,8 +1,11 @@
 import 'package:flutter/foundation.dart';
 import '../service/staff_context_service.dart' show ContextOption;
 import '../service/visit_service.dart';
+import '../service/maintenance_operation_service.dart';
+import '../service/template_service.dart';
 import 'staff_context_controller.dart';
 import 'visit_timeline_controller.dart';
+import 'maintenance_panel_controller.dart';
 
 enum VisitError {
   contextRequired,
@@ -16,12 +19,15 @@ enum VisitError {
 }
 
 class VisitController extends ChangeNotifier {
-  VisitController(this._service, this._context, {this.timeline}) {
+  VisitController(this._service, this._context,
+      {this.timeline, this.maintenance, this.maintenanceTemplates}) {
     _context.addListener(_changed);
   }
   final VisitService _service;
   final StaffContextController _context;
   final VisitTimelineController? timeline;
+  final MaintenanceOperationService? maintenance;
+  final TemplateService? maintenanceTemplates;
   List<Visit> items = [];
   Visit? selected;
   VisitError? error;
@@ -31,6 +37,21 @@ class VisitController extends ChangeNotifier {
   String get tenantName => _context.selection?.tenant.name ?? '—';
   String get locationName => _context.selection?.location.name ?? '—';
   String? get activeLocationId => _context.selection?.location.id;
+  String? get activeTenantId => _context.selection?.tenant.id;
+  bool get hasMaintenance =>
+      maintenance != null && maintenanceTemplates != null;
+  MaintenancePanelController createMaintenancePanel(
+      String visit, bool canCreate) {
+    final selection = _context.selection;
+    if (selection == null ||
+        maintenance == null ||
+        maintenanceTemplates == null) {
+      throw StateError('Maintenance context unavailable');
+    }
+    return MaintenancePanelController(maintenance!, maintenanceTemplates!,
+        selection.tenant.id, selection.location.id, visit, canCreate);
+  }
+
   List<ContextOption> get locations => _context.locations;
   bool get canNext => items.length == 25 && offset < 1000000;
   String locationLabel(String id) {
@@ -79,6 +100,7 @@ class VisitController extends ChangeNotifier {
     _generation++;
     _context.removeListener(_changed);
     timeline?.dispose();
+    maintenance?.close();
     super.dispose();
   }
 

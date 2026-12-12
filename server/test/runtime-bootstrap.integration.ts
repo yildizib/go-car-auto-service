@@ -19,7 +19,7 @@ import { MediaAssetEntity } from "../src/adapters/persistence/orm/work-media.ent
 import { PlatformAuthActorEntity } from "../src/adapters/persistence/platform-auth/orm-platform-scope";
 import * as platformScope from "../src/adapters/persistence/platform-auth/orm-platform-scope";
 import { newToken, hashToken } from "../src/domain/platform-auth/crypto";
-import { hashPassword } from "../src/domain/staff-auth/password";
+import { hashPassword, tokenHash } from "../src/domain/staff-auth/password";
 import { RolePermissionEntity } from "../src/adapters/persistence/orm/role-permission.entity";
 import {
   createTwoTenantFixture,
@@ -462,6 +462,20 @@ describe("scoped ORM runtime bootstrap", () => {
         "UPDATE app_user SET password_hash=$1,updated_at=now(),updated_by=$2 WHERE login_name='fixture-A'",
         [await hashPassword("ExamplePassword123!"), fixture.system],
       );
+      await fixture.owner.query(
+        "UPDATE app_user SET password_hash=$1,updated_at=now(),updated_by=$2 WHERE login_name='reader-A'",
+        [await hashPassword("ExamplePassword123!"), fixture.system],
+      );
+      for (const permission of [
+        "visit.read",
+        "operation.create",
+        "checklist.update",
+      ]) {
+        await fixture.owner.query(
+          "INSERT INTO role_permission(tenant_id,role_id,permission_key,created_at,created_by) VALUES($1,$2,$3,now(),$4)",
+          [fixture.a.id, fixture.a.customRole, permission, fixture.system],
+        );
+      }
       const [customer] = await fixture.owner.query(
         "INSERT INTO customer(tenant_id,kind,first_name,last_name,phone,status,created_at,created_by) VALUES($1,'person','Boot','Strap','123','active',now(),$2) RETURNING id",
         [fixture.a.id, fixture.system],
@@ -475,6 +489,15 @@ describe("scoped ORM runtime bootstrap", () => {
       await fixture.owner.query(
         "INSERT INTO vehicle_customer(tenant_id,vehicle_id,customer_id,valid_from,created_at,created_by) VALUES($1,$2,$3,now(),now(),$4)",
         [fixture.a.id, vehicleId, customerId, fixture.system],
+      );
+      await fixture.owner.query(
+        "INSERT INTO membership_location(tenant_id,membership_id,location_id,created_at,created_by) SELECT $1,m.id,$2,now(),$3 FROM tenant_membership m JOIN actor a ON a.app_user_id=m.user_id WHERE m.tenant_id=$1 AND a.id=$4",
+        [
+          fixture.a.id,
+          fixture.a.otherLocation,
+          fixture.system,
+          fixture.a.actor,
+        ],
       );
       await fixture.owner.query("COMMIT");
     } catch (error) {
@@ -573,6 +596,276 @@ describe("scoped ORM runtime bootstrap", () => {
             version: "2",
           }),
         );
+      const template = await call("post", "/api/v1/templates")
+        .send({
+          code: "BOOT-CHECKLIST",
+          title: { tr: "Bakım", en: "Service", es: "Servicio" },
+          suggestAtKm: 5000,
+          items: [{ tr: "Fren", en: "Brake", es: "Freno" }],
+        })
+        .expect(201);
+      const revision = template.body.revision;
+      const operationPath = `/api/v1/visits/${visit.body.id}/operations`;
+      await call("post", operationPath)
+        .send({ revisionId: revision.id })
+        .expect(404);
+      await call("post", `/api/v1/templates/revisions/${revision.id}/publish`)
+        .send({ version: revision.version })
+        .expect(200);
+      const operation = await call("post", operationPath)
+        .send({ revisionId: revision.id, note: "confirmed" })
+        .expect(201);
+      expect(operation.body.items).toEqual([
+        expect.objectContaining({
+          labelTrSnapshot: "Fren",
+          labelEnSnapshot: "Brake",
+          labelEsSnapshot: "Freno",
+          status: "pending",
+        }),
+      ]);
+      const item = operation.body.items[0];
+      const itemPath = `${operationPath}/${operation.body.operation.id}/items/${item.id}`;
+      await fixture.owner.startTransaction();
+      try {
+        await fixture.owner.query(
+          "SELECT set_config('app.actor_id',$1,true),set_config('app.tenant_id',$2,true),set_config('app.request_id',$3,true),set_config('app.event_time',$4,true),set_config('app.action','fixture',true)",
+          [
+            fixture.system,
+            fixture.a.id,
+            randomUUID(),
+            new Date().toISOString(),
+          ],
+        );
+        await fixture.owner.query(
+          "UPDATE service_operation SET updated_at='2026-01-01T00:00:00.123456Z',updated_by=$1 WHERE id=$2",
+          [fixture.system, operation.body.operation.id],
+        );
+        await fixture.owner.query(
+          "UPDATE operation_checklist_item SET updated_at='2026-01-01T00:00:00.654321Z',updated_by=$1 WHERE id=$2",
+          [fixture.system, item.id],
+        );
+        await fixture.owner.commitTransaction();
+      } catch (error) {
+        await fixture.owner.rollbackTransaction();
+        throw error;
+      }
+      const preciseList = await call("get", operationPath).expect(200);
+      expect(preciseList.body.items[0].updatedAt).toBe(
+        "2026-01-01T00:00:00.123456Z",
+      );
+      const preciseDetail = await call(
+        "get",
+        `${operationPath}/${operation.body.operation.id}`,
+      ).expect(200);
+      expect(preciseDetail.body.operation.updatedAt).toBe(
+        "2026-01-01T00:00:00.123456Z",
+      );
+      expect(preciseDetail.body.items[0].updatedAt).toBe(
+        "2026-01-01T00:00:00.654321Z",
+      );
+      const beforeExpiry = await fixture.owner.query(
+        "SELECT o.version AS operation_version, i.version AS item_version, i.status, (SELECT count(*)::int FROM audit_event WHERE tenant_id=$1 AND subject_id IN (o.id,i.id) AND subject_type IN ('service_operation','operation_checklist_item')) AS audits FROM service_operation o JOIN operation_checklist_item i ON i.operation_id=o.id WHERE o.id=$2 AND i.id=$3",
+        [fixture.a.id, operation.body.operation.id, item.id],
+      );
+      for (const expiry of ["access_expires_at", "expires_at"] as const) {
+        await fixture.owner.query(
+          `UPDATE auth_session SET ${expiry}=clock_timestamp()+interval '5 seconds' WHERE access_token_hash=$1`,
+          [tokenHash(session.body.accessToken)],
+        );
+        await fixture.owner.startTransaction();
+        let pending: Promise<request.Response> | undefined;
+        try {
+          if (expiry === "access_expires_at") {
+            await fixture.owner.query(
+              "SELECT pg_advisory_xact_lock(hashtextextended('go-electric-admin:' || $1::text,0))",
+              [fixture.a.id],
+            );
+          } else {
+            await fixture.owner.query(
+              "SELECT id FROM operation_checklist_item WHERE id=$1 FOR UPDATE",
+              [item.id],
+            );
+          }
+          pending = call("patch", itemPath)
+            .send({
+              operationVersion: operation.body.operation.version,
+              version: item.version,
+              status: "done",
+            })
+            .then((response) => response);
+          let waiting = false;
+          for (let attempt = 0; attempt < 80 && !waiting; attempt++) {
+            await fixture.owner.query("SELECT pg_stat_clear_snapshot()");
+            const [state] = await fixture.owner.query(
+              "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE $1 AND pid<>pg_backend_pid()) AS waiting",
+              [
+                expiry === "access_expires_at"
+                  ? "%pg_advisory_xact_lock%"
+                  : "%OperationChecklistItemEntity%",
+              ],
+            );
+            waiting = state.waiting;
+            if (!waiting) await fixture.owner.query("SELECT pg_sleep(0.05)");
+          }
+          expect(waiting).toBe(true);
+          await fixture.owner.query(
+            `SELECT pg_sleep(GREATEST(0,extract(epoch FROM (${expiry}-clock_timestamp())))+0.05) FROM auth_session WHERE access_token_hash=$1`,
+            [tokenHash(session.body.accessToken)],
+          );
+        } finally {
+          await fixture.owner.rollbackTransaction();
+        }
+        expect((await pending!).status).toBe(401);
+        expect(
+          await fixture.owner.query(
+            "SELECT o.version AS operation_version, i.version AS item_version, i.status, (SELECT count(*)::int FROM audit_event WHERE tenant_id=$1 AND subject_id IN (o.id,i.id) AND subject_type IN ('service_operation','operation_checklist_item')) AS audits FROM service_operation o JOIN operation_checklist_item i ON i.operation_id=o.id WHERE o.id=$2 AND i.id=$3",
+            [fixture.a.id, operation.body.operation.id, item.id],
+          ),
+        ).toEqual(beforeExpiry);
+        const replacement = await request(app.getHttpServer())
+          .post("/api/v1/staff/sessions/sign-in")
+          .send({ loginName: "fixture-A", password: "ExamplePassword123!" })
+          .expect(200);
+        session.body.accessToken = replacement.body.accessToken;
+      }
+      await call("get", `${operationPath}/${operation.body.operation.id}`)
+        .set("X-Location-Id", fixture.a.otherLocation)
+        .expect(200);
+      const beforeDenied = await fixture.owner.query(
+        "SELECT count(*)::int AS count FROM audit_event WHERE tenant_id=$1 AND subject_type='operation_checklist_item' AND subject_id=$2",
+        [fixture.a.id, item.id],
+      );
+      await call("patch", itemPath)
+        .set("X-Location-Id", fixture.a.otherLocation)
+        .send({
+          operationVersion: operation.body.operation.version,
+          version: item.version,
+          status: "done",
+        })
+        .expect(403);
+      const afterDenied = await fixture.owner.query(
+        "SELECT count(*)::int AS count FROM audit_event WHERE tenant_id=$1 AND subject_type='operation_checklist_item' AND subject_id=$2",
+        [fixture.a.id, item.id],
+      );
+      expect(afterDenied).toEqual(beforeDenied);
+      await call("patch", itemPath)
+        .send({
+          operationVersion: operation.body.operation.version,
+          version: item.version,
+          status: "not_applicable",
+        })
+        .expect(400);
+      expect(
+        await fixture.owner.query(
+          "SELECT count(*)::int AS count FROM audit_event WHERE tenant_id=$1 AND subject_type='operation_checklist_item' AND subject_id=$2",
+          [fixture.a.id, item.id],
+        ),
+      ).toEqual(beforeDenied);
+      const changed = await call("patch", itemPath)
+        .send({
+          operationVersion: operation.body.operation.version,
+          version: item.version,
+          status: "done",
+        })
+        .expect(200);
+      expect(changed.body.items[0]).toMatchObject({
+        status: "done",
+        updatedBy: fixture.a.actor,
+      });
+      const afterChange = await fixture.owner.query(
+        "SELECT count(*)::int AS count FROM audit_event WHERE tenant_id=$1 AND subject_type='operation_checklist_item' AND subject_id=$2",
+        [fixture.a.id, item.id],
+      );
+      await call("patch", itemPath)
+        .send({
+          operationVersion: operation.body.operation.version,
+          version: item.version,
+          status: "pending",
+        })
+        .expect(409);
+      expect(
+        await fixture.owner.query(
+          "SELECT count(*)::int AS count FROM audit_event WHERE tenant_id=$1 AND subject_type='operation_checklist_item' AND subject_id=$2",
+          [fixture.a.id, item.id],
+        ),
+      ).toEqual(afterChange);
+      const current = await call(
+        "get",
+        `${operationPath}/${operation.body.operation.id}`,
+      ).expect(200);
+      expect(current.body.items[0].status).toBe("done");
+      const openapi = await request(app.getHttpServer())
+        .get("/api/v1/openapi.json")
+        .expect(200);
+      expect(
+        openapi.body.paths[
+          "/api/v1/visits/{visitId}/operations/{operationId}/items/{itemId}"
+        ].patch.responses["409"],
+      ).toBeDefined();
+      const readerSession = await request(app.getHttpServer())
+        .post("/api/v1/staff/sessions/sign-in")
+        .send({ loginName: "reader-A", password: "ExamplePassword123!" })
+        .expect(200);
+      const reader = (method: "get" | "post" | "patch", path: string) => {
+        const agent = request(app.getHttpServer());
+        return agent[method](path)
+          .set("authorization", `Bearer ${readerSession.body.accessToken}`)
+          .set("X-Tenant-Id", fixture.a.id)
+          .set("X-Location-Id", fixture.a.location);
+      };
+      await reader(
+        "get",
+        `${operationPath}/${operation.body.operation.id}`,
+      ).expect(200);
+      await reader("post", operationPath)
+        .send({ revisionId: revision.id })
+        .expect(403);
+      await reader("patch", `${operationPath}/${operation.body.operation.id}`)
+        .send({ version: changed.body.operation.version, note: "denied" })
+        .expect(403);
+      const readerChange = await reader("patch", itemPath)
+        .send({
+          operationVersion: changed.body.operation.version,
+          version: changed.body.items[0].version,
+          status: "pending",
+        })
+        .expect(200);
+      expect(readerChange.body.items[0]).toMatchObject({
+        status: "pending",
+        updatedBy: fixture.a.readerActor,
+      });
+      await fixture.owner.startTransaction();
+      try {
+        await fixture.owner.query(
+          "SELECT set_config('app.actor_id',$1,true),set_config('app.tenant_id',$2,true),set_config('app.request_id',$3,true),set_config('app.event_time',$4,true),set_config('app.action','fixture',true)",
+          [
+            fixture.system,
+            fixture.a.id,
+            randomUUID(),
+            new Date().toISOString(),
+          ],
+        );
+        await fixture.owner.query(
+          "INSERT INTO role_permission(tenant_id,role_id,permission_key,created_at,created_by) VALUES($1,$2,'checklist.apply',now(),$3)",
+          [fixture.a.id, fixture.a.customRole, fixture.system],
+        );
+        await fixture.owner.commitTransaction();
+      } catch (error) {
+        await fixture.owner.rollbackTransaction();
+        throw error;
+      }
+      await reader("get", "/api/v1/templates/published?limit=25&offset=0")
+        .expect(200)
+        .expect(({ body }) =>
+          expect(body.items).toEqual(
+            expect.arrayContaining([
+              expect.objectContaining({ id: revision.id }),
+            ]),
+          ),
+        );
+      await reader("post", operationPath)
+        .send({ revisionId: revision.id })
+        .expect(201);
       const png = await sharp({
         create: { width: 2, height: 2, channels: 3, background: "#345678" },
       })
@@ -610,11 +903,52 @@ describe("scoped ORM runtime bootstrap", () => {
       } finally {
         await second.close();
       }
+      await fixture.owner.startTransaction();
+      try {
+        await fixture.owner.query(
+          "SELECT set_config('app.actor_id',$1,true),set_config('app.tenant_id',$2,true),set_config('app.request_id',$3,true),set_config('app.event_time',$4,true),set_config('app.action','fixture',true)",
+          [
+            fixture.system,
+            fixture.a.id,
+            randomUUID(),
+            new Date().toISOString(),
+          ],
+        );
+        await fixture.owner.query(
+          "INSERT INTO visit_handover(tenant_id,visit_id,kind,person_name,staff_user_id,created_at,created_by) SELECT $1,$2,'pickup','Test',app_user_id,now(),$3 FROM actor WHERE id=$4",
+          [fixture.a.id, visit.body.id, fixture.system, fixture.a.actor],
+        );
+        await fixture.owner.query(
+          "UPDATE service_visit SET status='closed',closed_at=now(),result_summary='Done',pending_items_reason='Test',updated_at=now(),updated_by=$1 WHERE id=$2",
+          [fixture.system, visit.body.id],
+        );
+        await fixture.owner.commitTransaction();
+      } catch (error) {
+        await fixture.owner.rollbackTransaction();
+        throw error;
+      }
+      const beforeClosed = await fixture.owner.query(
+        "SELECT count(*)::int AS count FROM audit_event WHERE tenant_id=$1 AND subject_type='operation_checklist_item' AND subject_id=$2",
+        [fixture.a.id, item.id],
+      );
+      await call("patch", itemPath)
+        .send({
+          operationVersion: readerChange.body.operation.version,
+          version: readerChange.body.items[0].version,
+          status: "done",
+        })
+        .expect(409);
+      expect(
+        await fixture.owner.query(
+          "SELECT count(*)::int AS count FROM audit_event WHERE tenant_id=$1 AND subject_type='operation_checklist_item' AND subject_id=$2",
+          [fixture.a.id, item.id],
+        ),
+      ).toEqual(beforeClosed);
     } finally {
       await app.close();
       await rm(mediaRoot, { recursive: true, force: true });
     }
-  });
+  }, 30000);
 });
 
 async function expectDestroyed(

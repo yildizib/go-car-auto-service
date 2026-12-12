@@ -47,6 +47,9 @@ import { VisitTimelineService } from "./application/visit-timeline/service";
 import { VisitTimelineModule } from "./adapters/http/visit-timeline/module";
 import { ScopedVisitTimeline } from "./adapters/persistence/visit/visit-timeline.repository";
 import { ScopedVisits } from "./adapters/persistence/visit/scoped-visits";
+import { OperationsModule } from "./adapters/http/operations/module";
+import { OperationService } from "./application/operations/service";
+import { ScopedOperations } from "./adapters/persistence/operations/scoped-operations";
 import { VisitMediaModule } from "./adapters/http/visit-media/module";
 import { ScopedVisitMedia } from "./adapters/persistence/media/scoped-visit-media";
 import { PrivateFilesystem } from "./adapters/persistence/media/private-filesystem";
@@ -146,6 +149,11 @@ export class AppModule {
         VisitTimelineModule.register(
           new VisitTimelineService(
             new ScopedVisitTimeline(contextService, sources.tenant),
+          ),
+        ),
+        OperationsModule.register(
+          new OperationService(
+            new ScopedOperations(contextService, sources.tenant),
           ),
         ),
         VisitMediaModule.register(
