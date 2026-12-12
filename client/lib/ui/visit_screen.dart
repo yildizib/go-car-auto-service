@@ -5,6 +5,7 @@ import '../ui_service/visit_media_controller.dart';
 import 'shell.dart';
 import 'visit_copy.dart';
 import 'visit_media_widget.dart';
+import 'visit_timeline_widget.dart';
 
 class VisitScreen extends StatefulWidget {
   const VisitScreen(
@@ -295,7 +296,11 @@ class _VisitScreenState extends State<VisitScreen> {
         VisitMediaGallery(controller: widget.media!, visitId: value.id)
       else
         Text(label(VisitCopy.mediaPending)),
-      Text(label(VisitCopy.timelinePending)),
+      if (widget.controller.timeline != null && allows('visit.read'))
+        VisitTimeline(
+            controller: widget.controller.timeline!, visitId: value.id)
+      else
+        Text(label(VisitCopy.timelinePending)),
       if (value.status == 'open' &&
           value.locationId == widget.controller.activeLocationId &&
           allows('visit.read') &&
