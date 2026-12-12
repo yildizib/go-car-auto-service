@@ -1,0 +1,105 @@
+import { StaffContextService } from "../../../application/staff-context/service";
+import { AppointmentSelection } from "../../../ports/appointment";
+import {
+  ChecklistEdit,
+  OperationEdit,
+  OperationPort,
+} from "../../../ports/operations";
+import { ScopedDataSource } from "../orm/runtime-sources";
+import { withStaffContextRead } from "../staff-context/read";
+import { withStaffContextWrite } from "../staff-context/write";
+import { OperationRepository } from "./operation.repository";
+import { EntityManager } from "typeorm";
+
+export class ScopedOperations implements OperationPort {
+  constructor(
+    private readonly context: StaffContextService,
+    private readonly source: ScopedDataSource<"tenant">,
+  ) {}
+  private read<T>(
+    s: AppointmentSelection,
+    work: (repo: OperationRepository) => Promise<T>,
+  ) {
+    return withStaffContextRead(
+      this.context,
+      this.source,
+      s.token,
+      s.tenant,
+      s.location,
+      s.request,
+      (manager) => work(new OperationRepository(manager, s.tenant, s.location)),
+    );
+  }
+  private write<T>(
+    s: AppointmentSelection,
+    action: string,
+    work: (manager: EntityManager) => Promise<T>,
+  ) {
+    return withStaffContextWrite(
+      this.context,
+      this.source,
+      s.token,
+      s.tenant,
+      s.location,
+      s.request,
+      action,
+      work,
+    );
+  }
+  list(s: AppointmentSelection, visitId: string) {
+    return this.read(s, (repo) => repo.list(visitId));
+  }
+  detail(s: AppointmentSelection, visitId: string, operationId: string) {
+    return this.read(s, (repo) => repo.detail(visitId, operationId));
+  }
+  create(
+    s: AppointmentSelection,
+    visitId: string,
+    revisionId: string,
+    input: OperationEdit,
+  ) {
+    return this.write(s, "operation.create", (m) =>
+      new OperationRepository(m, s.tenant, s.location).create(
+        visitId,
+        revisionId,
+        input,
+      ),
+    );
+  }
+  update(
+    s: AppointmentSelection,
+    visitId: string,
+    operationId: string,
+    version: string,
+    input: OperationEdit,
+  ) {
+    return this.write(s, "operation.update_open", (m) =>
+      new OperationRepository(m, s.tenant, s.location).update(
+        visitId,
+        operationId,
+        version,
+        input,
+      ),
+    );
+  }
+  updateItem(
+    s: AppointmentSelection,
+    visitId: string,
+    operationId: string,
+    operationVersion: string,
+    itemId: string,
+    itemVersion: string,
+    input: ChecklistEdit,
+  ) {
+    return this.write(s, "checklist.update", (m) =>
+      new OperationRepository(m, s.tenant, s.location).updateItem(
+        visitId,
+        operationId,
+        operationVersion,
+        itemId,
+        itemVersion,
+        input,
+      ),
+    );
+  }
+}
