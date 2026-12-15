@@ -14,6 +14,8 @@ import 'package:go_electric_client/service/staff_auth_service.dart';
 import 'package:go_electric_client/service/staff_context_service.dart';
 import 'package:go_electric_client/ui/app.dart';
 import 'package:go_electric_client/ui/appointment_screen.dart';
+import 'package:go_electric_client/ui/business_copy.dart';
+import 'package:go_electric_client/ui/intake_copy.dart';
 import 'package:go_electric_client/ui/intake_screen.dart';
 import 'package:go_electric_client/ui_service/appointment_controller.dart';
 import 'package:go_electric_client/ui_service/intake_controller.dart';
@@ -34,23 +36,65 @@ class FakeContext implements StaffContextService {
 
 class FakeCustomers implements CustomerService {
   @override
+  Future<List<Customer>> search(
+    String tenant,
+    String location,
+    String query, {
+    bool suggestions = false,
+    int offset = 0,
+  }) async =>
+      query == 'Alex'
+          ? [
+              Customer.fromJson({
+                'id': '3',
+                'version': '1',
+                'kind': 'individual',
+                'firstName': 'Alex',
+                'status': 'active',
+              }),
+            ]
+          : [];
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class FakeVehicles implements VehicleService {
+  @override
+  Future<List<Vehicle>> search(
+    String tenant,
+    String location,
+    String query, {
+    int offset = 0,
+  }) async =>
+      query == 'ABC'
+          ? [
+              Vehicle.fromJson({
+                'id': '4',
+                'version': '1',
+                'plate': 'ABC',
+                'status': 'active',
+              }),
+            ]
+          : [];
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class FakeAdministration extends ChangeNotifier
     implements TenantAdministrationController {
+  FakeAdministration({
+    Set<String> permissions = const {
+      'appointment.read',
+      'appointment.create',
+      'appointment.update',
+      'appointment.cancel',
+    },
+  }) : permissions = {...permissions};
+
   @override
-  final permissions = <String>{
-    'appointment.read',
-    'appointment.create',
-    'appointment.update',
-    'appointment.cancel',
-  };
+  final Set<String> permissions;
   @override
   bool allows(String permission) => permissions.contains(permission);
   @override
@@ -78,13 +122,15 @@ class FakeAppointments implements AppointmentService {
   Map<String, Object?>? written;
   String status = 'scheduled';
   String contactName = 'Alex';
+  String locationId = '2';
   bool empty = false;
   int lists = 0, details = 0, writes = 0;
   Completer<void>? pendingWrite;
   String? lastFrom, lastTo, lastLocation;
+  String? writeMethod, writePath;
   Appointment get item => Appointment.fromJson({
         'id': '1',
-        'locationId': '2',
+        'locationId': locationId,
         'version': '3',
         'contactName': contactName,
         'contactPhone': '123',
@@ -122,6 +168,8 @@ class FakeAppointments implements AppointmentService {
       String location, Map<String, Object?> body) async {
     if (failure != null) throw AppointmentException(failure!);
     writes++;
+    writeMethod = method;
+    writePath = path;
     written = body;
     if (pendingWrite != null) await pendingWrite!.future;
     if (path.endsWith('/cancel')) {
@@ -138,7 +186,12 @@ class FakeAppointments implements AppointmentService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-Future<({StaffAuthController auth, FakeAppointments service})> staffHome(
+Future<
+    ({
+      StaffAuthController auth,
+      FakeAppointments service,
+      FakeIntake intakeService,
+    })> staffHome(
   WidgetTester tester,
   FakeAdministration administration,
   double width,
@@ -157,7 +210,7 @@ Future<({StaffAuthController auth, FakeAppointments service})> staffHome(
     StaffContextService(StaffContextFacade(facade, transport)),
   );
   final shell = ShellController.service(SessionService(NoSession()));
-  final appointments = FakeAppointments();
+  final appointments = FakeAppointments()..locationId = '3';
   final customers = FakeCustomers();
   final vehicles = FakeVehicles();
   final controller = AppointmentController(
@@ -166,7 +219,8 @@ Future<({StaffAuthController auth, FakeAppointments service})> staffHome(
     vehicles,
     context,
   );
-  final intake = IntakeController(FakeIntake(), customers, vehicles, context);
+  final intakeService = FakeIntake();
+  final intake = IntakeController(intakeService, customers, vehicles, context);
   addTearDown(() async {
     await tester.pumpWidget(const SizedBox());
     intake.dispose();
@@ -189,7 +243,22 @@ Future<({StaffAuthController auth, FakeAppointments service})> staffHome(
   );
   await auth.signIn('user', 'password');
   await tester.pumpAndSettle();
-  return (auth: auth, service: appointments);
+  return (auth: auth, service: appointments, intakeService: intakeService);
+}
+
+Future<void> tapVisible(WidgetTester tester, Finder target) async {
+  await tester.ensureVisible(target);
+  await tester.pumpAndSettle();
+  await tester.tap(target);
+  await tester.pumpAndSettle();
+}
+
+Future<void> fillField(WidgetTester tester, String label, String value) async {
+  final field = find.widgetWithText(TextField, label);
+  await tester.ensureVisible(field);
+  await tester.pumpAndSettle();
+  await tester.enterText(field, value);
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -222,44 +291,118 @@ void main() {
     ),
   ]) {
     testWidgets(
-      '${layout.name} staff shortcut opens the real form and retains list and intake',
+      '${layout.name} staff shortcut creates an appointment and shows its detail',
       (tester) async {
-        final administration = FakeAdministration()
-          ..permissions.addAll([
-            'visit.create',
-            'customer.read',
-            'vehicle.read',
-          ]);
         final app = await staffHome(
           tester,
-          administration,
+          FakeAdministration(),
           layout.width,
           layout.language,
         );
-        final navigator = tester.state<NavigatorState>(find.byType(Navigator));
         final contactName = find.widgetWithText(TextField, layout.nameField);
         expect(find.text(layout.obsolete), findsNothing);
         expect(find.text(layout.appointments), findsOneWidget);
-        expect(find.text(layout.intake), findsOneWidget);
         await tester.tap(find.widgetWithText(TextButton, layout.create));
         await tester.pumpAndSettle();
         expect(contactName, findsOneWidget);
         expect(find.text(layout.obsoleteStep), findsNothing);
         expect(app.service.lists, 0);
 
-        navigator.pop();
-        await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(TextButton, layout.appointments));
-        await tester.pumpAndSettle();
-        expect(find.text('Alex'), findsOneWidget);
-        expect(contactName, findsNothing);
-        expect(app.service.lists, 1);
+        final context = tester.element(find.byType(AppointmentScreen));
+        String copy(AppointmentCopy key) => appointmentCopy(context, key);
+        const scheduledAt = '2026-11-26T11:30:00+03:00';
+        await fillField(tester, layout.nameField, 'Jamie');
+        await fillField(tester, copy(AppointmentCopy.phone), '5551234');
+        await fillField(tester, copy(AppointmentCopy.reason), 'Brake service');
+        await fillField(tester, copy(AppointmentCopy.scheduled), scheduledAt);
+        await tapVisible(tester, find.text(copy(AppointmentCopy.save)));
 
-        navigator.pop();
-        await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(TextButton, layout.intake));
-        await tester.pumpAndSettle();
-        expect(find.byType(IntakeScreen), findsOneWidget);
+        expect(app.service.writes, 1);
+        expect(app.service.writeMethod, 'POST');
+        expect(app.service.writePath, '/api/v1/appointments');
+        expect(app.service.written!['appointment'], {
+          'contactName': 'Jamie',
+          'contactPhone': '5551234',
+          'reason': 'Brake service',
+          'plateHint': '',
+          'scheduledAt': scheduledAt,
+          'customerId': null,
+          'vehicleId': null,
+        });
+        expect(app.service.details, 1);
+        expect(find.text('Jamie'), findsOneWidget);
+        expect(contactName, findsNothing);
+      },
+    );
+
+    testWidgets('${layout.name} walk-in intake opens an unlinked visit',
+        (tester) async {
+      final app = await staffHome(
+        tester,
+        FakeAdministration(
+          permissions: {'visit.create', 'customer.read', 'vehicle.read'},
+        ),
+        layout.width,
+        layout.language,
+      );
+      await tapVisible(tester, find.widgetWithText(TextButton, layout.intake));
+      final context = tester.element(find.byType(IntakeScreen));
+      String copy(IntakeCopy key) => intakeCopy(context, key);
+      expect(find.text(copy(IntakeCopy.walkIn)), findsOneWidget);
+
+      await fillField(tester, copy(IntakeCopy.findCustomer), 'Alex');
+      await tapVisible(tester, find.text(copy(IntakeCopy.searchCustomers)));
+      await tapVisible(tester, find.widgetWithText(ListTile, 'Alex'));
+      await fillField(tester, copy(IntakeCopy.findVehicle), 'ABC');
+      await tapVisible(tester, find.text(copy(IntakeCopy.searchVehicles)));
+      await tapVisible(tester, find.widgetWithText(ListTile, 'ABC'));
+      await fillField(tester, copy(IntakeCopy.complaint), 'Brake noise');
+      await fillField(tester, copy(IntakeCopy.odometerKm), '1200');
+      await fillField(tester, copy(IntakeCopy.dropOffName), 'Alex');
+      await fillField(tester, copy(IntakeCopy.dropOffPhone), '5551234');
+      await tapVisible(tester, find.text(copy(IntakeCopy.review)));
+
+      expect(find.text(copy(IntakeCopy.reviewDirect)), findsOneWidget);
+      expect(app.intakeService.calls, 0);
+      await tapVisible(tester, find.text(copy(IntakeCopy.confirm)));
+      expect(app.intakeService.calls, 1);
+      expect(app.intakeService.body, {
+        'customerId': '3',
+        'vehicleId': '4',
+        'complaint': 'Brake noise',
+        'odometerKm': 1200,
+        'dropOff': {'name': 'Alex', 'phone': '5551234'},
+      });
+      expect(find.text('${copy(IntakeCopy.visitOpened)}: 8'), findsOneWidget);
+    });
+
+    testWidgets(
+      '${layout.name} staff with only appointment.read can list and open detail',
+      (tester) async {
+        final app = await staffHome(
+          tester,
+          FakeAdministration(permissions: {'appointment.read'}),
+          layout.width,
+          layout.language,
+        );
+        expect(find.text(layout.create), findsNothing);
+        await tapVisible(
+          tester,
+          find.widgetWithText(TextButton, layout.appointments),
+        );
+        expect(app.service.lists, 1);
+        expect(find.text(layout.create), findsNothing);
+        expect(app.service.details, 0);
+        await tapVisible(tester, find.widgetWithText(ListTile, 'Alex'));
+
+        final context = tester.element(find.byType(AppointmentScreen));
+        String copy(AppointmentCopy key) => appointmentCopy(context, key);
+        expect(app.service.details, 1);
+        expect(find.text('Service'), findsOneWidget);
+        expect(find.text('123'), findsOneWidget);
+        expect(find.text(copy(AppointmentCopy.edit)), findsNothing);
+        expect(find.text(copy(AppointmentCopy.cancel)), findsNothing);
+        expect(app.service.writes, 0);
       },
     );
 
