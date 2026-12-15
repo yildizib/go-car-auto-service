@@ -48,6 +48,8 @@ tools/.issue-bodies/
 /.beads/
 /.beads.gate.lock*
 /.agents/
+/_bmad/
+/_bmad-output/
 /.codex/
 /.opencode/
 /.claude/
