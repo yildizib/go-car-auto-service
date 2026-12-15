@@ -1,5 +1,6 @@
 import {
   normalizeVisitEdit,
+  normalizeVisitLifecycle,
   VisitFailure,
   VisitInvalid,
   VisitService,
@@ -78,5 +79,62 @@ describe("visit edit validation", () => {
     const unavailable = new VisitFailure("not_found");
     detail.mockRejectedValueOnce(unavailable);
     await expect(service.detail(selection, "3")).rejects.toBe(unavailable);
+  });
+});
+
+describe("visit lifecycle validation", () => {
+  it("normalizes pickup and cancellation without adding client metadata", async () => {
+    const finalize = jest.fn().mockResolvedValue({});
+    const service = new VisitService({
+      finalize,
+    } as unknown as VisitOperations);
+    const selection = {
+      token: "token",
+      tenant: "1",
+      location: "2",
+      request: "request",
+    };
+    const name = "🚙".repeat(200);
+    await service.finalize(selection, "3", "4", {
+      kind: "close",
+      resultSummary: " Done ",
+      pickupName: ` ${name} `,
+    });
+    expect(finalize).toHaveBeenCalledWith(selection, "3", "4", {
+      kind: "close",
+      resultSummary: "Done",
+      pickupName: name,
+      pendingItemsReason: null,
+    });
+    expect(
+      normalizeVisitLifecycle({
+        kind: "cancel",
+        reason: " Customer canceled ",
+      }),
+    ).toEqual({ kind: "cancel", reason: "Customer canceled" });
+  });
+
+  it("rejects invalid lengths, blank text, NUL, and nontext values", () => {
+    for (const reason of [" ", "Broken\0part", "a".repeat(5001), 0]) {
+      expect(() =>
+        normalizeVisitLifecycle({ kind: "cancel", reason: reason as string }),
+      ).toThrow(VisitInvalid);
+    }
+    expect(() =>
+      normalizeVisitLifecycle({
+        kind: "close",
+        resultSummary: "Done",
+        pickupName: "🚙".repeat(201),
+        pendingItemsReason: "Part on order",
+      }),
+    ).toThrow(VisitInvalid);
+    expect(
+      normalizeVisitLifecycle({
+        kind: "close",
+        resultSummary: "Done",
+        pickupName: "Collector",
+        pendingItemsReason: " Part on order ",
+      }),
+    ).toMatchObject({ pendingItemsReason: "Part on order" });
   });
 });
