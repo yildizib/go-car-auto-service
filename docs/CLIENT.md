@@ -41,9 +41,10 @@ python3 tool/test_boundaries.py
 ```
 
 From `client/platform/`, run `flutter pub get --enforce-lockfile` and
-`flutter analyze --no-pub`. Build each applicable platform target on a
-supported host. The local CI executor builds an Android debug APK and both macOS
-desktop packages, in addition to format, analysis, widget, and boundary tests.
+`flutter analyze --no-pub`. Build each affected active target on a supported
+host. Local CI prioritizes the Android debug APK alongside format, analysis,
+widget and boundary tests. Defer iOS, iPadOS and both macOS packages until
+explicitly resumed.
 
 Flutter 3.50.1 uses the Flutter team's `material_ui` package for Material
 widgets as described in the [Material UI migration guide](https://docs.flutter.dev/release/breaking-changes/material-ui-and-cupertino-ui).
@@ -53,8 +54,8 @@ widgets as described in the [Material UI migration guide](https://docs.flutter.d
 The staff sign-in change passes local Flutter analysis, 17 tests, six boundary
 regression tests, and both macOS debug builds. Android, iOS, Linux, and
 Windows local builds and physical-device smoke tests remain unverified for that
-historical change. Applicable Android and macOS local builds are required before
-the PR under the current [workflow](WORKFLOW.md). Linux secure storage needs
+historical change. Follow the current [workflow](WORKFLOW.md) for Android
+builds and mobile smoke tests before opening a PR. Linux secure storage needs
 libsecret and a running Secret Service; real operating-system Keychain/Secret
 Service behavior needs device validation. TR/ES sign-in text is planned in the
 localization issue. Side-by-side desktop installation remains unverified.

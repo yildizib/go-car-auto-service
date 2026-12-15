@@ -29,7 +29,7 @@ flowchart LR
 
 - A release branch starts from `develop`. Its PR targets `main`. After the user approves and merges it, tag the merged `main` commit and sync `main` back to `develop`; then remove the temporary release branch.
 - A server release builds a versioned container image, checks migration compatibility, deploys, verifies health and key tenant workflows, and records a rollback path. Database changes must remain compatible with already installed clients during rollout.
-- A client release builds and validates the private Android APK and supported desktop packages. Add registered-device iOS distribution when the iOS pilot begins. Signing credentials stay outside the repository.
+- Build and validate the private Android APK first. Validate supported desktop packages before releasing them. Defer iOS, iPadOS and macOS until explicitly resumed. Signing credentials stay outside the repository.
 - `/api/v1` remains compatible with the current and previous deployed client minor versions during staggered updates. Breaking changes require an explicit transition and version plan.
 - Build and validate release artifacts locally; publishing or production deployment remains a user decision. Never bypass failed checks to merge or release.
 
@@ -39,7 +39,7 @@ Before requesting review, run checks relevant to the change:
 
 | Area | Required evidence |
 | --- | --- |
-| Flutter | Formatting check, static analysis, unit/widget tests, and a build for each affected target; architecture check that UI imports only UI services and does not access services/facades directly; Android device smoke test for mobile workflow changes |
+| Flutter | Formatting check, static analysis, unit/widget tests, and a build for each affected active target; architecture check that UI imports only UI services and does not access services/facades directly; Android device smoke test for mobile workflow changes |
 | NestJS | Formatting/lint, unit tests with a recorded coverage report (at least 80% line and 70% branch coverage for domain/use-case code, excluding generated code), HTTP API contract/integration tests for every changed endpoint, PostgreSQL integration tests including RLS and migrations, production build, and container build; verify domain/use-case boundaries against HTTP and TypeORM adapters |
 | Data/security | Two-tenant isolation, location boundaries, same-location appointment conversion and wrong-location direct intake, permission changes, last-admin protection, database-generated `bigint` IDs across instances, lossless decimal-string ID serialization, single append-only audit coverage and rollback, globally scoped verified staff sign-in before tenant selection without tenant timeline leakage, timeline projection and redaction, actor/time metadata, eligible-record soft deletion and restore conflicts, published-revision immutability, concurrency, server-clock UTC automatic timestamps, offset-bearing appointment input converted to UTC, UTC API output, device-local display, and wrong-device-clock handling |
 | Infrastructure | One-command Docker Compose local startup and health check, versioned VPS container/Compose configuration under `infra/`, container configuration validation, non-root runtime check, private shared-media mount verification, backup and restore test when storage or database operations change |
@@ -80,10 +80,9 @@ flutter test --no-pub
 python3 tool/check_boundaries.py
 python3 tool/test_boundaries.py
 flutter build apk --debug --no-pub
-flutter build macos --debug --no-pub
 ```
 
-From `client/platform/`, run `flutter pub get --enforce-lockfile`, `flutter analyze --no-pub`, and `flutter build macos --debug --no-pub` on a supported macOS host. Run other affected target builds and Android device smoke tests on suitable hosts; record any that cannot be run. The local baseline includes Android and both macOS packages; Linux, Windows, iOS, and physical-device coverage are not implied.
+From `client/platform/`, run `flutter pub get --enforce-lockfile` and `flutter analyze --no-pub`. For mobile workflow changes, run an Android smoke test and identify the emulator or physical device and any simulated services. Run other affected active target builds on suitable hosts; record any that cannot be run. Defer iOS, iPadOS and both macOS packages. An Android result provides no evidence for other targets.
 
 From the repository root, run the documentation checks with the lockfile-pinned Mermaid parser:
 

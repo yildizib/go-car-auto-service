@@ -48,7 +48,7 @@ flowchart LR
 
 ## F4. Plate, VIN, and odometer capture
 
-On Android/iOS, camera OCR produces a candidate only. Show it for confirmation or correction before saving. On failure, use manual entry. Desktop uses manual entry and optional image attachment. Keep the source image with the intake record. VIN may be absent with a warning; foreign plates are free text.
+On Android, camera OCR produces a candidate only. Show it for confirmation or correction before saving. On failure, use manual entry. Desktop uses manual entry and optional image attachment. Keep the source image with the intake record. VIN may be absent with a warning; foreign plates are free text.
 
 ```mermaid
 flowchart LR
