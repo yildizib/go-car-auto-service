@@ -147,7 +147,11 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-024 — Reconcile accepted deliveries and sequence the V1 backlog
 
-**Priority:** P0. **Phase:** 0. **Mandatory:** V1. **Status:** In progress. **Issue:** [#105](https://github.com/yildizib/go-car-auto-service/issues/105). **Dependencies:** FIX-001, GE-303, GE-306. **Flows:** all. **Details:** [execution order](#active-execution-order); candidate and acceptance evidence on the issue.
+**Priority:** P0. **Phase:** 0. **Mandatory:** V1. **Status:** Closed. **Issue:** [#105](https://github.com/yildizib/go-car-auto-service/issues/105). **Dependencies:** FIX-001, GE-303, GE-306. **Flows:** all. **Details:** [PR #107](https://github.com/yildizib/go-car-auto-service/pull/107) merged at `8b45031fd70b13beb98e3747510b8fb41a061182`; [acceptance and CI](https://github.com/yildizib/go-car-auto-service/issues/105#issuecomment-7734546228).
+
+### GE-025 — Ignore local BMad workspace directories
+
+**Priority:** P0. **Phase:** 0. **Mandatory:** Tooling. **Status:** Closed. **Issue:** [#108](https://github.com/yildizib/go-car-auto-service/issues/108). **Dependencies:** GE-024. **Details:** [PR #109](https://github.com/yildizib/go-car-auto-service/pull/109) merged at `8800815e1b3f60279f47ba785bd599f38b56f897`; [acceptance and CI](https://github.com/yildizib/go-car-auto-service/issues/108#issuecomment-7734654323).
 
 ## Epic A — Identity, tenant administration, and platform access
 
@@ -189,7 +193,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-110 — Replace staff home placeholders with working appointment navigation
 
-**Priority:** P0. **Phase:** A. **Mandatory:** V1. **Status:** Planned. **Issue:** [#106](https://github.com/yildizib/go-car-auto-service/issues/106). **Dependencies:** GE-024, GE-203, GE-205. **Flows:** F1, F2, F5. **Details:** Remove the obsolete unavailable message and route appointment creation to the permission-aware form. Verify authorized creation, denied access and walk-in intake on narrow and wide layouts.
+**Priority:** P0. **Phase:** A. **Mandatory:** V1. **Status:** In progress. **Issue:** [#106](https://github.com/yildizib/go-car-auto-service/issues/106). **Dependencies:** GE-024, GE-203, GE-205. **Flows:** F1, F2, F5. **Details:** Remove the obsolete unavailable message and route appointment creation to the permission-aware form. Verify authorized creation, denied access and walk-in intake on narrow and wide layouts. See the issue for candidate evidence.
 
 ## Epic B — Customer, appointment, and visit journey
 

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../ui_service/shell_controller.dart';
 import '../ui_service/tenant_administration_controller.dart';
+import 'business_copy.dart';
 import 'localized_copy.dart';
 import 'visit_copy.dart';
 
@@ -136,11 +137,8 @@ class Shell extends StatelessWidget {
                       final content = Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            controller.isPlatform
-                                ? copy(context, Copy.platformUnavailable)
-                                : copy(context, Copy.serviceUnavailable),
-                          ),
+                          if (controller.isPlatform)
+                            Text(copy(context, Copy.platformUnavailable)),
                           if (!controller.isPlatform) ...[
                             if (_allows('user.manage'))
                               TextButton(
@@ -165,6 +163,16 @@ class Shell extends StatelessWidget {
                                 onPressed: () => Navigator.pushNamed(
                                     context, '/appointments'),
                                 child: Text(copy(context, Copy.appointments)),
+                              ),
+                            if (showAppointments &&
+                                _allows('appointment.read') &&
+                                administration?.allows('appointment.create') ==
+                                    true)
+                              TextButton(
+                                onPressed: () => Navigator.pushNamed(
+                                    context, '/appointments/new'),
+                                child: Text(appointmentCopy(
+                                    context, AppointmentCopy.create)),
                               ),
                             if (showVisits && _allows('visit.read'))
                               TextButton(
@@ -215,13 +223,6 @@ class Shell extends StatelessWidget {
                                 child:
                                     Text(copy(context, Copy.auditInspection)),
                               ),
-                            TextButton(
-                              onPressed: () => Navigator.pushNamed(
-                                context,
-                                '/appointments/new',
-                              ),
-                              child: Text(copy(context, Copy.appointmentFlow)),
-                            ),
                             if (showIntake &&
                                 _allows('visit.create') &&
                                 _allows('customer.read') &&

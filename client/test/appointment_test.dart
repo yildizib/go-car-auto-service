@@ -1,14 +1,31 @@
 import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:go_electric_client/core/platform_context.dart';
+import 'package:go_electric_client/facade/staff_auth_facade.dart';
+import 'package:go_electric_client/facade/staff_context_facade.dart';
 import 'package:go_electric_client/service/appointment_service.dart';
 import 'package:go_electric_client/service/customer_service.dart';
+import 'package:go_electric_client/service/platform_session_service.dart';
 import 'package:go_electric_client/service/vehicle_service.dart';
+import 'package:go_electric_client/service/session_service.dart';
+import 'package:go_electric_client/service/staff_auth_service.dart';
 import 'package:go_electric_client/service/staff_context_service.dart';
+import 'package:go_electric_client/ui/app.dart';
 import 'package:go_electric_client/ui/appointment_screen.dart';
+import 'package:go_electric_client/ui/intake_screen.dart';
 import 'package:go_electric_client/ui_service/appointment_controller.dart';
+import 'package:go_electric_client/ui_service/intake_controller.dart';
+import 'package:go_electric_client/ui_service/shell_controller.dart';
+import 'package:go_electric_client/ui_service/staff_auth_controller.dart';
 import 'package:go_electric_client/ui_service/staff_context_controller.dart';
 import 'package:go_electric_client/ui_service/tenant_administration_controller.dart';
+
+import 'intake_test.dart' show FakeIntake;
+import 'shell_test.dart' show TestPlatformSession;
+import 'staff_context_test.dart'
+    show ContextTransport, MemoryCredentials, NoSession;
 
 class FakeContext implements StaffContextService {
   @override
@@ -36,6 +53,16 @@ class FakeAdministration extends ChangeNotifier
   };
   @override
   bool allows(String permission) => permissions.contains(permission);
+  @override
+  bool get loading => false;
+  @override
+  bool get error => false;
+
+  void grant(String permission) {
+    permissions.add(permission);
+    notifyListeners();
+  }
+
   void revoke(String permission) {
     permissions.remove(permission);
     notifyListeners();
@@ -52,7 +79,7 @@ class FakeAppointments implements AppointmentService {
   String status = 'scheduled';
   String contactName = 'Alex';
   bool empty = false;
-  int writes = 0;
+  int lists = 0, details = 0, writes = 0;
   Completer<void>? pendingWrite;
   String? lastFrom, lastTo, lastLocation;
   Appointment get item => Appointment.fromJson({
@@ -69,8 +96,15 @@ class FakeAppointments implements AppointmentService {
         'vehicleId': null,
       });
   @override
-  Future<List<Appointment>> list(String tenant, String location,
-      {String? locationId, String? from, String? to, int offset = 0}) async {
+  Future<List<Appointment>> list(
+    String tenant,
+    String location, {
+    String? locationId,
+    String? from,
+    String? to,
+    int offset = 0,
+  }) async {
+    lists++;
     lastFrom = from;
     lastTo = to;
     lastLocation = locationId;
@@ -78,8 +112,11 @@ class FakeAppointments implements AppointmentService {
   }
 
   @override
-  Future<Appointment> detail(String tenant, String location, String id) =>
-      pending?.future ?? Future.value(item);
+  Future<Appointment> detail(String tenant, String location, String id) {
+    details++;
+    return pending?.future ?? Future.value(item);
+  }
+
   @override
   Future<Map<String, Object?>> write(String method, String path, String tenant,
       String location, Map<String, Object?> body) async {
@@ -101,7 +138,235 @@ class FakeAppointments implements AppointmentService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+Future<({StaffAuthController auth, FakeAppointments service})> staffHome(
+  WidgetTester tester,
+  FakeAdministration administration,
+  double width,
+  String language,
+) async {
+  tester.view.physicalSize = Size(width, 800);
+  tester.view.devicePixelRatio = 1;
+  tester.binding.platformDispatcher.localesTestValue = [Locale(language)];
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+  final transport = ContextTransport()..single = true;
+  final facade = StaffAuthFacade(transport, MemoryCredentials());
+  final auth = StaffAuthController(StaffAuthService(facade));
+  final context = StaffContextController(
+    StaffContextService(StaffContextFacade(facade, transport)),
+  );
+  final shell = ShellController.service(SessionService(NoSession()));
+  final appointments = FakeAppointments();
+  final customers = FakeCustomers();
+  final vehicles = FakeVehicles();
+  final controller = AppointmentController(
+    appointments,
+    customers,
+    vehicles,
+    context,
+  );
+  final intake = IntakeController(FakeIntake(), customers, vehicles, context);
+  addTearDown(() async {
+    await tester.pumpWidget(const SizedBox());
+    intake.dispose();
+    controller.dispose();
+    administration.dispose();
+    context.dispose();
+    auth.dispose();
+    shell.dispose();
+  });
+  await shell.load();
+  await tester.pumpWidget(
+    FoundationApp(
+      controller: shell,
+      staffAuth: auth,
+      staffContext: context,
+      administration: administration,
+      appointments: controller,
+      intake: intake,
+    ),
+  );
+  await auth.signIn('user', 'password');
+  await tester.pumpAndSettle();
+  return (auth: auth, service: appointments);
+}
+
 void main() {
+  for (final layout in [
+    (
+      name: 'compact Turkish',
+      width: 360.0,
+      language: 'tr',
+      create: 'Yeni randevu',
+      appointments: 'Randevular',
+      nameField: 'İlgili kişi adı',
+      denied: 'Randevu erişimi kullanılamıyor',
+      intake: 'Kabul akışı',
+      obsolete: 'Servis iş akışları henüz kullanılamıyor.',
+      obsoleteStep: 'İletişim ve zaman',
+      missingPermission: 'appointment.create',
+    ),
+    (
+      name: 'wide Spanish',
+      width: 1200.0,
+      language: 'es',
+      create: 'Nueva cita',
+      appointments: 'Citas',
+      nameField: 'Nombre de contacto',
+      denied: 'Acceso a citas no disponible',
+      intake: 'Flujo de recepción',
+      obsolete: 'Los flujos de servicio aún no están disponibles.',
+      obsoleteStep: 'Contacto y hora',
+      missingPermission: 'appointment.read',
+    ),
+  ]) {
+    testWidgets(
+      '${layout.name} staff shortcut opens the real form and retains list and intake',
+      (tester) async {
+        final administration = FakeAdministration()
+          ..permissions.addAll([
+            'visit.create',
+            'customer.read',
+            'vehicle.read',
+          ]);
+        final app = await staffHome(
+          tester,
+          administration,
+          layout.width,
+          layout.language,
+        );
+        final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+        final contactName = find.widgetWithText(TextField, layout.nameField);
+        expect(find.text(layout.obsolete), findsNothing);
+        expect(find.text(layout.appointments), findsOneWidget);
+        expect(find.text(layout.intake), findsOneWidget);
+        await tester.tap(find.widgetWithText(TextButton, layout.create));
+        await tester.pumpAndSettle();
+        expect(contactName, findsOneWidget);
+        expect(find.text(layout.obsoleteStep), findsNothing);
+        expect(app.service.lists, 0);
+
+        navigator.pop();
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(TextButton, layout.appointments));
+        await tester.pumpAndSettle();
+        expect(find.text('Alex'), findsOneWidget);
+        expect(contactName, findsNothing);
+        expect(app.service.lists, 1);
+
+        navigator.pop();
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(TextButton, layout.intake));
+        await tester.pumpAndSettle();
+        expect(find.byType(IntakeScreen), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      '${layout.name} staff missing ${layout.missingPermission} cannot open or fetch from create',
+      (tester) async {
+        final administration = FakeAdministration()
+          ..revoke(layout.missingPermission);
+        final app = await staffHome(
+          tester,
+          administration,
+          layout.width,
+          layout.language,
+        );
+        final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+        expect(find.text(layout.create), findsNothing);
+        expect(
+          find.text(layout.appointments),
+          layout.missingPermission == 'appointment.read'
+              ? findsNothing
+              : findsOneWidget,
+        );
+        navigator.pushNamed('/appointments/new');
+        await tester.pumpAndSettle();
+        expect(find.text(layout.denied), findsOneWidget);
+        expect(find.byType(AppointmentScreen), findsNothing);
+        expect(app.service.lists, 0);
+        expect(app.service.details, 0);
+        expect(app.service.writes, 0);
+
+        navigator.pop();
+        await tester.pumpAndSettle();
+        if (layout.missingPermission == 'appointment.read') {
+          navigator.pushNamed('/appointments');
+          await tester.pumpAndSettle();
+          expect(find.text(layout.denied), findsOneWidget);
+          expect(app.service.lists, 0);
+        } else {
+          await tester
+              .tap(find.widgetWithText(TextButton, layout.appointments));
+          await tester.pumpAndSettle();
+          expect(find.text('Alex'), findsOneWidget);
+          expect(find.text(layout.create), findsNothing);
+          expect(app.service.lists, 1);
+        }
+      },
+    );
+  }
+
+  testWidgets('direct create loses its form on revocation or sign-out', (
+    tester,
+  ) async {
+    final administration = FakeAdministration();
+    final app = await staffHome(tester, administration, 800, 'en');
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    navigator.pushNamed('/appointments/new');
+    await tester.pumpAndSettle();
+    final contactName = find.widgetWithText(TextField, 'Contact name');
+    await tester.enterText(contactName, 'Private draft');
+    administration.revoke('appointment.create');
+    await tester.pumpAndSettle();
+    expect(find.text('Appointment access unavailable'), findsOneWidget);
+    expect(contactName, findsNothing);
+    expect(find.text('Private draft'), findsNothing);
+
+    administration.grant('appointment.create');
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(contactName).controller!.text, isEmpty);
+    await app.auth.signOut();
+    await tester.pumpAndSettle();
+    expect(contactName, findsNothing);
+    expect(find.byType(AppointmentScreen), findsNothing);
+    expect(app.service.lists, 0);
+    expect(app.service.writes, 0);
+  });
+
+  testWidgets('platform session does not register staff appointment routes',
+      (tester) async {
+    final context = StaffContextController(FakeContext());
+    final service = FakeAppointments();
+    final appointments = AppointmentController(
+        service, FakeCustomers(), FakeVehicles(), context);
+    final administration = FakeAdministration();
+    final shell = ShellController.platform(PlatformSessionService(
+        TestPlatformSession(const PlatformContext(identity: 'Operator'))));
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox());
+      shell.dispose();
+      appointments.dispose();
+      administration.dispose();
+      context.dispose();
+    });
+    await shell.load();
+    await tester.pumpWidget(FoundationApp(
+        controller: shell,
+        appointments: appointments,
+        administration: administration));
+    final resolveRoute =
+        tester.widget<MaterialApp>(find.byType(MaterialApp)).onGenerateRoute!;
+    expect(find.text('Platform administration'), findsOneWidget);
+    expect(find.text('New appointment'), findsNothing);
+    expect(resolveRoute(const RouteSettings(name: '/appointments')), isNull);
+    expect(
+        resolveRoute(const RouteSettings(name: '/appointments/new')), isNull);
+    expect(service.lists, 0);
+  });
+
   StaffContextController selection() {
     final result = StaffContextController(FakeContext());
     result.selection = const ContextSelection(
