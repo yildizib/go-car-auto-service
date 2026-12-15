@@ -12,12 +12,7 @@ Paginated business list operations accept canonical decimal `limit` and `offset`
 
 The current and previous deployed client minor versions must remain supported within `/api/v1` during staggered updates. The current health contract is exercised without a required client-version header; full old-client compatibility requires actual versioned client artifacts and business operations and is not established by this foundation.
 
-Future owning issues define and add OpenAPI operations for:
-
-- Visits, handovers, operations, checklists, parts, and media.
-- Trash for the remaining eligible record types.
-
-Each such issue must define methods, routes, schemas, permission and location rules, validation and conflict responses, and tests alongside implementation. No operation is implied to exist by this inventory.
+The generated OpenAPI document is the inventory of implemented HTTP operations. The sections below describe the contracts for visits and handovers, operations and checklists, parts, media and eligible-record trash and restore. Treat only routes present in the generated document as callable; a screen flow or a historical planning entry alone does not establish an HTTP contract.
 
 ## Tenant user administration
 
