@@ -36,4 +36,8 @@ class VisitService {
   Future<Visit> update(String tenant, String location, String id,
           Map<String, Object?> body) =>
       _run(() => _facade.update(tenant, location, id, body));
+
+  Future<Visit> finalize(String tenant, String location, String id,
+          VisitLifecycle action, Map<String, Object?> body) =>
+      _run(() => _facade.finalize(tenant, location, id, action, body));
 }

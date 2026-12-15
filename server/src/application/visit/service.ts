@@ -1,11 +1,39 @@
 import { AppointmentSelection } from "../../ports/appointment";
-import { VisitEdit, VisitFilter, VisitOperations } from "../../ports/visit";
+import {
+  VisitEdit,
+  VisitFilter,
+  VisitLifecycle,
+  VisitOperations,
+} from "../../ports/visit";
 
 export class VisitInvalid extends Error {}
 export class VisitFailure extends Error {
   constructor(readonly kind: "forbidden" | "not_found" | "conflict") {
     super(kind);
   }
+}
+
+function lifecycleText(text: string, max: number): string {
+  if (typeof text !== "string") throw new VisitInvalid();
+  const value = text.trim();
+  if (!value || value.includes("\0") || [...value].length > max)
+    throw new VisitInvalid();
+  return value;
+}
+
+export function normalizeVisitLifecycle(input: VisitLifecycle): VisitLifecycle {
+  if (input.kind === "cancel") {
+    return { kind: "cancel", reason: lifecycleText(input.reason, 5000) };
+  }
+  return {
+    kind: "close",
+    resultSummary: lifecycleText(input.resultSummary, 5000),
+    pickupName: lifecycleText(input.pickupName, 200),
+    pendingItemsReason:
+      input.pendingItemsReason == null
+        ? null
+        : lifecycleText(input.pendingItemsReason, 5000),
+  };
 }
 
 export function normalizeVisitEdit(input: VisitEdit): VisitEdit {
@@ -50,6 +78,20 @@ export class VisitService {
       id,
       version,
       normalizeVisitEdit(input),
+    );
+  }
+
+  finalize(
+    selection: AppointmentSelection,
+    id: string,
+    version: string,
+    input: VisitLifecycle,
+  ) {
+    return this.operations.finalize(
+      selection,
+      id,
+      version,
+      normalizeVisitLifecycle(input),
     );
   }
 }

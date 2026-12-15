@@ -17,6 +17,7 @@ import { VisitService } from "../src/application/visit/service";
 import { ScopedVisits } from "../src/adapters/persistence/visit/scoped-visits";
 import { StaffAuthService } from "../src/application/staff-auth/service";
 import { StaffContextService } from "../src/application/staff-context/service";
+import { DEFAULT_ROLE_GRANTS } from "../src/domain/permissions/catalog";
 import { hashPassword } from "../src/domain/staff-auth/password";
 import {
   OrmStaffAuthAudit,
@@ -126,10 +127,14 @@ describe("appointment API on restricted PostgreSQL", () => {
       imports: [
         VisitModule.register(
           new VisitService(
-            new ScopedVisits(context, {
-              role: "tenant",
-              dataSource: tenantDb,
-            }),
+            new ScopedVisits(
+              context,
+              {
+                role: "tenant",
+                dataSource: tenantDb,
+              },
+              auth,
+            ),
           ),
         ),
         IntakeModule.register(
@@ -595,8 +600,8 @@ describe("appointment API on restricted PostgreSQL", () => {
         dropOff: { name: "Person", phone: "123" },
       })
       .expect(201);
-    // Historical states are seeded with database-valid transitions until the
-    // separately owned close/cancel HTTP operations are delivered.
+    // Seed a pending maintenance item without coupling this suite to the
+    // template publication and work HTTP routes.
     await f.owner.query("BEGIN");
     try {
       await f.owner.query(
@@ -604,22 +609,136 @@ describe("appointment API on restricted PostgreSQL", () => {
         [f.a.actor, f.a.id, randomUUID(), new Date().toISOString()],
       );
       await f.owner.query(
-        "INSERT INTO visit_handover(tenant_id,visit_id,kind,person_name,staff_user_id,created_at,created_by) VALUES($1,$2,'pickup','Collector',$3,now(),$4)",
-        [f.a.id, visit.id, metadata.staff_user_id, f.a.actor],
-      );
-      await f.owner.query(
-        "UPDATE service_visit SET status='closed',closed_at=now(),result_summary='Done',version=version+1,updated_at=now(),updated_by=$1 WHERE id=$2",
-        [f.a.actor, visit.id],
-      );
-      await f.owner.query(
-        "UPDATE service_visit SET status='canceled',cancellation_reason='Canceled',version=version+1,updated_at=now(),updated_by=$1 WHERE id=$2",
-        [f.a.actor, canceled.body.id],
+        `WITH template AS (
+           INSERT INTO checklist_template(tenant_id,code,status,created_at,created_by)
+           VALUES ($1,'pickup-check','active',now(),$3) RETURNING id
+         ), revision AS (
+           INSERT INTO template_revision(tenant_id,template_id,revision_no,title_tr,title_en,title_es,status,created_at,created_by)
+           SELECT $1,id,1,'Kontrol','Check','Control','published',now(),$3 FROM template RETURNING id
+         ), operation AS (
+           INSERT INTO service_operation(tenant_id,visit_id,template_revision_id,kind,created_at,created_by)
+           SELECT $1,$2,id,'maintenance',now(),$3 FROM revision RETURNING id
+         )
+         INSERT INTO operation_checklist_item(tenant_id,operation_id,sort_order,label_tr_snapshot,label_en_snapshot,label_es_snapshot,status,created_at,created_by)
+         SELECT $1,id,0,'Kontrol','Check','Control','pending',now(),$3 FROM operation`,
+        [f.a.id, visit.id, f.a.actor],
       );
       await f.owner.query("COMMIT");
     } catch (error) {
       await f.owner.query("ROLLBACK");
       throw error;
     }
+    const closePath = `/api/v1/visits/${visit.id}/close`;
+    const closure = {
+      version: latest.version,
+      resultSummary: " Done ",
+      pickupName: " Collector ",
+    };
+    await request(app.getHttpServer())
+      .post(closePath)
+      .set("X-Tenant-Id", f.a.id)
+      .set("X-Location-Id", f.a.location)
+      .send(closure)
+      .expect(401);
+    await api("post", closePath, tokenB, f.b.id, f.b.location)
+      .send(closure)
+      .expect(404);
+    const [operator] = await f.owner.query(
+      `SELECT m.id AS membership_id, a.app_user_id AS user_id
+       FROM actor a JOIN tenant_membership m ON m.user_id=a.app_user_id
+       WHERE a.id=$1 AND m.tenant_id=$2`,
+      [f.a.readerActor, f.a.id],
+    );
+    await f.owner.query(
+      "INSERT INTO membership_location (tenant_id,membership_id,location_id,created_at,created_by) VALUES ($1,$2,$3,now(),$4)",
+      [f.a.id, operator.membership_id, f.a.otherLocation, f.system],
+    );
+    await f.owner.query(
+      `INSERT INTO role_permission (tenant_id,role_id,permission_key,created_at,created_by)
+       VALUES ($1,$2,'visit.read',now(),$3),($1,$2,'visit.cancel',now(),$3)`,
+      [f.a.id, f.a.customRole, f.system],
+    );
+    await api("post", closePath, readerToken).send(closure).expect(403);
+    await api("post", closePath, tokenA, f.a.id, f.a.otherLocation)
+      .send(closure)
+      .expect(403);
+    const cancelPath = `/api/v1/visits/${canceled.body.id}/cancel`;
+    await api("post", cancelPath, readerToken)
+      .send({ version: canceled.body.version, reason: "Canceled" })
+      .expect(403);
+    await api("post", cancelPath, readerToken, f.a.id, f.a.otherLocation)
+      .send({ version: canceled.body.version, reason: " " })
+      .expect(400);
+    await api("post", cancelPath, readerToken, f.a.id, f.a.otherLocation)
+      .send({ version: canceled.body.version, reason: " Canceled " })
+      .expect(200);
+
+    const [chief] = await f.owner.query(
+      `INSERT INTO tenant_role (tenant_id,name,status,created_at,created_by)
+       VALUES ($1,'Chief','active',now(),$2) RETURNING id`,
+      [f.a.id, f.system],
+    );
+    await f.owner.query(
+      `INSERT INTO role_permission (tenant_id,role_id,permission_key,created_at,created_by)
+       SELECT $1,$2,key,now(),$3 FROM unnest($4::text[]) AS key`,
+      [f.a.id, chief.id, f.system, DEFAULT_ROLE_GRANTS.Chief],
+    );
+    await f.owner.query(
+      "INSERT INTO membership_role (tenant_id,membership_id,role_id,created_at,created_by) VALUES ($1,$2,$3,now(),$4)",
+      [f.a.id, operator.membership_id, chief.id, f.system],
+    );
+    await api("post", closePath, readerToken).send(closure).expect(400);
+    await api("post", closePath, readerToken)
+      .send({
+        ...closure,
+        pendingItemsReason: "Reason",
+        closedAt: "2026-01-01T00:00:00Z",
+      })
+      .expect(400);
+    const attempts = await Promise.all(
+      [1, 2].map(() =>
+        api("post", closePath, readerToken).send({
+          ...closure,
+          pendingItemsReason: " Part on order ",
+        }),
+      ),
+    );
+    expect(attempts.map((response) => response.status).sort()).toEqual([
+      200, 409,
+    ]);
+    const closed = attempts.find((response) => response.status === 200)!.body;
+    expect(closed.pendingItemsReason).toBe("Part on order");
+    const [pickup] = await f.owner.query(
+      `SELECT h.staff_user_id, h.created_by, h.created_at = v.closed_at AS same_time
+       FROM visit_handover h JOIN service_visit v ON v.id=h.visit_id
+       WHERE h.visit_id=$1 AND h.kind='pickup'`,
+      [visit.id],
+    );
+    expect(pickup).toEqual({
+      staff_user_id: operator.user_id,
+      created_by: f.a.readerActor,
+      same_time: true,
+    });
+    const closureAudit = await f.owner.query(
+      `SELECT subject_type, created_by, request_id FROM audit_event
+       WHERE visit_id=$1 AND request_id=$2 ORDER BY subject_type`,
+      [
+        visit.id,
+        attempts.find((response) => response.status === 200)!.headers[
+          "x-request-id"
+        ],
+      ],
+    );
+    expect(closureAudit).toMatchObject([
+      { subject_type: "service_visit", created_by: f.a.readerActor },
+      { subject_type: "visit_handover", created_by: f.a.readerActor },
+    ]);
+    await f.owner.query(
+      `UPDATE membership_role SET deleted_at=now(),deleted_by=$1,updated_at=now(),updated_by=$1
+       WHERE tenant_id=$2 AND membership_id=$3 AND role_id=$4`,
+      [f.system, f.a.id, operator.membership_id, chief.id],
+    );
+
     const historical = await api("get", `/api/v1/visits/${visit.id}`).expect(
       200,
     );
@@ -647,6 +766,7 @@ describe("appointment API on restricted PostgreSQL", () => {
       status: "canceled",
       cancellationReason: "Canceled",
       closedAt: null,
+      handovers: [{ kind: "dropoff" }],
     });
     await api(
       "patch",
@@ -872,6 +992,22 @@ describe("appointment API on restricted PostgreSQL", () => {
       spec.body.paths["/api/v1/appointments/{id}/cancel"].post,
     ).toBeDefined();
     expect(spec.body.paths["/api/v1/intake"].post).toBeDefined();
+    for (const [action, dto, required] of [
+      ["close", "CloseVisitDto", ["version", "resultSummary", "pickupName"]],
+      ["cancel", "CancelVisitDto", ["version", "reason"]],
+    ] as const) {
+      const operation = spec.body.paths[`/api/v1/visits/{id}/${action}`].post;
+      expect(
+        operation.requestBody.content["application/json"].schema.$ref,
+      ).toBe(`#/components/schemas/${dto}`);
+      expect(
+        operation.responses["200"].content["application/json"].schema.$ref,
+      ).toBe("#/components/schemas/VisitDetail");
+      expect(operation.responses["409"]).toBeDefined();
+      expect(spec.body.components.schemas[dto].required).toEqual(
+        expect.arrayContaining([...required]),
+      );
+    }
     const walkInSpec = spec.body.paths["/api/v1/intake/preview"].get;
     expect(walkInSpec.parameters.map((p: { name: string }) => p.name)).toEqual(
       expect.arrayContaining(["customerId", "vehicleId"]),

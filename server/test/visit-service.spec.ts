@@ -58,7 +58,12 @@ describe("visit edit validation", () => {
     const detailResult = { id: "3", handovers: [] };
     const list = jest.fn().mockResolvedValue(items);
     const detail = jest.fn().mockResolvedValue(detailResult);
-    const service = new VisitService({ list, detail, update: jest.fn() });
+    const service = new VisitService({
+      list,
+      detail,
+      update: jest.fn(),
+      finalize: jest.fn(),
+    });
     const selection = {
       token: "token",
       tenant: "1",

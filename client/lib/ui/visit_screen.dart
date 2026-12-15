@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../core/visit.dart';
 import '../ui_service/tenant_administration_controller.dart';
 import '../ui_service/visit_controller.dart';
 import '../ui_service/visit_media_controller.dart';
@@ -34,6 +35,12 @@ class _VisitScreenState extends State<VisitScreen> {
   final complaint = TextEditingController(),
       odometer = TextEditingController(),
       reason = TextEditingController();
+  final lifecycleSummary = TextEditingController(),
+      pickupName = TextEditingController(),
+      pendingReason = TextEditingController();
+  VisitLifecycle? lifecycle;
+  Visit? lifecycleVisit;
+  Map<String, String>? reviewedLifecycle;
   String? location, status;
   String page = 'list';
   late int revision;
@@ -70,6 +77,7 @@ class _VisitScreenState extends State<VisitScreen> {
     if (revision == widget.controller.revision) return;
     revision = widget.controller.revision;
     pendingInitial = false;
+    clearLifecycle();
     for (final field in [start, end, locationId, complaint, odometer, reason]) {
       field.clear();
     }
@@ -98,6 +106,10 @@ class _VisitScreenState extends State<VisitScreen> {
       }
     }
     readAllowed = canRead;
+    if (lifecycle case final action? when !canFinalize(action)) {
+      clearLifecycle();
+      if (page == 'lifecycle') page = 'detail';
+    }
     if (!allows('visit.read') || !allows('visit.update_open')) {
       complaint.clear();
       odometer.clear();
@@ -112,7 +124,17 @@ class _VisitScreenState extends State<VisitScreen> {
     widget.controller.removeListener(changed);
     widget.administration?.removeListener(accessChanged);
     widget.controller.cancelPending();
-    for (final field in [start, end, locationId, complaint, odometer, reason]) {
+    for (final field in [
+      start,
+      end,
+      locationId,
+      complaint,
+      odometer,
+      reason,
+      lifecycleSummary,
+      pickupName,
+      pendingReason,
+    ]) {
       field.dispose();
     }
     super.dispose();
@@ -121,6 +143,85 @@ class _VisitScreenState extends State<VisitScreen> {
   Future<void> open(String id) async {
     if (await widget.controller.open(id) && mounted) {
       setState(() => page = 'detail');
+    }
+  }
+
+  bool canFinalize(VisitLifecycle action) =>
+      allows('visit.read') &&
+      widget.administration?.allows('visit.${action.name}') == true;
+
+  void clearLifecycle() {
+    lifecycle = null;
+    lifecycleVisit = null;
+    reviewedLifecycle = null;
+    lifecycleSummary.clear();
+    pickupName.clear();
+    pendingReason.clear();
+  }
+
+  void startLifecycle(Visit visit, VisitLifecycle action) {
+    if (!canFinalize(action)) return;
+    setState(() {
+      clearLifecycle();
+      lifecycle = action;
+      lifecycleVisit = visit;
+      page = 'lifecycle';
+    });
+  }
+
+  void reviewLifecycle(VisitLifecycle action) {
+    final isClose = action == VisitLifecycle.close;
+    final summary = lifecycleSummary.text.trim();
+    final name = pickupName.text.trim();
+    final pending = pendingReason.text.trim();
+    bool valid(String value, int limit) =>
+        value.isNotEmpty &&
+        value.runes.length <= limit &&
+        !value.contains('\u0000');
+    if (!valid(summary, 5000) ||
+        (isClose &&
+            (!valid(name, 200) ||
+                (pending.isNotEmpty && !valid(pending, 5000))))) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(label(VisitCopy.required))));
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() => reviewedLifecycle = isClose
+        ? {
+            'resultSummary': summary,
+            'pickupName': name,
+            if (pending.isNotEmpty) 'pendingItemsReason': pending,
+          }
+        : {'reason': summary});
+  }
+
+  Future<void> confirmLifecycle() async {
+    final action = lifecycle;
+    final visit = lifecycleVisit;
+    final fields = reviewedLifecycle;
+    if (action == null ||
+        visit == null ||
+        fields == null ||
+        !canFinalize(action)) {
+      return;
+    }
+    final ok = await widget.controller.finalize(visit, action, fields);
+    if (!mounted || !identical(lifecycleVisit, visit)) return;
+    if (ok || !identical(widget.controller.selected, visit)) {
+      setState(() {
+        clearLifecycle();
+        page = 'detail';
+      });
+    } else {
+      setState(() => reviewedLifecycle = null);
+    }
+    if (ok) {
+      final message = action == VisitLifecycle.close
+          ? VisitCopy.visitClosed
+          : VisitCopy.visitCanceled;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(label(message))));
     }
   }
 
@@ -351,8 +452,83 @@ class _VisitScreenState extends State<VisitScreen> {
         TextButton(
             onPressed: widget.controller.busy ? null : edit,
             child: Text(label(VisitCopy.edit))),
+      if (value.status == 'open' &&
+          value.locationId == widget.controller.activeLocationId)
+        for (final (action, copy) in [
+          (VisitLifecycle.close, VisitCopy.closeWithPickup),
+          (VisitLifecycle.cancel, VisitCopy.cancelVisit),
+        ])
+          if (canFinalize(action))
+            TextButton(
+                onPressed: widget.controller.busy
+                    ? null
+                    : () => startLifecycle(value, action),
+                child: Text(label(copy))),
       TextButton(
           onPressed: widget.controller.busy ? null : back,
+          child: Text(label(VisitCopy.back))),
+    ]);
+  }
+
+  Widget lifecycleForm() {
+    final action = lifecycle;
+    final visit = lifecycleVisit;
+    if (action == null || visit == null || !canFinalize(action)) {
+      return detail();
+    }
+    final isClose = action == VisitLifecycle.close;
+    final review = reviewedLifecycle;
+    final busy = widget.controller.busy;
+    Widget field(TextEditingController controller, VisitCopy copy, String key) {
+      final value = review?[key];
+      if (review != null) {
+        return value == null
+            ? const SizedBox.shrink()
+            : Text('${label(copy)}: $value');
+      }
+      return TextField(
+        controller: controller,
+        enabled: !busy,
+        maxLines: key == 'pickupName' ? 1 : 3,
+        decoration: InputDecoration(labelText: label(copy)),
+      );
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label(isClose ? VisitCopy.closeWithPickup : VisitCopy.cancelVisit),
+          style: Theme.of(context).textTheme.headlineSmall),
+      Text('${visit.customerName} · ${visit.plate}'),
+      field(
+          lifecycleSummary,
+          isClose ? VisitCopy.result : VisitCopy.cancellationReason,
+          isClose ? 'resultSummary' : 'reason'),
+      if (isClose) ...[
+        field(pickupName, VisitCopy.pickupName, 'pickupName'),
+        Text(label(VisitCopy.pendingWarning)),
+        field(pendingReason, VisitCopy.pendingReason, 'pendingItemsReason'),
+      ],
+      FilledButton(
+          onPressed: busy
+              ? null
+              : review == null
+                  ? () => reviewLifecycle(action)
+                  : confirmLifecycle,
+          child: Text(label(review == null
+              ? VisitCopy.reviewLifecycle
+              : isClose
+                  ? VisitCopy.confirmClose
+                  : VisitCopy.confirmCancel))),
+      TextButton(
+          onPressed: busy
+              ? null
+              : () => setState(() {
+                    if (review != null) {
+                      reviewedLifecycle = null;
+                    } else {
+                      clearLifecycle();
+                      page = 'detail';
+                    }
+                  }),
           child: Text(label(VisitCopy.back))),
     ]);
   }
@@ -435,6 +611,8 @@ class _VisitScreenState extends State<VisitScreen> {
                                 list()
                               else if (page == 'edit')
                                 form()
+                              else if (page == 'lifecycle')
+                                lifecycleForm()
                               else
                                 detail(),
                             ]))));

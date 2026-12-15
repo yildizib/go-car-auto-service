@@ -1,12 +1,17 @@
 import { EntityManager } from "typeorm";
 import {
   VisitFailure,
+  VisitInvalid,
   normalizeVisitEdit,
 } from "../../../application/visit/service";
-import { VisitEdit, VisitFilter } from "../../../ports/visit";
+import { VisitEdit, VisitFilter, VisitLifecycle } from "../../../ports/visit";
 import { ServiceVisitEntity } from "../orm/service-visit.entity";
 import { VehicleEntity } from "../orm/vehicle.entity";
 import { VisitHandoverEntity } from "../orm/visit-handover.entity";
+import {
+  OperationChecklistItemEntity,
+  ServiceOperationEntity,
+} from "../orm/work-media.entity";
 import { getVerifiedRepository } from "../orm/tenant-scope";
 import {
   lockTenantAdministration,
@@ -116,25 +121,22 @@ export class VisitRepository {
     return this.get(id);
   }
 
-  async update(id: string, version: string, input: VisitEdit) {
-    const value = normalizeVisitEdit(input);
+  private async writableVisit(
+    id: string,
+    version: string,
+    permission: "visit.update_open" | "visit.close" | "visit.cancel",
+  ) {
     const context = await permissionWriteContext(this.manager);
     await lockTenantAdministration(this.manager, context.tenant);
     await this.readPermission();
-    if (
-      !(await permissionAllowed(
-        this.manager,
-        "visit.update_open",
-        this.location,
-      ))
-    )
+    if (!(await permissionAllowed(this.manager, permission, this.location)))
       throw new VisitFailure("forbidden");
     const visits = getVerifiedRepository(this.manager, ServiceVisitEntity);
     const visible = await visits.findOneBy({ id });
     if (!visible) throw new VisitFailure("not_found");
     if (visible.locationId !== this.location)
       throw new VisitFailure("forbidden");
-    // Serialize with vehicle edits and future pickup before locking the visit.
+    // Follow the vehicle-before-visit lock order used by vehicle edits.
     const vehicle = await getVerifiedRepository(
       this.manager,
       VehicleEntity,
@@ -156,6 +158,16 @@ export class VisitRepository {
       record.version !== version
     )
       throw new VisitFailure("conflict");
+    return { visits, record, context };
+  }
+
+  async update(id: string, version: string, input: VisitEdit) {
+    const value = normalizeVisitEdit(input);
+    const { visits, record, context } = await this.writableVisit(
+      id,
+      version,
+      "visit.update_open",
+    );
     await visits.update(
       { id },
       {
@@ -163,6 +175,75 @@ export class VisitRepository {
         version: (BigInt(record.version) + 1n).toString(),
         updatedAt: context.eventTime,
         updatedBy: context.actor,
+      },
+    );
+    return this.get(id);
+  }
+
+  async finalize(
+    id: string,
+    version: string,
+    input: VisitLifecycle,
+    identity: { userId: string; actorId: string },
+    verifySession: () => Promise<void>,
+  ) {
+    const { visits, record, context } = await this.writableVisit(
+      id,
+      version,
+      `visit.${input.kind}`,
+    );
+    await verifySession();
+    if (context.actor !== identity.actorId) throw new VisitFailure("forbidden");
+    const metadata = {
+      version: (BigInt(record.version) + 1n).toString(),
+      updatedAt: context.eventTime,
+      updatedBy: context.actor,
+    };
+    if (input.kind === "cancel") {
+      await visits.update(
+        { id },
+        { ...metadata, status: "canceled", cancellationReason: input.reason },
+      );
+      return this.get(id);
+    }
+    const pending = await getVerifiedRepository(
+      this.manager,
+      OperationChecklistItemEntity,
+    )
+      .createQueryBuilder("item")
+      .innerJoin(
+        ServiceOperationEntity,
+        "operation",
+        "operation.tenantId = item.tenantId AND operation.id = item.operationId",
+      )
+      .where(
+        "operation.tenantId = :tenant AND operation.visitId = :id AND operation.deletedAt IS NULL",
+        { tenant: context.tenant, id },
+      )
+      .andWhere("item.status = :status", { status: "pending" })
+      .getExists();
+    if (pending && !input.pendingItemsReason) throw new VisitInvalid();
+    await verifySession();
+    const handovers = getVerifiedRepository(this.manager, VisitHandoverEntity);
+    await handovers.save(
+      handovers.create({
+        tenantId: context.tenant,
+        visitId: id,
+        kind: "pickup",
+        personName: input.pickupName,
+        staffUserId: identity.userId,
+        createdAt: context.eventTime,
+        createdBy: context.actor,
+      }),
+    );
+    await visits.update(
+      { id },
+      {
+        ...metadata,
+        status: "closed",
+        closedAt: context.eventTime,
+        resultSummary: input.resultSummary,
+        pendingItemsReason: input.pendingItemsReason ?? null,
       },
     );
     return this.get(id);

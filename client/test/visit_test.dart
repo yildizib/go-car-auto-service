@@ -20,7 +20,8 @@ Visit visit(
         String status = 'open',
         String customer = '3',
         String complaint = 'Noise',
-        int odometer = 10}) =>
+        int odometer = 10,
+        Map<String, Object?> lifecycle = const {}}) =>
     Visit.fromJson({
       'id': '8',
       'version': version,
@@ -43,6 +44,7 @@ Visit visit(
       'transferReason': null,
       'updatedAt': null,
       'handovers': [],
+      ...lifecycle,
     });
 
 class FakeVisits implements VisitService {
@@ -54,6 +56,7 @@ class FakeVisits implements VisitService {
   bool listFails = false;
   String? requestedLocation;
   Visit? updateResult;
+  VisitLifecycle? action;
   @override
   Future<List<Visit>> list(String tenant, String location,
       {String? locationId,
@@ -80,6 +83,16 @@ class FakeVisits implements VisitService {
             version: '2',
             complaint: value['complaint'] as String,
             odometer: value['odometerKm'] as int);
+  }
+
+  @override
+  Future<Visit> finalize(String tenant, String location, String id,
+      VisitLifecycle action, Map<String, Object?> value) async {
+    calls++;
+    this.action = action;
+    body = value;
+    if (failure != null) throw failure!;
+    return updateResult!;
   }
 
   @override
@@ -110,6 +123,82 @@ StaffContextController selection() {
 }
 
 void main() {
+  testWidgets('pickup review submits trimmed fields and locks the closed visit',
+      (tester) async {
+    final context = selection();
+    final service = FakeVisits()
+      ..updateResult = visit(version: '2', status: 'closed', lifecycle: {
+        'closedAt': '2026-11-27T08:30:00.000000Z',
+        'resultSummary': 'Done',
+        'pendingItemsReason': 'Part on order',
+        'handovers': [
+          {
+            'kind': 'pickup',
+            'personName': 'Collector',
+            'personPhone': null,
+            'createdAt': '2026-11-27T08:30:00.000000Z',
+          },
+        ],
+      });
+    final controller = VisitController(service, context);
+    final access = FakeAccess()..permissions.add('visit.close');
+    await tester.pumpWidget(MaterialApp(
+        home: VisitScreen(
+            controller: controller, administration: access, initialId: '8')));
+    await tester.pumpAndSettle();
+    Future<void> tap(String label) async {
+      final finder = find.text(label);
+      await tester.ensureVisible(finder);
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.text('Cancel visit'), findsNothing);
+    await tap('Close with pickup');
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Result summary'), ' Done ');
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Pickup person’s name'), ' Collector ');
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Pending items reason'),
+        ' Part on order ');
+    await tap('Review');
+    expect(service.calls, 0);
+    expect(find.text('Pickup person’s name: Collector'), findsOneWidget);
+    await tap('Confirm pickup and close');
+    expect(service.action, VisitLifecycle.close);
+    expect(service.body, {
+      'version': '1',
+      'resultSummary': 'Done',
+      'pickupName': 'Collector',
+      'pendingItemsReason': 'Part on order',
+    });
+    expect(find.text('Status: Closed'), findsOneWidget);
+    expect(find.text('Close with pickup'), findsNothing);
+    expect(find.text('Edit open visit'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+    context.dispose();
+    access.dispose();
+  });
+  test('unconfirmed cancellation requires a fresh visit read before retry',
+      () async {
+    final context = selection();
+    final service = FakeVisits()..failure = Exception('offline');
+    final controller = VisitController(service, context);
+    await controller.open('8');
+    final existing = controller.selected!;
+    const reason = {'reason': 'Customer canceled'};
+    expect(await controller.finalize(existing, VisitLifecycle.cancel, reason),
+        false);
+    expect(controller.error, VisitError.unknownOutcome);
+    expect(controller.reloadId, '8');
+    expect(await controller.finalize(existing, VisitLifecycle.cancel, reason),
+        false);
+    expect(service.calls, 1);
+    controller.dispose();
+    context.dispose();
+  });
   test('failed filters clear previous page and accept unassigned location ID',
       () async {
     final context = selection(), service = FakeVisits();

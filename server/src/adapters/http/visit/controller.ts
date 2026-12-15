@@ -7,10 +7,12 @@ import {
   Get,
   Header,
   Headers,
+  HttpCode,
   Inject,
   NotFoundException,
   Param,
   Patch,
+  Post,
   Query,
   Res,
   UnauthorizedException,
@@ -84,6 +86,45 @@ class VisitItem {
   @ApiProperty({ format: "date-time", nullable: true, type: String })
   closedAt!: string | null;
 }
+class LifecycleVersion {
+  @ApiProperty({ type: String, pattern: "^[1-9][0-9]*$", maxLength: 19 })
+  @IsString()
+  version!: string;
+}
+
+class CloseVisitDto extends LifecycleVersion {
+  @ApiProperty({
+    description:
+      "Nonblank result summary, up to 5000 code points after trimming",
+  })
+  @IsString()
+  resultSummary!: string;
+
+  @ApiProperty({
+    description: "Nonblank pickup name, up to 200 code points after trimming",
+  })
+  @IsString()
+  pickupName!: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: "Required if any checklist item is pending",
+  })
+  @IsOptional()
+  @IsString()
+  pendingItemsReason?: string | null;
+}
+
+class CancelVisitDto extends LifecycleVersion {
+  @ApiProperty({
+    description:
+      "Nonblank cancellation reason, up to 5000 code points after trimming",
+  })
+  @IsString()
+  reason!: string;
+}
+
 class Handover {
   @ApiProperty() kind!: string;
   @ApiProperty() personName!: string;
@@ -265,6 +306,63 @@ export class VisitController {
           odometerKm: body.odometerKm,
           odometerUnavailableReason: body.odometerUnavailableReason,
         },
+      ),
+    );
+  }
+
+  @Post(":id/close")
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  @ApiOkResponse({
+    type: VisitDetail,
+    description:
+      "Requires visit.read and visit.close in the visit's active location. Includes pickup handover.",
+  })
+  close(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Param("id") id: string,
+    @Body() body: CloseVisitDto,
+  ) {
+    return mapErrors(() =>
+      this.service.finalize(
+        selection(auth, tenant, location, res),
+        decimalId(id),
+        decimalId(body.version),
+        {
+          kind: "close",
+          resultSummary: body.resultSummary,
+          pickupName: body.pickupName,
+          pendingItemsReason: body.pendingItemsReason,
+        },
+      ),
+    );
+  }
+
+  @Post(":id/cancel")
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  @ApiOkResponse({
+    type: VisitDetail,
+    description:
+      "Requires visit.read and visit.cancel in the visit's active location. Does not create a pickup.",
+  })
+  cancel(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Param("id") id: string,
+    @Body() body: CancelVisitDto,
+  ) {
+    return mapErrors(() =>
+      this.service.finalize(
+        selection(auth, tenant, location, res),
+        decimalId(id),
+        decimalId(body.version),
+        { kind: "cancel", reason: body.reason },
       ),
     );
   }
