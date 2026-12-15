@@ -36,7 +36,7 @@ it("routes each operation through the staff transaction with its audit action", 
   );
   write.mockImplementation(
     async (_c, _s, _t, _tenant, _location, _request, _action, work) =>
-      work({} as never),
+      work({} as never, jest.fn().mockResolvedValue(undefined)),
   );
   const scoped = new ScopedOperations(
     {} as StaffContextService,

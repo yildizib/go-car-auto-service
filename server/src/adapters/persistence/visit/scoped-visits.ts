@@ -1,4 +1,5 @@
 import { StaffContextService } from "../../../application/staff-context/service";
+import { VisitFailure } from "../../../application/visit/service";
 import { StaffAuthService } from "../../../application/staff-auth/service";
 import { AppointmentSelection } from "../../../ports/appointment";
 import {
@@ -66,22 +67,34 @@ export class ScopedVisits implements VisitOperations {
     input: VisitLifecycle,
   ) {
     const identity = await this.auth.currentIdentity(s.token, true);
-    return withStaffContextWrite(
-      this.context,
-      this.source,
-      s.token,
-      s.tenant,
-      s.location,
-      s.request,
-      `visit.${input.kind}`,
-      (manager, verifySession) =>
-        new VisitRepository(manager, s.location).finalize(
-          id,
-          version,
-          input,
-          identity,
-          verifySession,
-        ),
-    );
+    try {
+      return await withStaffContextWrite(
+        this.context,
+        this.source,
+        s.token,
+        s.tenant,
+        s.location,
+        s.request,
+        `visit.${input.kind}`,
+        (manager, verifySession) =>
+          new VisitRepository(manager, s.location).finalize(
+            id,
+            version,
+            input,
+            identity,
+            verifySession,
+          ),
+      );
+    } catch (error) {
+      const failure = error as { code?: string; message?: string };
+      if (
+        failure?.code === "P0001" &&
+        failure.message === "staff session or selection unavailable"
+      ) {
+        await this.context.resolve(s.token, s.tenant, s.location);
+        throw new VisitFailure("forbidden");
+      }
+      throw error;
+    }
   }
 }
