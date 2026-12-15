@@ -2,6 +2,7 @@ import { EntityManager, IsNull } from "typeorm";
 import { PermissionKey } from "../../../domain/permissions/catalog";
 import {
   normalizeChecklist,
+  normalizeFreeOperation,
   normalizeOperation,
   OperationFailure,
 } from "../../../application/operations/service";
@@ -97,6 +98,7 @@ export class OperationRepository {
       .andWhere("o.deletedAt IS NULL")
       .getRawOne();
     if (!operation) throw new OperationFailure("not_found");
+    if (operation.kind === "free") return { operation, items: [] };
     const items = await getVerifiedRepository(
       this.manager,
       OperationChecklistItemEntity,
@@ -240,20 +242,43 @@ export class OperationRepository {
     return this.view(visitId, operation.id);
   }
 
+  async createFree(visitId: string, input: OperationEdit) {
+    const ctx = await this.writeVisit(visitId, ["operation.create"]);
+    const value = normalizeFreeOperation(input);
+    const operations = getVerifiedRepository(
+      this.manager,
+      ServiceOperationEntity,
+    );
+    await this.assertWriteSession();
+    const operation = await operations.save(
+      operations.create({
+        tenantId: this.tenant,
+        visitId,
+        kind: "free",
+        templateRevisionId: null,
+        ...value,
+        createdAt: ctx.eventTime,
+        createdBy: ctx.actor,
+      }),
+    );
+    return this.view(visitId, operation.id);
+  }
+
   async update(
     visitId: string,
     operationId: string,
     version: string,
     input: OperationEdit,
   ) {
-    const value = normalizeOperation(input);
     const ctx = await this.writeVisit(visitId, ["operation.update_open"]);
     const operation = await this.operation(visitId, operationId, true);
-    if (operation.kind !== "maintenance")
-      throw new OperationFailure("not_found");
     if (operation.version !== version) throw new OperationFailure("conflict");
+    const value =
+      operation.kind === "free"
+        ? normalizeFreeOperation(input)
+        : normalizeOperation(input);
     await this.assertWriteSession();
-    operation.note = value.note ?? null;
+    Object.assign(operation, value);
     operation.version = (BigInt(operation.version) + 1n).toString();
     operation.updatedAt = ctx.eventTime;
     operation.updatedBy = ctx.actor;

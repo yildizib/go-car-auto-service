@@ -18,6 +18,7 @@ import {
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
+  ApiBody,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
@@ -29,11 +30,19 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
-import { IsIn, IsOptional, IsString, MaxLength } from "class-validator";
+import {
+  IsIn,
+  IsOptional,
+  IsString,
+  MaxLength,
+  ValidateIf,
+} from "class-validator";
 import { Response } from "express";
 import {
+  freeOperationTitleLimit,
   OperationFailure,
   OperationInvalid,
+  operationNoteLimit,
   OperationService,
 } from "../../../application/operations/service";
 import { StaffAuthFailure } from "../../../application/staff-auth/service";
@@ -45,22 +54,49 @@ import { ChecklistState } from "../../../ports/operations";
 import { decimalId } from "../contracts/scalars";
 import { ErrorResponse } from "../contracts/responses";
 
-class CreateOperationDto {
-  @ApiProperty() @IsString() revisionId!: string;
-  @ApiPropertyOptional({ nullable: true })
+class OperationTextDto {
+  @ValidateIf((_input, value) => value !== undefined)
+  @IsString()
+  title?: string;
+
   @IsOptional()
   @IsString()
-  @MaxLength(5000)
   note?: string | null;
 }
-class EditOperationDto {
-  @ApiProperty() @IsString() version!: string;
-  @ApiPropertyOptional({ nullable: true })
+class CreateOperationDto extends OperationTextDto {
+  @ValidateIf((_input, value) => value !== undefined)
+  @IsIn(["free"])
+  kind?: "free";
+
   @IsOptional()
   @IsString()
-  @MaxLength(5000)
-  note?: string | null;
+  revisionId?: string | null;
 }
+class EditOperationDto extends OperationTextDto {
+  @IsString() version!: string;
+}
+
+const decimalString = {
+  type: "string",
+  pattern: "^[1-9][0-9]*$",
+  maxLength: 19,
+};
+const maintenanceNote = {
+  type: "string",
+  nullable: true,
+  maxLength: operationNoteLimit,
+};
+const freeText = {
+  title: {
+    type: "string",
+    description: `Required, 1–${freeOperationTitleLimit} characters after trimming.`,
+  },
+  note: {
+    type: "string",
+    description: `Required, 1–${operationNoteLimit} characters after trimming.`,
+  },
+};
+
 class EditItemDto {
   @ApiProperty() @IsString() operationVersion!: string;
   @ApiProperty() @IsString() version!: string;
@@ -77,10 +113,15 @@ class OperationResponse {
   @ApiProperty() id!: string;
   @ApiProperty() tenantId!: string;
   @ApiProperty() visitId!: string;
-  @ApiProperty({ nullable: true }) templateRevisionId!: string | null;
-  @ApiProperty() kind!: string;
-  @ApiProperty({ nullable: true }) title!: string | null;
-  @ApiProperty({ nullable: true }) note!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "Published revision ID for maintenance; null for free work.",
+  })
+  templateRevisionId!: string | null;
+  @ApiProperty({ enum: ["maintenance", "free"] }) kind!: string;
+  @ApiProperty({ type: String, nullable: true }) title!: string | null;
+  @ApiProperty({ type: String, nullable: true }) note!: string | null;
   @ApiProperty() version!: string;
   @ApiProperty({ type: String, format: "date-time" }) createdAt!: string;
   @ApiProperty() createdBy!: string;
@@ -108,7 +149,8 @@ class ItemResponse {
 }
 class OperationDetailResponse {
   @ApiProperty({ type: OperationResponse }) operation!: OperationResponse;
-  @ApiProperty({ type: [ItemResponse] }) items!: ItemResponse[];
+  @ApiProperty({ type: [ItemResponse], description: "Empty for free work." })
+  items!: ItemResponse[];
 }
 class OperationListResponse {
   @ApiProperty({ type: [OperationResponse] }) items!: OperationResponse[];
@@ -209,10 +251,30 @@ export class OperationsController {
   }
   @Post()
   @Header("Cache-Control", "no-store")
+  @ApiBody({
+    schema: {
+      oneOf: [
+        {
+          type: "object",
+          title: "Create maintenance operation",
+          additionalProperties: false,
+          required: ["revisionId"],
+          properties: { revisionId: decimalString, note: maintenanceNote },
+        },
+        {
+          type: "object",
+          title: "Create free operation",
+          additionalProperties: false,
+          required: ["kind", "title", "note"],
+          properties: { kind: { type: "string", enum: ["free"] }, ...freeText },
+        },
+      ],
+    },
+  })
   @ApiCreatedResponse({
     type: OperationDetailResponse,
     description:
-      "Requires operation.create and checklist.apply; selected published revision",
+      "Requires operation.create. Maintenance also requires checklist.apply and a published revision.",
   })
   create(
     @Headers("authorization") auth: string,
@@ -222,17 +284,45 @@ export class OperationsController {
     @Param("visitId") visitId: string,
     @Body() body: CreateOperationDto,
   ) {
-    return mapErrors(() =>
-      this.service.create(
-        selection(auth, tenant, location, res),
-        decimalId(visitId),
+    return mapErrors(async () => {
+      const context = selection(auth, tenant, location, res);
+      const id = decimalId(visitId);
+      const input = { title: body.title, note: body.note };
+      if (body.kind === "free") {
+        if (body.revisionId !== undefined) throw new OperationInvalid();
+        return this.service.createFree(context, id, input);
+      }
+      return this.service.create(
+        context,
+        id,
         decimalId(body.revisionId),
-        { note: body.note },
-      ),
-    );
+        input,
+      );
+    });
   }
   @Patch(":operationId")
   @Header("Cache-Control", "no-store")
+  @ApiBody({
+    schema: {
+      description: "Use the body for the operation's existing kind.",
+      oneOf: [
+        {
+          type: "object",
+          title: "Edit maintenance operation",
+          additionalProperties: false,
+          required: ["version"],
+          properties: { version: decimalString, note: maintenanceNote },
+        },
+        {
+          type: "object",
+          title: "Edit free operation",
+          additionalProperties: false,
+          required: ["version", "title", "note"],
+          properties: { version: decimalString, ...freeText },
+        },
+      ],
+    },
+  })
   @ApiOkResponse({
     type: OperationDetailResponse,
     description: "Requires operation.update_open",
@@ -252,7 +342,7 @@ export class OperationsController {
         decimalId(visitId),
         decimalId(operationId),
         decimalId(body.version),
-        { note: body.note },
+        { title: body.title, note: body.note },
       ),
     );
   }

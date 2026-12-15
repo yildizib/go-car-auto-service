@@ -40,6 +40,22 @@ class MaintenanceOperationFacade {
           String operation, String version, String? note) =>
       _write('PATCH', tenant, location, _path(visit, operation),
           {'version': DecimalId(version).value, 'note': note});
+  Future<MaintenanceDetail> createFree(String tenant, String location,
+          String visit, FreeOperationContent content) =>
+      _write('POST', tenant, location, _path(visit),
+          {'kind': 'free', 'title': content.title, 'note': content.note});
+  Future<MaintenanceDetail> updateFree(
+          String tenant,
+          String location,
+          String visit,
+          String operation,
+          String version,
+          FreeOperationContent content) =>
+      _write('PATCH', tenant, location, _path(visit, operation), {
+        'version': DecimalId(version).value,
+        'title': content.title,
+        'note': content.note,
+      });
   Future<MaintenanceDetail> updateItem(
           String tenant,
           String location,

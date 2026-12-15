@@ -41,15 +41,27 @@ class VisitController extends ChangeNotifier {
   bool get hasMaintenance =>
       maintenance != null && maintenanceTemplates != null;
   MaintenancePanelController createMaintenancePanel(
-      String visit, bool canCreate) {
+      String visit, bool canCreate,
+      {bool canCreateFree = false}) {
     final selection = _context.selection;
     if (selection == null ||
         maintenance == null ||
         maintenanceTemplates == null) {
       throw StateError('Maintenance context unavailable');
     }
+    final panelRevision = revision;
     return MaintenancePanelController(maintenance!, maintenanceTemplates!,
-        selection.tenant.id, selection.location.id, visit, canCreate);
+        selection.tenant.id, selection.location.id, visit, canCreate,
+        canCreateFree: canCreateFree, onFreeSaved: () {
+      final currentTimeline = timeline;
+      if (!_disposed &&
+          revision == panelRevision &&
+          selected?.id == visit &&
+          currentTimeline?.visitId == visit) {
+        currentTimeline!
+            .list(visit, start: currentTimeline.from, end: currentTimeline.to);
+      }
+    });
   }
 
   List<ContextOption> get locations => _context.locations;

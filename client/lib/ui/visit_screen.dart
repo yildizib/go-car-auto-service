@@ -301,13 +301,17 @@ class _VisitScreenState extends State<VisitScreen> {
           createController: () => widget.controller.createMaintenancePanel(
               value.id,
               widget.administration?.allows('operation.create') == true &&
-                  widget.administration?.allows('checklist.apply') == true),
+                  widget.administration?.allows('checklist.apply') == true,
+              canCreateFree:
+                  widget.administration?.allows('operation.create') == true),
           mileage: value.odometerKm,
           writable: value.status == 'open' &&
               value.locationId == widget.controller.activeLocationId,
           canCreate:
               widget.administration?.allows('operation.create') == true &&
                   widget.administration?.allows('checklist.apply') == true,
+          canCreateFree:
+              widget.administration?.allows('operation.create') == true,
           canUpdateOperation:
               widget.administration?.allows('operation.update_open') == true,
           canUpdateChecklist:

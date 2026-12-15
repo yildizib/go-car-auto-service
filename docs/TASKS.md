@@ -193,7 +193,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-110 — Replace staff home placeholders with working appointment navigation
 
-**Priority:** P0. **Phase:** A. **Mandatory:** V1. **Status:** In progress. **Issue:** [#106](https://github.com/yildizib/go-car-auto-service/issues/106). **Dependencies:** GE-024, GE-203, GE-205. **Flows:** F1, F2, F5. **Details:** Remove the obsolete unavailable message and route appointment creation to the permission-aware form. Verify authorized creation, denied access and walk-in intake on narrow and wide layouts. See the issue for candidate evidence.
+**Priority:** P0. **Phase:** A. **Mandatory:** V1. **Status:** Closed. **Issue:** [#106](https://github.com/yildizib/go-car-auto-service/issues/106). **Dependencies:** GE-024, GE-203, GE-205. **Flows:** F1, F2, F5. **Details:** [PR #114](https://github.com/yildizib/go-car-auto-service/pull/114) delivered the permission-aware appointment shortcut and verified the appointment and walk-in paths. See the issue for Android and CI evidence.
 
 ## Epic B — Customer, appointment, and visit journey
 
@@ -235,7 +235,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-210 — Deliver customer, vehicle, and service history
 
-**Priority:** P0. **Phase:** B. **Mandatory:** V1. **Status:** Ready. **Issue:** [#36](https://github.com/yildizib/go-car-auto-service/issues/36). **Dependencies:** GE-202, GE-206, GE-303. **Flows:** F11. **Details:** [plan](features/ge-210/plan.md), [tasks](features/ge-210/tasks.md), [delivery](features/ge-210/teslim-kaydi.md).
+**Priority:** P0. **Phase:** B. **Mandatory:** V1. **Status:** In progress. **Issue:** [#36](https://github.com/yildizib/go-car-auto-service/issues/36). **Dependencies:** GE-202, GE-206, GE-303. **Flows:** F11. **Details:** [plan](features/ge-210/plan.md), [tasks](features/ge-210/tasks.md), [delivery](features/ge-210/teslim-kaydi.md).
 
 ### GE-211 — Deliver reasoned locked-record amendments
 
@@ -269,7 +269,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-307 — Deliver free operations and open-visit updates
 
-**Priority:** P0. **Phase:** C. **Mandatory:** V1. **Status:** Ready. **Issue:** [#32](https://github.com/yildizib/go-car-auto-service/issues/32). **Dependencies:** GE-206. **Flows:** F8. **Details:** [plan](features/ge-307/plan.md), [tasks](features/ge-307/tasks.md), [delivery](features/ge-307/teslim-kaydi.md).
+**Priority:** P0. **Phase:** C. **Mandatory:** V1. **Status:** In progress. **Issue:** [#32](https://github.com/yildizib/go-car-auto-service/issues/32). **Dependencies:** GE-206. **Flows:** F8. **Details:** [plan](features/ge-307/plan.md), [tasks](features/ge-307/tasks.md), [delivery](features/ge-307/teslim-kaydi.md).
 
 ### GE-308 — Deliver replaced parts and operation media links
 

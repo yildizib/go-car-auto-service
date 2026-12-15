@@ -10,12 +10,13 @@ import {
 } from "../src/application/operations/service";
 import { OperationPort } from "../src/ports/operations";
 
-describe("maintenance operation HTTP adapter", () => {
+describe("operation HTTP adapter", () => {
   let app: INestApplication;
   const port = {
     list: jest.fn(),
     detail: jest.fn(),
     create: jest.fn(),
+    createFree: jest.fn(),
     update: jest.fn(),
     updateItem: jest.fn(),
   };
@@ -123,13 +124,83 @@ describe("maintenance operation HTTP adapter", () => {
       ).expect(code);
     }
   });
-  it("documents operation paths and optimistic conflicts locally", async () => {
+
+  it("rejects incompatible fields and invalid free text without routing a write", async () => {
+    const collection = "/api/v1/visits/3/operations";
+    for (const body of [
+      { kind: "maintenance", revisionId: "4" },
+      { revisionId: "4", title: "Repair" },
+      { kind: "free", revisionId: "4", title: "Repair", note: "Done" },
+      { kind: "free", title: "Repair" },
+      { kind: "free", title: "Repair", note: null },
+      { kind: "free", title: " ", note: "Done" },
+      { kind: "free", title: "Repair", note: " \t " },
+      { kind: "free", title: "t".repeat(121), note: "Done" },
+    ]) {
+      await selected(request(app.getHttpServer()).post(collection))
+        .send(body)
+        .expect(400);
+    }
+    for (const body of [
+      { version: "1", kind: "free", title: "Repair", note: "Done" },
+      { version: "1", title: "Repair" },
+      { version: "1", title: "Repair", note: "n".repeat(5001) },
+    ]) {
+      await selected(request(app.getHttpServer()).patch(`${collection}/5`))
+        .send(body)
+        .expect(400);
+    }
+    expect(port.create).not.toHaveBeenCalled();
+    expect(port.createFree).not.toHaveBeenCalled();
+    expect(port.update).not.toHaveBeenCalled();
+  });
+
+  it("documents both strict write shapes and the shared responses", async () => {
     const { body } = await request(app.getHttpServer())
       .get("/api/v1/openapi.json")
       .expect(200);
+    const collection = "/api/v1/visits/{visitId}/operations";
+    const post = body.paths[collection].post;
+    const patch = body.paths[`${collection}/{operationId}`].patch;
+    expect(post.requestBody.content["application/json"].schema.oneOf).toEqual([
+      expect.objectContaining({
+        required: ["revisionId"],
+        additionalProperties: false,
+      }),
+      expect.objectContaining({
+        required: ["kind", "title", "note"],
+        additionalProperties: false,
+        properties: expect.objectContaining({
+          kind: { type: "string", enum: ["free"] },
+        }),
+      }),
+    ]);
+    expect(patch.requestBody.content["application/json"].schema.oneOf).toEqual([
+      expect.objectContaining({
+        required: ["version"],
+        additionalProperties: false,
+      }),
+      expect.objectContaining({
+        required: ["version", "title", "note"],
+        additionalProperties: false,
+        properties: {
+          version: expect.any(Object),
+          title: expect.objectContaining({
+            description: expect.stringContaining("120"),
+          }),
+          note: expect.objectContaining({
+            description: expect.stringContaining("5000"),
+          }),
+        },
+      }),
+    ]);
+    expect(post.responses["201"].content["application/json"].schema).toEqual(
+      patch.responses["200"].content["application/json"].schema,
+    );
+    expect(patch.responses["409"]).toBeDefined();
     expect(
-      body.paths["/api/v1/visits/{visitId}/operations"].post.responses["201"],
-    ).toBeDefined();
+      body.components.schemas.OperationResponse.properties.kind.enum,
+    ).toEqual(["maintenance", "free"]);
     expect(
       body.paths[
         "/api/v1/visits/{visitId}/operations/{operationId}/items/{itemId}"

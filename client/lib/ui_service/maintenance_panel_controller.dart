@@ -11,14 +11,21 @@ class MaintenanceChoice {
 
 class MaintenancePanelController extends ChangeNotifier {
   MaintenancePanelController(this._service, this._templates, this.tenant,
-      this.location, this.visit, this.canCreate) {
+      this.location, this.visit, this.canCreate,
+      {this.canCreateFree = false, this.onFreeSaved}) {
     _newOperationController();
   }
   final MaintenanceOperationService _service;
   final TemplateService _templates;
   final String tenant, location, visit;
-  final bool canCreate;
+  final bool canCreate, canCreateFree;
+  final VoidCallback? onFreeSaved;
+  bool showFree = false;
   late MaintenanceOperationController operation;
+  bool get freeCreateNeedsRefresh =>
+      showFree &&
+      operation.selectedOperationId == null &&
+      operation.reloadRequired;
   List<MaintenanceOperation> operations = [];
   final List<MaintenanceChoice> choices = [];
   bool loading = false,
@@ -30,8 +37,9 @@ class MaintenancePanelController extends ChangeNotifier {
   bool _disposed = false;
 
   void _newOperationController() {
-    operation =
-        MaintenanceOperationController(_service, tenant, location, visit);
+    operation = MaintenanceOperationController(
+        _service, tenant, location, visit,
+        onFreeSaved: onFreeSaved);
     operation.addListener(_changed);
   }
 
@@ -41,8 +49,13 @@ class MaintenancePanelController extends ChangeNotifier {
       if (!denied) _retireAccess();
     } else {
       final current = operation.detail?.operation;
-      if (current != null && !operations.any((item) => item.id == current.id)) {
-        operations = [...operations, current];
+      if (current != null) {
+        final index = operations.indexWhere((item) => item.id == current.id);
+        if (index == -1) {
+          operations = [...operations, current];
+        } else if (operations[index] != current) {
+          operations = [...operations]..[index] = current;
+        }
       }
     }
     notifyListeners();
@@ -58,12 +71,40 @@ class MaintenancePanelController extends ChangeNotifier {
     operation.clearProtectedData();
   }
 
-  void newOperation() {
-    if (operation.busy || denied || !canCreate) return;
+  void newOperation({bool free = false}) {
+    if (operation.busy ||
+        denied ||
+        freeCreateNeedsRefresh ||
+        !(free ? canCreateFree : canCreate)) {
+      return;
+    }
+    _replaceOperation(free: free);
+  }
+
+  void _replaceOperation({required bool free}) {
     operation.removeListener(_changed);
     operation.dispose();
+    showFree = free;
     _newOperationController();
     notifyListeners();
+  }
+
+  Future<void> selectOperation(MaintenanceOperation selected) async {
+    if (operation.busy || denied || _disposed || freeCreateNeedsRefresh) return;
+    showFree = selected.isFree;
+    await operation.load(selected.id, kind: selected.kind);
+  }
+
+  Future<void> refreshAfterFreeCreate() async {
+    if (loading || !freeCreateNeedsRefresh) return;
+    await loadOperations();
+    if (!_disposed &&
+        !denied &&
+        !loading &&
+        error == null &&
+        freeCreateNeedsRefresh) {
+      _replaceOperation(free: false);
+    }
   }
 
   Future<void> loadOperations() async {
@@ -75,7 +116,11 @@ class MaintenancePanelController extends ChangeNotifier {
     try {
       final result = await _service.list(tenant, location, visit);
       if (_disposed || generation != _generation) return;
-      operations = result.where((item) => item.kind == 'maintenance').toList();
+      operations = result
+          .where((item) =>
+              item.visitId == visit &&
+              (item.isFree || item.kind == 'maintenance'))
+          .toList();
     } on ApiFailure catch (e) {
       if (_disposed || generation != _generation) return;
       error = e.statusCode;

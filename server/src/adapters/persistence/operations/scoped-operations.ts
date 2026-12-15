@@ -2,6 +2,7 @@ import { StaffContextService } from "../../../application/staff-context/service"
 import { AppointmentSelection } from "../../../ports/appointment";
 import {
   ChecklistEdit,
+  FreeOperationEdit,
   OperationEdit,
   OperationPort,
 } from "../../../ports/operations";
@@ -77,6 +78,17 @@ export class ScopedOperations implements OperationPort {
       new OperationRepository(m, s.tenant, s.location, () =>
         assertStaffSession(m, tokenHash(s.token)!),
       ).create(visitId, revisionId, input),
+    );
+  }
+  createFree(
+    s: AppointmentSelection,
+    visitId: string,
+    input: FreeOperationEdit,
+  ) {
+    return this.write(s, "operation.create", (m) =>
+      new OperationRepository(m, s.tenant, s.location, () =>
+        assertStaffSession(m, tokenHash(s.token)!),
+      ).createFree(visitId, input),
     );
   }
   update(

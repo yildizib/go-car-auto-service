@@ -120,14 +120,16 @@ void main() {
             administration: access,
             initialId: '8')));
     await tester.pumpAndSettle();
-    expect(find.text('Maintenance operations'), findsOneWidget);
+    expect(find.text('Service operations'), findsOneWidget);
     expect(find.text('Confirm checklist'), findsOneWidget);
+    expect(find.text('Add free operation'), findsOneWidget);
     expect(templates.paths, ['/published?limit=25&offset=0']);
     expect(service.creates, 0);
     access.revoke('checklist.apply');
     await tester.pumpAndSettle();
     expect(find.text('Confirm checklist'), findsNothing);
-    expect(find.text('Maintenance operations'), findsOneWidget);
+    expect(find.text('Add free operation'), findsOneWidget);
+    expect(find.text('Service operations'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     visitsController.dispose();
     context.dispose();
@@ -156,8 +158,9 @@ void main() {
             administration: access,
             initialId: '8')));
     await tester.pumpAndSettle();
-    expect(find.text('Maintenance operations'), findsOneWidget);
+    expect(find.text('Service operations'), findsOneWidget);
     expect(find.text('Confirm checklist'), findsNothing);
+    expect(find.text('Add free operation'), findsNothing);
     expect(templates.paths, isEmpty);
     await tester.pumpWidget(const SizedBox());
     visitsController.dispose();
@@ -178,10 +181,10 @@ void main() {
             administration: access,
             initialId: '8')));
     await tester.pump();
-    expect(find.text('Maintenance operations'), findsOneWidget);
+    expect(find.text('Service operations'), findsOneWidget);
     context.reset();
     await tester.pump();
-    expect(find.text('Maintenance operations'), findsNothing);
+    expect(find.text('Service operations'), findsNothing);
     service.pending.complete([maintenance.makeDetail().operation]);
     await tester.pumpAndSettle();
     expect(find.text('Maintenance #5'), findsNothing);

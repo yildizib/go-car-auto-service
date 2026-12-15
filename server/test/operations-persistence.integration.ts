@@ -1,5 +1,9 @@
 import "reflect-metadata";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { INestApplication } from "@nestjs/common";
+import { Test } from "@nestjs/testing";
+import request from "supertest";
 import { DataSource, EntityManager } from "typeorm";
 import {
   createTwoTenantFixture,
@@ -16,12 +20,35 @@ import {
 } from "../src/adapters/persistence/templates/template.repository";
 import { OperationRepository } from "../src/adapters/persistence/operations/operation.repository";
 import { permissionAllowed } from "../src/adapters/persistence/permissions/orm-permission-security";
+import {
+  OperationInvalid,
+  OperationService,
+} from "../src/application/operations/service";
+import { configureApp } from "../src/app";
+import { OperationsModule } from "../src/adapters/http/operations/module";
+import { VisitTimelineModule } from "../src/adapters/http/visit-timeline/module";
+import { ScopedOperations } from "../src/adapters/persistence/operations/scoped-operations";
+import { ScopedVisitTimeline } from "../src/adapters/persistence/visit/visit-timeline.repository";
+import { VisitTimelineService } from "../src/application/visit-timeline/service";
+import { StaffAuthService } from "../src/application/staff-auth/service";
+import { StaffContextService } from "../src/application/staff-context/service";
+import { hashPassword } from "../src/domain/staff-auth/password";
+import {
+  OrmStaffAuthAudit,
+  OrmStaffAuthStore,
+} from "../src/adapters/persistence/staff-auth/orm-store";
+import { OrmStaffContextStore } from "../src/adapters/persistence/staff-context/store";
 
-describe("maintenance operation persistence", () => {
+describe("operation persistence", () => {
   let f: TwoTenantFixture;
   let db: DataSource;
+  let staff: DataSource | undefined;
+  let app: INestApplication | undefined;
   let source: ScopedDataSource<"tenant">;
   let visit: string;
+  let freeVisit: string;
+  const staffRole = `operations_staff_${randomBytes(8).toString("hex")}`;
+  let staffRoleCreated = false;
   const draft = {
     title: { tr: "Bakım", en: "Service", es: "Servicio" },
     suggestAtKm: 5000,
@@ -52,7 +79,7 @@ describe("maintenance operation persistence", () => {
   const repo = (m: EntityManager, location = f.a.location) =>
     new OperationRepository(m, f.a.id, location, async () => {});
   jest.setTimeout(60000);
-  beforeAll(async () => {
+  beforeEach(async () => {
     if (!process.env.TEST_DATABASE_URL)
       throw new Error("TEST_DATABASE_URL required");
     f = await createTwoTenantFixture(process.env.TEST_DATABASE_URL);
@@ -87,12 +114,6 @@ describe("maintenance operation persistence", () => {
         "INSERT INTO vehicle_customer(tenant_id,vehicle_id,customer_id,valid_from,created_at,created_by) VALUES ($1,$2,$3,now(),now(),$4)",
         [f.a.id, vehicle, customer, f.a.actor],
       );
-      visit = (
-        await q.query(
-          "INSERT INTO service_visit(tenant_id,location_id,customer_id,vehicle_id,customer_name_snapshot,plate_snapshot,odometer_km,complaint,status,created_at,created_by) VALUES ($1,$2,$3,$4,'Test','OPER',1,'work','open',now(),$5) RETURNING id",
-          [f.a.id, f.a.location, customer, vehicle, f.a.actor],
-        )
-      )[0].id;
       const user = (
         await q.query("SELECT app_user_id FROM actor WHERE id=$1", [f.a.actor])
       )[0].app_user_id;
@@ -100,19 +121,267 @@ describe("maintenance operation persistence", () => {
         "INSERT INTO membership_location(tenant_id,membership_id,location_id,created_at,created_by) SELECT $1,id,$2,now(),$3 FROM tenant_membership WHERE tenant_id=$1 AND user_id=$4",
         [f.a.id, f.a.otherLocation, f.a.actor, user],
       );
-      await q.query(
-        "INSERT INTO visit_handover(tenant_id,visit_id,kind,person_name,person_phone,staff_user_id,created_at,created_by) VALUES ($1,$2,'dropoff','Test','1',$3,now(),$4)",
-        [f.a.id, visit, user, f.a.actor],
-      );
+      const makeVisit = async () => {
+        const [row] = await q.query(
+          "INSERT INTO service_visit(tenant_id,location_id,customer_id,vehicle_id,customer_name_snapshot,plate_snapshot,odometer_km,complaint,status,created_at,created_by) VALUES ($1,$2,$3,$4,'Test','OPER',1,'work','open',now(),$5) RETURNING id",
+          [f.a.id, f.a.location, customer, vehicle, f.a.actor],
+        );
+        await q.query(
+          "INSERT INTO visit_handover(tenant_id,visit_id,kind,person_name,person_phone,staff_user_id,created_at,created_by) VALUES ($1,$2,'dropoff','Test','1',$3,now(),$4)",
+          [f.a.id, row.id, user, f.a.actor],
+        );
+        return row.id as string;
+      };
+      visit = await makeVisit();
+      freeVisit = await makeVisit();
       await q.commitTransaction();
     } catch (error) {
       await q.rollbackTransaction();
       throw error;
     }
   });
-  afterAll(async () => {
+  afterEach(async () => {
+    if (app) await app.close();
+    if (staff?.isInitialized) await staff.destroy();
     if (db?.isInitialized) await db.destroy();
+    if (f && staffRoleCreated)
+      await f.owner.query(
+        `DROP OWNED BY "${staffRole}"; DROP ROLE "${staffRole}"`,
+      );
     if (f) await f.cleanup();
+    app = undefined;
+    staff = undefined;
+    staffRoleCreated = false;
+  });
+
+  it("creates, reads and updates free operations through authenticated HTTP, PostgreSQL and the timeline", async () => {
+    const url = process.env.TEST_DATABASE_URL!;
+    const dbPassword = "StaffTestPassword1234";
+    const userPassword = "ExamplePassword123!";
+    execFileSync(
+      process.execPath,
+      ["dist/adapters/persistence/staff-auth/provision-staff-role.js"],
+      {
+        env: {
+          ...process.env,
+          DATABASE_URL: url,
+          PGOPTIONS: `-c search_path=${f.schema}`,
+          STAFF_AUTH_DB_ROLE: staffRole,
+          STAFF_AUTH_DB_PASSWORD: dbPassword,
+          TENANT_DB_PASSWORD: "TenantTestPassword1234",
+        },
+        stdio: "pipe",
+      },
+    );
+    staffRoleCreated = true;
+    const login = new URL(url);
+    login.username = staffRole;
+    login.password = dbPassword;
+    staff = new DataSource({
+      type: "postgres",
+      url: login.toString(),
+      entities: [...runtimeEntities.staff],
+      extra: { options: `-c search_path=${f.schema}` },
+    });
+    await staff.initialize();
+    const staffSource = { role: "staff" as const, dataSource: staff };
+    const auth = new StaffAuthService(
+      new OrmStaffAuthStore(staffSource, staffRole),
+      new OrmStaffAuthAudit(staffSource, staffRole, f.system),
+    );
+    const context = new StaffContextService(
+      auth,
+      new OrmStaffContextStore(staffSource, staffRole),
+    );
+    const module = await Test.createTestingModule({
+      imports: [
+        OperationsModule.register(
+          new OperationService(new ScopedOperations(context, source)),
+        ),
+        VisitTimelineModule.register(
+          new VisitTimelineService(new ScopedVisitTimeline(context, source)),
+        ),
+      ],
+    }).compile();
+    app = module.createNestApplication();
+    configureApp(app);
+    await app.init();
+
+    const { owner } = f;
+    await owner.query(
+      "SELECT set_config('app.tenant_id',$1,false),set_config('app.actor_id',$2,false),set_config('app.request_id',$3,false),set_config('app.event_time',$4,false),set_config('app.action','fixture',false)",
+      [f.a.id, f.system, randomUUID(), new Date().toISOString()],
+    );
+    await owner.query(
+      "UPDATE app_user SET password_hash=$1,updated_at=now(),updated_by=$2 WHERE login_name IN ('fixture-A','reader-A','fixture-B')",
+      [await hashPassword(userPassword), f.system],
+    );
+    const token = async (user: string) =>
+      (await auth.signIn(user, userPassword, randomUUID())).accessToken;
+    const worker = await token("reader-A");
+    const admin = await token("fixture-A");
+    const foreign = await token("fixture-B");
+    const grant = (key: string) =>
+      owner.query(
+        "INSERT INTO role_permission (tenant_id,role_id,permission_key,created_at,created_by) VALUES ($1,$2,$3,now(),$4)",
+        [f.a.id, f.a.customRole, key, f.system],
+      );
+    const selected = (
+      r: request.Test,
+      bearer = worker,
+      tenant = f.a.id,
+      location = f.a.location,
+    ) =>
+      r
+        .set("Authorization", `Bearer ${bearer}`)
+        .set("X-Tenant-Id", tenant)
+        .set("X-Location-Id", location);
+    const http = request(app.getHttpServer());
+    const base = `/api/v1/visits/${freeVisit}`;
+    const operations = `${base}/operations`;
+    const createBody = {
+      kind: "free",
+      title: "  Wheel repair ",
+      note: "\tRepaired rim\n",
+    };
+    await grant("visit.read");
+    await selected(http.post(operations)).send(createBody).expect(403);
+    await grant("operation.create");
+    await selected(http.post(operations)).send({ revisionId: "1" }).expect(403);
+    await selected(http.post(operations), admin, f.a.id, f.a.otherLocation)
+      .send(createBody)
+      .expect(403);
+    await selected(http.post(operations), foreign, f.b.id, f.b.location)
+      .send(createBody)
+      .expect(404);
+    const created = await selected(http.post(operations))
+      .send(createBody)
+      .expect(201);
+    expect(created.body).toMatchObject({
+      operation: {
+        id: expect.stringMatching(/^[1-9]\d*$/),
+        kind: "free",
+        title: "Wheel repair",
+        note: "Repaired rim",
+        templateRevisionId: null,
+        version: "1",
+        createdBy: f.a.readerActor,
+        createdAt: expect.stringMatching(/Z$/),
+        updatedBy: null,
+      },
+      items: [],
+    });
+    const operationId = created.body.operation.id;
+    const detail = `${operations}/${operationId}`;
+    const edit = {
+      version: "1",
+      title: " Wheel resealed ",
+      note: " Verified seal ",
+    };
+    await selected(http.patch(detail)).send(edit).expect(403);
+    await grant("operation.update_open");
+    await selected(http.patch(detail)).send({ version: "1" }).expect(400);
+    await selected(http.patch(detail), admin, f.a.id, f.a.otherLocation)
+      .send(edit)
+      .expect(403);
+    await selected(http.patch(`${detail}/items/1`))
+      .send({ operationVersion: "1", version: "1", status: "done" })
+      .expect(403);
+    await selected(http.get(operations)).expect(200, {
+      items: [created.body.operation],
+    });
+    await selected(http.get(detail)).expect(200, created.body);
+
+    const savedByWorker = await selected(http.patch(detail))
+      .send(edit)
+      .expect(200);
+    expect(savedByWorker.body.operation).toMatchObject({
+      title: "Wheel resealed",
+      note: "Verified seal",
+      version: "2",
+      updatedBy: f.a.readerActor,
+    });
+    const race = await Promise.all(
+      ["First revision", "Second revision"].map((title) =>
+        selected(http.patch(detail), admin).send({
+          ...edit,
+          version: "2",
+          title,
+        }),
+      ),
+    );
+    expect(race.map(({ status }) => status).sort()).toEqual([200, 409]);
+    const winner = race.find(({ status }) => status === 200)!;
+    expect(winner.body).toMatchObject({
+      operation: {
+        version: "3",
+        updatedBy: f.a.actor,
+        updatedAt: expect.stringMatching(/Z$/),
+      },
+      items: [],
+    });
+    await selected(http.get(detail)).expect(200, winner.body);
+    await selected(http.get(detail), foreign, f.b.id, f.b.location).expect(404);
+
+    const changes = await owner.query(
+      "SELECT action, created_by, visit_id, before_data, after_data FROM audit_event WHERE subject_type='service_operation' AND subject_id=$1 ORDER BY id",
+      [operationId],
+    );
+    expect(changes).toMatchObject([
+      {
+        action: "operation.create",
+        created_by: f.a.readerActor,
+        visit_id: freeVisit,
+        after_data: { title: "Wheel repair", note: "Repaired rim" },
+      },
+      {
+        action: "operation.update_open",
+        created_by: f.a.readerActor,
+        before_data: { note: "Repaired rim" },
+        after_data: { note: "Verified seal" },
+      },
+      {
+        action: "operation.update_open",
+        created_by: f.a.actor,
+        before_data: { title: "Wheel resealed" },
+        after_data: { title: winner.body.operation.title },
+      },
+    ]);
+    const timeline = await selected(http.get(`${base}/timeline`), admin).expect(
+      200,
+    );
+    for (const [event, action, actorName] of [
+      [created, "operation.create", "Reader"],
+      [winner, "operation.update_open", "A"],
+    ] as const) {
+      const requestId = event.headers["x-request-id"];
+      expect(timeline.body.items).toContainEqual(
+        expect.objectContaining({
+          requestId,
+          actorName,
+          eventCount: 1,
+          eventTypes: [{ action, subjectType: "service_operation" }],
+        }),
+      );
+      const eventDetail = await selected(
+        http.get(`${base}/timeline/${requestId}`),
+        admin,
+      ).expect(200);
+      expect(eventDetail.body.events[0]).toMatchObject({
+        before: {},
+        after: {},
+      });
+    }
+
+    await owner.query(
+      "UPDATE service_visit SET status='canceled', cancellation_reason='test', updated_at=now(), updated_by=$1 WHERE id=$2",
+      [f.system, freeVisit],
+    );
+    await selected(http.post(operations)).send(createBody).expect(409);
+    await selected(http.patch(detail))
+      .send({ ...edit, version: "3" })
+      .expect(409);
+    await selected(http.get(detail)).expect(200, winner.body);
   });
 
   it("rejects draft selection and atomically snapshots published labels, versions and audit", async () => {
@@ -244,6 +513,14 @@ describe("maintenance operation persistence", () => {
     expect(unchanged.items[0].status).toBe("done");
     expect(unchanged.operation.version).toBe(updated.operation.version);
     await expect(
+      tx("operation.update_open", (m) =>
+        repo(m).update(visit, created.operation.id, updated.operation.version, {
+          title: "Incompatible with maintenance",
+          note: "Rejected",
+        }),
+      ),
+    ).rejects.toThrow(OperationInvalid);
+    await expect(
       tx(
         "operation.update_open",
         (m) =>
@@ -355,9 +632,16 @@ describe("maintenance operation persistence", () => {
     }
     await expect(
       tx("operation.update_open", (m) =>
-        repo(m).update(visit, freeId, "1", { note: "not allowed" }),
+        repo(m).update(visit, freeId, "1", { note: "Missing title" }),
       ),
-    ).rejects.toThrow("not_found");
+    ).rejects.toThrow(OperationInvalid);
+    const completed = await tx("operation.update_open", (m) =>
+      repo(m).update(visit, freeId, "1", {
+        title: "Existing",
+        note: "Recorded the missing note",
+      }),
+    );
+    expect(completed.operation.note).toBe("Recorded the missing note");
     await f.owner.startTransaction();
     try {
       await f.owner.query(

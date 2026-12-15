@@ -5,7 +5,8 @@ export type ChecklistEdit = {
   status: ChecklistState;
   notApplicableReason?: string | null;
 };
-export type OperationEdit = { note?: string | null };
+export type OperationEdit = { title?: string; note?: string | null };
+export type FreeOperationEdit = { title: string; note: string };
 
 export interface OperationPort {
   list(selection: AppointmentSelection, visitId: string): Promise<unknown>;
@@ -19,6 +20,11 @@ export interface OperationPort {
     visitId: string,
     revisionId: string,
     input: OperationEdit,
+  ): Promise<unknown>;
+  createFree(
+    selection: AppointmentSelection,
+    visitId: string,
+    input: FreeOperationEdit,
   ): Promise<unknown>;
   update(
     selection: AppointmentSelection,

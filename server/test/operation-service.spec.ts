@@ -1,5 +1,6 @@
 import {
   normalizeChecklist,
+  normalizeFreeOperation,
   normalizeOperation,
   OperationFailure,
   OperationInvalid,
@@ -61,11 +62,33 @@ describe("operation application contract", () => {
     expect(updateItem).not.toHaveBeenCalled();
   });
 
+  it("requires bounded title and note for free work and trims before measuring", () => {
+    const title = "🔧".repeat(120);
+    const note = "n".repeat(5000);
+    expect(
+      normalizeFreeOperation({ title: ` ${title}\n`, note: ` ${note} ` }),
+    ).toEqual({ title, note });
+    for (const input of [
+      { note },
+      { title },
+      { title: " \t ", note },
+      { title, note: "\n " },
+      { title, note: null },
+      { title: `${title}!`, note },
+      { title, note: `${note}!` },
+      { title, note: "bad\0text" },
+    ]) {
+      expect(() => normalizeFreeOperation(input)).toThrow(OperationInvalid);
+    }
+    expect(() => normalizeOperation({ title, note })).toThrow(OperationInvalid);
+  });
+
   it("forwards normalized writes, identifiers and versions to the port", () => {
     const operations = {
       list: jest.fn(),
       detail: jest.fn(),
       create: jest.fn(),
+      createFree: jest.fn(),
       update: jest.fn(),
       updateItem: jest.fn(),
     };
@@ -75,6 +98,11 @@ describe("operation application contract", () => {
     service.detail(selection, "1", "2");
     service.create(selection, "1", "3", { note: " note " });
     service.update(selection, "1", "2", "4", { note: " note " });
+    service.createFree(selection, "1", { title: " Repair ", note: " note " });
+    service.update(selection, "1", "2", "4", {
+      title: " Repair ",
+      note: " note ",
+    });
     service.updateItem(selection, "1", "2", "4", "5", "6", {
       status: "not_applicable",
       notApplicableReason: " reason ",
@@ -87,6 +115,15 @@ describe("operation application contract", () => {
     expect(operations.update).toHaveBeenCalledWith(selection, "1", "2", "4", {
       note: "note",
     });
+    const free = { title: "Repair", note: "note" };
+    expect(operations.createFree).toHaveBeenCalledWith(selection, "1", free);
+    expect(operations.update).toHaveBeenCalledWith(
+      selection,
+      "1",
+      "2",
+      "4",
+      free,
+    );
     expect(operations.updateItem).toHaveBeenCalledWith(
       selection,
       "1",

@@ -1,6 +1,7 @@
 import { AppointmentSelection } from "../../ports/appointment";
 import {
   ChecklistEdit,
+  FreeOperationEdit,
   OperationEdit,
   OperationPort,
 } from "../../ports/operations";
@@ -12,14 +13,38 @@ export class OperationFailure extends Error {
   }
 }
 
-export function normalizeOperation(input: OperationEdit): OperationEdit {
+export const freeOperationTitleLimit = 120;
+export const operationNoteLimit = 5000;
+
+export function normalizeOperation(input: OperationEdit): {
+  note: string | null;
+} {
   if (
     !input ||
+    input.title !== undefined ||
     (input.note != null &&
-      (typeof input.note !== "string" || input.note.length > 5000))
+      (typeof input.note !== "string" ||
+        input.note.length > operationNoteLimit))
   )
     throw new OperationInvalid();
   return { note: input.note?.trim() || null };
+}
+
+function requiredText(input: unknown, limit: number): string {
+  if (typeof input !== "string") throw new OperationInvalid();
+  const value = input.trim();
+  if (!value || [...value].length > limit || value.includes("\0"))
+    throw new OperationInvalid();
+  return value;
+}
+
+export function normalizeFreeOperation(
+  input: OperationEdit,
+): FreeOperationEdit {
+  return {
+    title: requiredText(input?.title, freeOperationTitleLimit),
+    note: requiredText(input?.note, operationNoteLimit),
+  };
 }
 
 export function normalizeChecklist(input: ChecklistEdit): ChecklistEdit {
@@ -60,6 +85,13 @@ export class OperationService {
       normalizeOperation(input),
     );
   }
+  createFree(s: AppointmentSelection, visitId: string, input: OperationEdit) {
+    return this.operations.createFree(
+      s,
+      visitId,
+      normalizeFreeOperation(input),
+    );
+  }
   update(
     s: AppointmentSelection,
     visitId: string,
@@ -72,7 +104,9 @@ export class OperationService {
       visitId,
       operationId,
       version,
-      normalizeOperation(input),
+      input?.title === undefined
+        ? normalizeOperation(input)
+        : normalizeFreeOperation(input),
     );
   }
   updateItem(
