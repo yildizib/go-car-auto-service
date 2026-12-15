@@ -167,6 +167,156 @@ describe("authenticated tenant and location context", () => {
   const signIn = () =>
     auth.signIn("fixture-A", "ExamplePassword123!", randomUUID());
 
+  describe("administration routes with a valid unprivileged session", () => {
+    const base = "/api/v1/staff";
+    type Target = "location" | "role" | "settings" | "member";
+    const cases: {
+      method: "get" | "patch" | "post" | "put";
+      path: string;
+      body?: Record<string, unknown>;
+      versionOf?: Target;
+    }[] = [
+      { method: "get", path: "/administration/roles/catalog" },
+      { method: "get", path: "/administration/roles/:role/permissions" },
+      { method: "get", path: "/users/options" },
+      { method: "get", path: "/users/:member" },
+      {
+        method: "patch",
+        path: "/administration/locations/:location",
+        versionOf: "location",
+        body: { name: "Restricted location edit", status: "active" },
+      },
+      {
+        method: "patch",
+        path: "/administration/roles/:role",
+        versionOf: "role",
+        body: { name: "Restricted role edit", status: "active" },
+      },
+      {
+        method: "patch",
+        path: "/administration/settings",
+        versionOf: "settings",
+        body: { name: "Restricted settings edit", defaultLocale: "en" },
+      },
+      {
+        method: "post",
+        path: "/administration/locations",
+        body: { name: "Restricted new location" },
+      },
+      {
+        method: "post",
+        path: "/users",
+        body: { login: "ge401-denied-user", displayName: "Denied user" },
+      },
+      {
+        method: "post",
+        path: "/users/:member/credentials",
+        versionOf: "member",
+      },
+      {
+        method: "put",
+        path: "/administration/roles/:role/permissions/customer.read",
+        versionOf: "role",
+        body: { granted: true },
+      },
+      {
+        method: "put",
+        path: "/users/:member/assignments/location/:location",
+        versionOf: "member",
+        body: { granted: true },
+      },
+    ];
+    let limitedHeaders: Record<string, string>;
+    let targets: Record<Target, { id: string; version: string }>;
+
+    beforeAll(async () => {
+      const server = request(app.getHttpServer());
+      const admin = await signIn();
+      const adminHeaders = {
+        authorization: `Bearer ${admin.accessToken}`,
+        "X-Tenant-Id": f.a.id,
+        "X-Location-Id": f.a.location,
+      };
+      const login = "ge401-limited-staff";
+      const limited = await server
+        .post(`${base}/users`)
+        .set(adminHeaders)
+        .send({ login, displayName: "Limited staff" })
+        .expect(200);
+      await server
+        .put(
+          `${base}/users/${limited.body.id}/assignments/location/${f.a.location}`,
+        )
+        .set(adminHeaders)
+        .send({ version: "1", granted: true })
+        .expect(200);
+      const initial = await server
+        .post(`${base}/sessions/sign-in`)
+        .send({ loginName: login, password: limited.body.temporaryPassword })
+        .expect(200);
+      const session = await server
+        .post(`${base}/sessions/password`)
+        .set("authorization", `Bearer ${initial.body.accessToken}`)
+        .send({ newPassword: "LimitedStaffPassword123!" })
+        .expect(200);
+      limitedHeaders = {
+        ...adminHeaders,
+        authorization: `Bearer ${session.body.accessToken}`,
+      };
+      await server
+        .get(`${base}/administration/access`)
+        .set(limitedHeaders)
+        .expect(200, { items: [] });
+
+      const location = await server
+        .get(`${base}/administration/locations/${f.a.location}`)
+        .set(adminHeaders)
+        .expect(200);
+      const role = await server
+        .get(`${base}/administration/roles/${f.a.customRole}`)
+        .set(adminHeaders)
+        .expect(200);
+      const settings = await server
+        .get(`${base}/administration/settings`)
+        .set(adminHeaders)
+        .expect(200);
+      const createdMember = await server
+        .post(`${base}/users`)
+        .set(adminHeaders)
+        .send({ login: "ge401-access-target", displayName: "Access target" })
+        .expect(200);
+      const member = await server
+        .get(`${base}/users/${createdMember.body.id}`)
+        .set(adminHeaders)
+        .expect(200);
+      targets = {
+        location: location.body,
+        role: role.body,
+        settings: settings.body,
+        member: member.body,
+      };
+    });
+
+    it.each(cases)(
+      "denies $method $path",
+      async ({ method, path, body, versionOf }) => {
+        const endpoint = path
+          .replaceAll(":location", targets.location.id)
+          .replaceAll(":role", targets.role.id)
+          .replaceAll(":member", targets.member.id);
+        const server = request(app.getHttpServer());
+        const call = server[method](`${base}${endpoint}`).set(limitedHeaders);
+        if (body || versionOf) {
+          call.send({
+            ...body,
+            ...(versionOf && { version: targets[versionOf].version }),
+          });
+        }
+        await call.expect(403);
+      },
+    );
+  });
+
   it("provisions a single-tenant user, assigns access, and resets credentials without exposing hashes", async () => {
     const session = await signIn();
     const headers = {
@@ -810,6 +960,21 @@ describe("authenticated tenant and location context", () => {
       (row: { protectedAdmin: boolean }) => row.protectedAdmin,
     );
     expect(admin).toBeDefined();
+    const deniedDeletion = await server
+      .post(`${base}/roles/${admin.id}/delete`)
+      .set(headers)
+      .send({ version: admin.version })
+      .expect(409);
+    const currentRoles = await server
+      .get(`${base}/roles`)
+      .set(headers)
+      .expect(200);
+    expect(currentRoles.body.items).toContainEqual(admin);
+    expect(
+      await f.owner.query("SELECT id FROM audit_event WHERE request_id=$1", [
+        deniedDeletion.headers["x-request-id"],
+      ]),
+    ).toEqual([]);
     await server
       .patch(`${base}/roles/${admin.id}`)
       .set(headers)

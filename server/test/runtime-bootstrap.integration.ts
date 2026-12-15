@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { NestFactory } from "@nestjs/core";
 import { DataSource, Repository } from "typeorm";
 import request from "supertest";
@@ -179,6 +180,28 @@ describe("scoped ORM runtime bootstrap", () => {
     }
   });
 
+  it("enables the canonical row audit trigger on every auditable table in the current schema", async () => {
+    expect(
+      await fixture.owner.query(
+        `SELECT c.relname
+           FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+          WHERE n.nspname=$1 AND c.relkind IN ('r','p')
+            AND c.relname NOT IN ('audit_event','migrations')
+            AND NOT EXISTS (
+              SELECT 1
+                FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid
+               WHERE t.tgrelid=c.oid AND NOT t.tgisinternal
+                 AND t.tgname='audit_row_change' AND t.tgenabled IN ('O','A')
+                 AND p.pronamespace=n.oid AND p.proname='audit_row_change'
+                 AND t.tgqual IS NULL AND t.tgattr=''::int2vector
+                 -- AFTER INSERT OR UPDATE OR DELETE FOR EACH ROW
+                 AND t.tgtype=29
+            )
+          ORDER BY c.relname`,
+        [fixture.schema],
+      ),
+    ).toEqual([]);
+  });
   it("registers the correct scoped entities and keeps support function-only", async () => {
     expect(sources).toBeDefined();
     const runtime = sources!;
@@ -348,7 +371,7 @@ describe("scoped ORM runtime bootstrap", () => {
     }
   });
 
-  it("serves the real platform directory and creation route at bootstrap", async () => {
+  it("serves the platform identity, directory and session refresh at bootstrap", async () => {
     await fixture.owner.query(
       "SELECT set_config('app.actor_id',$1,false),set_config('app.request_id',$2,false),set_config('app.event_time',$3,false),set_config('app.action','fixture',false),set_config('app.tenant_id','',false)",
       [fixture.system, randomUUID(), new Date().toISOString()],
@@ -357,19 +380,29 @@ describe("scoped ORM runtime bootstrap", () => {
       "INSERT INTO platform_admin(login_name,password_hash,status,created_at,created_by) VALUES ('bootstrap-directory','hash','active',now(),$1) RETURNING id",
       [fixture.system],
     );
-    await fixture.owner.query(
-      "INSERT INTO actor(kind,platform_admin_id,created_at) VALUES ('platform_admin',$1,now())",
+    const [actor] = await fixture.owner.query(
+      "INSERT INTO actor(kind,platform_admin_id,created_at) VALUES ('platform_admin',$1,now()) RETURNING id",
       [admin.id],
     );
     const token = newToken();
-    await fixture.owner.query(
-      "INSERT INTO platform_session(platform_admin_id,refresh_token_hash,access_token_hash,access_expires_at,expires_at,created_at,created_by) VALUES ($1,'bootstrap-refresh',$2,now()+interval '1 hour',now()+interval '2 hours',now(),$3)",
-      [admin.id, hashToken(token), fixture.system],
+    const refreshToken = newToken();
+    const [session] = await fixture.owner.query(
+      "INSERT INTO platform_session(platform_admin_id,refresh_token_hash,access_token_hash,access_expires_at,expires_at,created_at,created_by) VALUES ($1,$2,$3,now()+interval '1 hour',now()+interval '2 hours',now(),$4) RETURNING expires_at",
+      [admin.id, hashToken(refreshToken), hashToken(token), fixture.system],
     );
     const app = await bootstrap(runtimeEnv, false);
     try {
       await app.init();
       const auth = `Bearer ${token}`;
+      await request(app.getHttpServer())
+        .get("/api/v1/platform/auth/me")
+        .set("authorization", auth)
+        .expect("Cache-Control", "no-store")
+        .expect(200, {
+          adminId: admin.id,
+          actorId: actor.id,
+          loginName: "bootstrap-directory",
+        });
       const listing = await request(app.getHttpServer())
         .get("/api/v1/platform/tenants")
         .set("authorization", auth)
@@ -440,11 +473,77 @@ describe("scoped ORM runtime bootstrap", () => {
           [opened.body.id],
         ),
       ).toHaveLength(1);
+      const { body: initialStaff } = await request(app.getHttpServer())
+        .post("/api/v1/staff/sessions/sign-in")
+        .send({
+          loginName: "bootstrap-new-admin",
+          password: created.body.temporaryPassword,
+        })
+        .expect(200);
+      const { body: staff } = await request(app.getHttpServer())
+        .post("/api/v1/staff/sessions/password")
+        .set("authorization", `Bearer ${initialStaff.accessToken}`)
+        .send({ newPassword: "BootstrapStaffPassword123!" })
+        .expect(200);
+      const staffAuth = `Bearer ${staff.accessToken}`;
+      await request(app.getHttpServer())
+        .get("/api/v1/staff/sessions/current")
+        .set("authorization", staffAuth)
+        .expect(200);
+      await request(app.getHttpServer())
+        .get(`/api/v1/platform/tenants/${created.body.tenant.id}`)
+        .set("authorization", staffAuth)
+        .expect(401);
+      await request(app.getHttpServer())
+        .post("/api/v1/platform/tenants")
+        .set("authorization", staffAuth)
+        .send({
+          name: "Denied bootstrap tenant",
+          defaultLocale: "en",
+          locationName: "Main",
+          adminLogin: "bootstrap-denied-admin",
+          adminName: "Denied administrator",
+        })
+        .expect(401);
+      await request(app.getHttpServer())
+        .post("/api/v1/platform/support-sessions")
+        .set("authorization", staffAuth)
+        .send({
+          tenantId: created.body.tenant.id,
+          reason: "Support for assigned tenant",
+          durationMinutes: 10,
+        })
+        .expect(401);
+      await request(app.getHttpServer())
+        .post(`/api/v1/platform/support-sessions/${opened.body.id}/end`)
+        .set("authorization", staffAuth)
+        .expect(401);
       await request(app.getHttpServer())
         .post(`/api/v1/platform/support-sessions/${opened.body.id}/end`)
         .set("authorization", auth)
         .expect(201)
         .expect(({ body }) => expect(body.endedAt).toEqual(expect.any(String)));
+
+      const refreshStartedAt = Date.now();
+      const { body: refreshed } = await request(app.getHttpServer())
+        .post("/api/v1/platform/auth/refresh")
+        .send({ refreshToken })
+        .expect("Cache-Control", "no-store")
+        .expect(200);
+      expect(refreshed).toEqual({
+        accessToken: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+        refreshToken: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+        accessExpiresAt: expect.any(String),
+        refreshExpiresAt: session.expires_at.toISOString(),
+      });
+      expect(refreshed.accessToken).not.toBe(token);
+      expect(refreshed.refreshToken).not.toBe(refreshToken);
+      expect(Date.parse(refreshed.accessExpiresAt)).toBeGreaterThan(
+        refreshStartedAt,
+      );
+      expect(Date.parse(refreshed.accessExpiresAt)).toBeLessThan(
+        session.expires_at.getTime(),
+      );
     } finally {
       await app.close();
     }
@@ -682,9 +781,12 @@ describe("scoped ORM runtime bootstrap", () => {
         [fixture.a.id, operation.body.operation.id, item.id],
       );
       for (const expiry of ["access_expires_at", "expires_at"] as const) {
-        await fixture.owner.query(
-          `UPDATE auth_session SET ${expiry}=clock_timestamp()+interval '5 seconds' WHERE access_token_hash=$1`,
-          [tokenHash(session.body.accessToken)],
+        const [{ deadline }] = await fixture.owner.query(
+          `WITH updated AS (
+             UPDATE auth_session SET ${expiry}=GREATEST(date_trunc('milliseconds',clock_timestamp()),$2::timestamptz)+interval '5 seconds'
+             WHERE access_token_hash=$1 RETURNING ${expiry} AS deadline
+           ) SELECT deadline FROM updated`,
+          [tokenHash(session.body.accessToken), new Date()],
         );
         await fixture.owner.startTransaction();
         let pending: Promise<request.Response> | undefined;
@@ -711,7 +813,9 @@ describe("scoped ORM runtime bootstrap", () => {
           for (let attempt = 0; attempt < 80 && !waiting; attempt++) {
             await fixture.owner.query("SELECT pg_stat_clear_snapshot()");
             const [state] = await fixture.owner.query(
-              "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE $1 AND pid<>pg_backend_pid()) AS waiting",
+              `SELECT EXISTS(SELECT 1 FROM pg_stat_activity
+               WHERE wait_event_type='Lock' AND query LIKE $1
+                 AND pg_backend_pid()=ANY(pg_blocking_pids(pid))) AS waiting`,
               [
                 expiry === "access_expires_at"
                   ? "%pg_advisory_xact_lock%"
@@ -722,10 +826,13 @@ describe("scoped ORM runtime bootstrap", () => {
             if (!waiting) await fixture.owner.query("SELECT pg_sleep(0.05)");
           }
           expect(waiting).toBe(true);
-          await fixture.owner.query(
-            `SELECT pg_sleep(GREATEST(0,extract(epoch FROM (${expiry}-clock_timestamp())))+0.05) FROM auth_session WHERE access_token_hash=$1`,
-            [tokenHash(session.body.accessToken)],
-          );
+          await fixture.owner.query("SELECT pg_sleep_until($1::timestamptz)", [
+            deadline,
+          ]);
+          // SQL rejects the write; the application clock classifies it as expired.
+          while (Date.now() < deadline.getTime()) {
+            await delay(deadline.getTime() - Date.now());
+          }
         } finally {
           await fixture.owner.rollbackTransaction();
         }
@@ -961,6 +1068,90 @@ describe("scoped ORM runtime bootstrap", () => {
     } finally {
       await app.close();
       await rm(mediaRoot, { recursive: true, force: true });
+    }
+  }, 30000);
+
+  it("creates distinct bigint customer IDs concurrently across two HTTP instances", async () => {
+    const password = "BigintFixturePassword123!";
+    await fixture.owner.startTransaction();
+    try {
+      await fixture.owner.query(
+        "SELECT set_config('app.actor_id',$1,true),set_config('app.tenant_id',$2,true),set_config('app.request_id',$3,true),set_config('app.event_time',$4,true),set_config('app.action','fixture',true)",
+        [fixture.system, fixture.b.id, randomUUID(), new Date().toISOString()],
+      );
+      await fixture.owner.query(
+        "UPDATE app_user SET password_hash=$1,updated_at=now(),updated_by=$2 WHERE login_name='fixture-B'",
+        [await hashPassword(password), fixture.system],
+      );
+      await fixture.owner.commitTransaction();
+    } catch (error) {
+      await fixture.owner.rollbackTransaction();
+      throw error;
+    }
+    const firstId = "9007199254740993";
+    await fixture.owner.query(
+      "SELECT setval(pg_get_serial_sequence('customer','id'), $1::bigint, false)",
+      [firstId],
+    );
+    const first = await bootstrap(runtimeEnv, false);
+    let second: Awaited<ReturnType<typeof bootstrap>> | undefined;
+    try {
+      second = await bootstrap(runtimeEnv, false);
+      await Promise.all([
+        first.listen(0, "127.0.0.1"),
+        second.listen(0, "127.0.0.1"),
+      ]);
+      const firstHttp = request(first.getHttpServer());
+      const secondHttp = request(second.getHttpServer());
+      const { body: session } = await firstHttp
+        .post("/api/v1/staff/sessions/sign-in")
+        .send({ loginName: "fixture-B", password })
+        .expect(200);
+      const headers = {
+        authorization: `Bearer ${session.accessToken}`,
+        "X-Tenant-Id": fixture.b.id,
+        "X-Location-Id": fixture.b.location,
+      };
+      const customers = [
+        { write: firstHttp, read: secondHttp, firstName: "First" },
+        { write: secondHttp, read: firstHttp, firstName: "Second" },
+      ];
+      const created = await Promise.all(
+        customers.map(async ({ write, read, firstName }) => {
+          const { body } = await write
+            .post("/api/v1/customers")
+            .set(headers)
+            .send({
+              customer: {
+                kind: "person",
+                firstName,
+                lastName: "Bigint",
+                phone: "700005",
+                status: "active",
+              },
+            })
+            .expect(201);
+          expect(body.id).toEqual(expect.stringMatching(/^[1-9]\d+$/));
+          return { read, firstName, id: body.id as string };
+        }),
+      );
+      expect(created.map(({ id }) => id).sort()).toEqual([
+        firstId,
+        (BigInt(firstId) + 1n).toString(),
+      ]);
+      await Promise.all(
+        created.map(({ read, firstName, id }) =>
+          read
+            .get(`/api/v1/customers/${id}`)
+            .set(headers)
+            .expect(200)
+            .expect(({ body }) =>
+              expect(body).toMatchObject({ id, firstName }),
+            ),
+        ),
+      );
+    } finally {
+      await Promise.all([first.close(), second?.close()]);
     }
   }, 30000);
 });

@@ -9,6 +9,33 @@ import 'appointment_test.dart'
     show FakeAppointments, FakeContext, FakeCustomers, FakeVehicles;
 
 void main() {
+  testWidgets('displays the server UTC instant in the device time zone',
+      (tester) async {
+    const expectedLocalTime =
+        String.fromEnvironment('EXPECTED_APPOINTMENT_LOCAL_TIME');
+    final utc = DateTime.utc(2026, 11, 26, 8, 30, 0, 123, 456);
+    final localTime = expectedLocalTime.isEmpty
+        ? DateTime.fromMicrosecondsSinceEpoch(utc.microsecondsSinceEpoch)
+            .toString()
+        : expectedLocalTime;
+    final context = StaffContextController(FakeContext())
+      ..selection = const ContextSelection(
+          ContextOption('1', 'Tenant'), ContextOption('2', 'Location'));
+    final controller = AppointmentController(
+        FakeAppointments(), FakeCustomers(), FakeVehicles(), context);
+    addTearDown(context.dispose);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('en'),
+      home: AppointmentScreen(controller: controller),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Alex'));
+    await tester.pumpAndSettle();
+    expect(find.text('Scheduled locally: $localTime'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   final languages = {
     'en': (
       'Appointments',

@@ -1050,6 +1050,74 @@ describe("visit media upload PostgreSQL catalog", () => {
         .get(`${opMedia}/${shared.body.id}/content`)
         .set(headers)
         .expect(200, png);
+      const reader = {
+        ...headers,
+        Authorization: `Bearer ${tokens.get(f.a.readerActor)!}`,
+      };
+      const setReaderPermission = (
+        permission:
+          | "visit.read"
+          | "history.read"
+          | "media.void_open"
+          | "trash.read"
+          | "trash.restore",
+        granted = true,
+      ) =>
+        withOrmTenantTransaction(tenant, context(f.a), (manager) =>
+          setOrmGrant(
+            manager,
+            "rolePermission",
+            f.a.customRole,
+            permission,
+            granted,
+          ),
+        );
+      const parts = `${detail}/parts`;
+      const { body: part } = await api
+        .post(parts)
+        .set(headers)
+        .send({ name: "Seal", quantity: "1" })
+        .expect(201);
+      await setReaderPermission("visit.read", false);
+      await api.get("/api/v1/visits").set(reader).expect(403);
+      await api.get(opMedia).set(reader).expect(403);
+      await api
+        .get(`${media}/${intake.body.id}/content`)
+        .set(reader)
+        .expect(403);
+      await api.get(parts).set(reader).expect(403);
+
+      await setReaderPermission("visit.read");
+      await api.get("/api/v1/visits").set(reader).expect(200);
+      await api
+        .patch(`${parts}/${part.id}`)
+        .set(reader)
+        .send({
+          version: part.version,
+          name: "Replacement seal",
+          quantity: "2",
+        })
+        .expect(403);
+      await api
+        .post(`${media}/free-operation`)
+        .set(reader)
+        .set("Content-Type", "image/png")
+        .set("Idempotency-Key", randomUUID())
+        .set("X-Operation-Title", "Unauthorized photo")
+        .send(png)
+        .expect(403);
+      await api
+        .post(opMedia)
+        .set(reader)
+        .set("Content-Type", "image/png")
+        .set("Idempotency-Key", randomUUID())
+        .send(png)
+        .expect(403);
+      await api
+        .post(`${opMedia}/${shared.body.id}/void`)
+        .set(reader)
+        .send({ version: shared.body.version })
+        .expect(403);
       await api
         .post(voidInitial)
         .set(headers)
@@ -1073,7 +1141,7 @@ describe("visit media upload PostgreSQL catalog", () => {
           note: "Seal changed",
         })
         .expect(200);
-      await api
+      const voided = await api
         .post(`${opMedia}/${shared.body.id}/void`)
         .set(headers)
         .send({ version: "1" })
@@ -1082,34 +1150,12 @@ describe("visit media upload PostgreSQL catalog", () => {
       const trash = "/api/v1/trash/media-links";
       const trashed = `${trash}/${shared.body.id}`;
       const restore = `${trashed}/restore`;
-      const reader = {
-        ...headers,
-        Authorization: `Bearer ${tokens.get(f.a.readerActor)!}`,
-      };
-      const grant = (
-        permission:
-          | "visit.read"
-          | "history.read"
-          | "media.void_open"
-          | "trash.read"
-          | "trash.restore",
-      ) =>
-        withOrmTenantTransaction(tenant, context(f.a), (manager) =>
-          setOrmGrant(
-            manager,
-            "rolePermission",
-            f.a.customRole,
-            permission,
-            true,
-          ),
-        );
       await api.get(trash).expect(401);
       await api.get(trashed).expect(401);
       await api.post(restore).send({ version: "2" }).expect(401);
-      await grant("visit.read");
-      await grant("trash.read");
+      await setReaderPermission("trash.read");
       await api.get(trash).set(reader).expect(403);
-      await grant("media.void_open");
+      await setReaderPermission("media.void_open");
       const { body: deleted } = await api.get(trashed).set(reader).expect(200);
       expect(deleted).toEqual({
         id: shared.body.id,
@@ -1121,6 +1167,22 @@ describe("visit media upload PostgreSQL catalog", () => {
         deletedAt: expect.stringMatching(/Z$/),
         deletedBy: f.a.actor,
       });
+      expect(
+        await f.owner.query(
+          `SELECT m.deleted_by, e.created_by, m.deleted_at=e.created_at AS same_time,
+                  to_char(m.deleted_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS time
+           FROM visit_media m JOIN audit_event e ON e.subject_id=m.id AND e.tenant_id=m.tenant_id
+           WHERE m.id=$1 AND e.subject_type='visit_media' AND e.action='delete' AND e.request_id=$2`,
+          [shared.body.id, voided.headers["x-request-id"]],
+        ),
+      ).toEqual([
+        {
+          deleted_by: f.a.actor,
+          created_by: f.a.actor,
+          same_time: true,
+          time: deleted.deletedAt,
+        },
+      ]);
       const deletedPage = await api
         .get(`${trash}?limit=1`)
         .set(reader)
@@ -1141,14 +1203,23 @@ describe("visit media upload PostgreSQL catalog", () => {
         .set({ ...headers, "X-Location-Id": f.a.otherLocation })
         .expect(403);
       await api.post(restore).set(reader).send({ version: "2" }).expect(403);
-      await grant("trash.restore");
+      await setReaderPermission("trash.restore");
       await api.post(restore).set(reader).send({ version: 2 }).expect(400);
       await api.post(restore).set(reader).send({ version: "1" }).expect(409);
 
       const replacement = await link(intake.body.id).expect(200);
       expect(replacement.body.id).not.toBe(shared.body.id);
-      await api.post(restore).set(reader).send({ version: "2" }).expect(409);
+      const conflict = await api
+        .post(restore)
+        .set(reader)
+        .send({ version: "2" })
+        .expect(409);
       await api.get(trashed).set(reader).expect(200, deleted);
+      expect(
+        await f.owner.query("SELECT id FROM audit_event WHERE request_id=$1", [
+          conflict.headers["x-request-id"],
+        ]),
+      ).toEqual([]);
       await api
         .post(`${opMedia}/${replacement.body.id}/void`)
         .set(headers)
@@ -1169,13 +1240,18 @@ describe("visit media upload PostgreSQL catalog", () => {
         .set(headers)
         .expect(200, png);
       const events = await f.owner.query(
-        `SELECT created_by, location_id, visit_id, request_id, before_data, after_data
-         FROM audit_event WHERE tenant_id=$1 AND subject_type='visit_media' AND subject_id=$2 AND action='restore'`,
+        `SELECT e.created_by, e.location_id, e.visit_id, e.request_id, e.before_data, e.after_data,
+                m.updated_by, m.updated_at=e.created_at AS same_time,
+                to_char(m.updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS time
+         FROM audit_event e JOIN visit_media m ON m.id=e.subject_id AND m.tenant_id=e.tenant_id
+         WHERE e.tenant_id=$1 AND e.subject_type='visit_media' AND e.subject_id=$2 AND e.action='restore'`,
         [f.a.id, shared.body.id],
       );
       expect(events).toHaveLength(1);
       expect(events[0]).toMatchObject({
         created_by: f.a.readerActor,
+        updated_by: f.a.readerActor,
+        same_time: true,
         location_id: f.a.location,
         visit_id: target,
         request_id: restored.headers["x-request-id"],
@@ -1184,20 +1260,21 @@ describe("visit media upload PostgreSQL catalog", () => {
       });
       const restoreRequest = restored.headers["x-request-id"];
       await api.get(`${timeline}/${restoreRequest}`).set(reader).expect(403);
-      await grant("history.read");
+      await setReaderPermission("history.read");
       const restoreTimeline = await api
         .get(`${timeline}/${restoreRequest}`)
         .set(reader)
         .expect(200);
       expect(restoreTimeline.body).toMatchObject({
         requestId: restoreRequest,
+        createdAt: events[0].time,
         actorName: "Reader",
         events: [
           {
             action: "restore",
             subjectType: "visit_media",
             actorName: "Reader",
-            createdAt: restoreTimeline.body.createdAt,
+            createdAt: events[0].time,
             before: {},
             after: {},
           },

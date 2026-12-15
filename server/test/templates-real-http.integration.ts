@@ -94,6 +94,7 @@ describe("real authenticated template HTTP flow", () => {
     readerToken = (
       await auth.signIn("reader-A", "ExamplePassword123!", randomUUID())
     ).accessToken;
+    await context.resolve(readerToken, f.a.id, f.a.location);
     foreignToken = (
       await auth.signIn("fixture-B", "ExamplePassword123!", randomUUID())
     ).accessToken;
@@ -183,9 +184,6 @@ describe("real authenticated template HTTP flow", () => {
       ),
     ).expect(200);
     expect(choices.body.items[0]).toMatchObject({ id, suggested: true });
-    await selected(
-      request(app.getHttpServer()).get(`/api/v1/templates/published/${id}`),
-    ).expect(200);
     const next = await selected(
       request(app.getHttpServer()).post(
         `/api/v1/templates/${created.body.template.id}/revisions`,
@@ -222,19 +220,114 @@ describe("real authenticated template HTTP flow", () => {
         `/api/v1/templates/revisions/${next.body.id}`,
       ),
     ).expect(404);
-    await selected(
+    const publishedDetail = await selected(
+      request(app.getHttpServer()).get(`/api/v1/templates/published/${id}`),
+    ).expect(200);
+    const deniedDeletion = await selected(
       request(app.getHttpServer()).post(
         `/api/v1/templates/revisions/${id}/delete`,
       ),
     )
       .send({ version: detail.body.revision.version })
       .expect(409);
+    await selected(
+      request(app.getHttpServer()).get(`/api/v1/templates/published/${id}`),
+    ).expect(200, publishedDetail.body);
+    expect(
+      await f.owner.query("SELECT id FROM audit_event WHERE request_id=$1", [
+        deniedDeletion.headers["x-request-id"],
+      ]),
+    ).toEqual([]);
     await request(app.getHttpServer())
       .get("/api/v1/templates")
       .set("Authorization", `Bearer ${token}`)
       .set("X-Tenant-Id", f.b.id)
       .set("X-Location-Id", f.b.location)
       .expect(403);
+  });
+
+  describe("template routes with a valid unprivileged session", () => {
+    const base = "/api/v1/templates";
+    const revision = {
+      title: { tr: "Bakım", en: "Service", es: "Servicio" },
+      items: [{ tr: "Fren", en: "Brake", es: "Freno" }],
+    };
+    type Target = "template" | "draft" | "published";
+    const cases: {
+      method: "get" | "patch" | "post";
+      path: string;
+      body?: Record<string, unknown>;
+      versionOf?: Target;
+    }[] = [
+      { method: "get", path: "/published" },
+      { method: "get", path: "/published/:published" },
+      { method: "get", path: "/revisions/:draft" },
+      { method: "get", path: "/:template/revisions" },
+      {
+        method: "patch",
+        path: "/revisions/:draft",
+        versionOf: "draft",
+        body: revision,
+      },
+      { method: "post", path: "", body: { ...revision, code: "GE401-DENIED" } },
+      { method: "post", path: "/revisions/:draft/delete", versionOf: "draft" },
+      { method: "post", path: "/revisions/:draft/publish", versionOf: "draft" },
+      {
+        method: "post",
+        path: "/:template/revisions",
+        versionOf: "template",
+        body: revision,
+      },
+    ];
+    let targets: Record<Target, { id: string; version: string }>;
+    const selected = (call: request.Test, accessToken: string) =>
+      call
+        .set("Authorization", `Bearer ${accessToken}`)
+        .set("X-Tenant-Id", f.a.id)
+        .set("X-Location-Id", f.a.location);
+
+    beforeAll(async () => {
+      const server = request(app.getHttpServer());
+      const { body: draft } = await selected(server.post(base), token)
+        .send({ ...revision, code: "GE401-DRAFT" })
+        .expect(201);
+      const { body: template } = await selected(server.post(base), token)
+        .send({ ...revision, code: "GE401-PUBLISHED" })
+        .expect(201);
+      const { body: published } = await selected(
+        server.post(`${base}/revisions/${template.revision.id}/publish`),
+        token,
+      )
+        .send({ version: template.revision.version })
+        .expect(200);
+      targets = {
+        draft: draft.revision,
+        template: template.template,
+        published,
+      };
+    });
+
+    it.each(cases)(
+      "denies $method /api/v1/templates$path",
+      async ({ method, path, body, versionOf }) => {
+        const endpoint = path
+          .replaceAll(":template", targets.template.id)
+          .replaceAll(":draft", targets.draft.id)
+          .replaceAll(":published", targets.published.id);
+        const server = request(app.getHttpServer());
+        const call = selected(
+          server[method](`${base}${endpoint}`),
+          readerToken,
+        );
+        if (body || versionOf) {
+          call.send({
+            ...body,
+            ...(versionOf && { version: targets[versionOf].version }),
+          });
+        }
+        await call.expect(403);
+      },
+    );
   });
 
   it("restores only authorized deleted drafts without replacing an active revision", async () => {
@@ -346,6 +439,12 @@ describe("real authenticated template HTTP flow", () => {
       .expect(409);
     expect(unavailable.body.message).toBe("The template is no longer active");
     await selected(http.get(detail)).expect(200, deleted);
+    expect(
+      await f.owner.query(
+        "SELECT id FROM audit_event WHERE request_id IN ($1,$2)",
+        [conflict.headers["x-request-id"], unavailable.headers["x-request-id"]],
+      ),
+    ).toEqual([]);
     await f.owner.query(
       "UPDATE checklist_template SET deleted_at=NULL,deleted_by=NULL,updated_at=now(),updated_by=$1 WHERE id=$2",
       [f.system, templateId],
