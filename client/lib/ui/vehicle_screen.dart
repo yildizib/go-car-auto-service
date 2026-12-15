@@ -10,10 +10,12 @@ class VehicleScreen extends StatefulWidget {
     required this.controller,
     this.onChangeLocation,
     this.onSignOut,
+    this.historyAction,
   });
   final VehicleController controller;
   final VoidCallback? onChangeLocation;
   final VoidCallback? onSignOut;
+  final Widget Function(String id, String name)? historyAction;
   @override
   State<VehicleScreen> createState() => _VehicleScreenState();
 }
@@ -225,6 +227,8 @@ class _VehicleScreenState extends State<VehicleScreen> {
             '${vehicleCopy(context, VehicleCopy.status)}: ${businessStatus(context, vehicle.status)}'),
         if (vehicle.delivered == true)
           Text(vehicleCopy(context, VehicleCopy.delivered)),
+        if (widget.historyAction case final action?)
+          action(vehicle.id, vehicle.plate),
         TextButton(
           onPressed: vehicle.delivered == false && !widget.controller.busy
               ? () => form(edit: true)

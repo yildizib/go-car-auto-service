@@ -5,6 +5,9 @@ import {
   normalizeVisitEdit,
 } from "../../../application/visit/service";
 import { VisitEdit, VisitFilter, VisitLifecycle } from "../../../ports/visit";
+import { HistorySubject, HistoryVisit } from "../../../ports/service-history";
+import { CustomerEntity } from "../orm/customer.entity";
+import { LocationEntity } from "../orm/location.entity";
 import { ServiceVisitEntity } from "../orm/service-visit.entity";
 import { VehicleEntity } from "../orm/vehicle.entity";
 import { VisitHandoverEntity } from "../orm/visit-handover.entity";
@@ -53,8 +56,7 @@ export class VisitRepository {
       throw new VisitFailure("forbidden");
   }
 
-  async list(filter: VisitFilter) {
-    await this.readPermission();
+  private filteredList(filter: VisitFilter) {
     const query = this.projection();
     if (filter.locationId)
       query.andWhere("v.locationId = :locationId", {
@@ -74,8 +76,38 @@ export class VisitRepository {
       .orderBy("v.createdAt", "DESC")
       .addOrderBy("v.id", "DESC")
       .limit(filter.limit)
-      .offset(filter.offset)
-      .getRawMany();
+      .offset(filter.offset);
+  }
+
+  async list(filter: VisitFilter) {
+    await this.readPermission();
+    return this.filteredList(filter).getRawMany();
+  }
+
+  async history(subject: HistorySubject, filter: VisitFilter) {
+    await this.readPermission();
+    const key = subject.kind === "customer" ? "v.customerId" : "v.vehicleId";
+    return this.filteredList(filter)
+      .innerJoin(
+        LocationEntity,
+        "location",
+        "location.id = v.locationId AND location.tenantId = v.tenantId",
+      )
+      .addSelect("location.name", "locationName")
+      .innerJoin(
+        CustomerEntity,
+        "customer",
+        "customer.id = v.customerId AND customer.tenantId = v.tenantId",
+      )
+      .addSelect("customer.deletedAt IS NOT NULL", "customerDeleted")
+      .innerJoin(
+        VehicleEntity,
+        "vehicle",
+        "vehicle.id = v.vehicleId AND vehicle.tenantId = v.tenantId",
+      )
+      .addSelect("vehicle.deletedAt IS NOT NULL", "vehicleDeleted")
+      .andWhere(`${key} = :subjectId`, { subjectId: subject.id })
+      .getRawMany<HistoryVisit>();
   }
 
   private async get(id: string) {

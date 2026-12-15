@@ -5,8 +5,10 @@ import 'shell.dart';
 import 'business_copy.dart';
 
 class CustomerScreen extends StatefulWidget {
-  const CustomerScreen({super.key, required this.controller});
+  const CustomerScreen(
+      {super.key, required this.controller, this.historyAction});
   final CustomerController controller;
+  final Widget Function(String id, String name)? historyAction;
   @override
   State<CustomerScreen> createState() => _CustomerScreenState();
 }
@@ -324,6 +326,8 @@ class _CustomerScreenState extends State<CustomerScreen> {
                   ),
                   Text(selected.phone ?? ''),
                   Text(selected.email ?? ''),
+                  if (widget.historyAction case final action?)
+                    action(selected.id, selected.name),
                   TextButton(
                     onPressed: () => form(edit: true),
                     child:

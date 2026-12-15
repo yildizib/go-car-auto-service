@@ -136,6 +136,21 @@ List responses contain `items` with `id`, `version`, `locationId`, `customerId`,
 
 Detail adds nullable `appointmentId`, `previousVisitId`, `odometerKm`, `odometerUnavailableReason`, `resultSummary`, `pendingItemsReason`, `cancellationReason`, `transferReason`, `updatedAt`, and the `complaint` and `handovers` fields. Handovers project only `kind`, `personName`, nullable `personPhone` and `createdAt`; national ID, email, internal actor IDs and raw audit fields are excluded. Operation, media and timeline presentation are completed by their owning issues.
 
+### Customer and vehicle history
+
+Each list returns `{ "items": [...] }` with `Cache-Control: no-store`. All require an active staff bearer and valid `X-Tenant-Id` and `X-Location-Id` headers. The selected location authorizes the context; it does not restrict the result to that location.
+
+| Method and path | Required permissions |
+| --- | --- |
+| `GET /api/v1/customers/{id}/history/visits` | `history.read`, `customer.read`, `visit.read` |
+| `GET /api/v1/vehicles/{id}/history/visits` | `history.read`, `vehicle.read`, `visit.read` |
+| `GET /api/v1/customers/{id}/history/associations` | `history.read`, `customer.read`, `vehicle.read` |
+| `GET /api/v1/vehicles/{id}/history/associations` | `history.read`, `customer.read`, `vehicle.read` |
+
+All lists accept `limit` (1–100, default 25) and `offset` (0–1,000,000, default 0). Visit lists match the customer or vehicle recorded on the visit regardless of any later vehicle reassociation. They sort by visit creation time and ID descending. Optional `locationId` matches the actual service location; optional `status` accepts `open`, `closed` or `canceled`. The optional `from` (inclusive) and `to` (exclusive) filters apply to visit creation time and require an explicit UTC offset or `Z`. A visit row returns both master IDs, the intake customer and plate snapshots, the actual location's ID and name, and deletion flags for the referenced master rows. Use its ID with the existing visit detail, operation and timeline routes.
+
+Association lists sort by `validFrom` and ID descending. Omit `state` for both current and prior links, or send `state=current` (null `validTo`) or `state=prior` (non-null `validTo`). Rows return the IDs, display name and kind of the customer, plate of the vehicle, UTC effective dates, and deletion flags. These are limited reference projections; they do not return deleted contact or identity fields. A missing, deleted or foreign root returns `404`; a valid root with no matches returns an empty `items` list. Invalid filters return `400`.
+
 `GET /api/v1/visits/{visitId}/timeline` and `GET /api/v1/visits/{visitId}/timeline/{requestId}` require both `visit.read` and `history.read` in a valid active context. Same-tenant cross-location visit reads remain permitted. The list groups events within the tenant and visit by request ID, orders actions by their latest UTC microsecond timestamp and greatest event ID descending, and returns `items` and nullable `nextCursor`. It accepts `from`, `to`, `limit` and opaque `cursor`; the continuation is bound to the tenant, visit and normalized date filters. A newer insertion does not shift a continuation boundary. Each request rechecks authorization. Invalid cursors or filters return `400`; unauthorized context returns `403`, and unavailable or cross-tenant visits return `404`. Detail returns the grouped allowlisted events, actor snapshots and UTC event times.
 
 Maintenance operations use `GET` and `POST /api/v1/visits/{visitId}/operations`, `GET` and `PATCH /api/v1/visits/{visitId}/operations/{operationId}`, and `PATCH /api/v1/visits/{visitId}/operations/{operationId}/items/{itemId}`. Reads require `visit.read` and remain tenant-wide. Creation requires `operation.create` and `checklist.apply` and a worker-selected published `revisionId`. Note edits require `operation.update_open`; checklist edits require `checklist.update` and both operation and item versions. Every write requires an open visit at the selected active location. A stale version returns `409`; `not_applicable` requires a reason. The returned ordered item labels are immutable TR/EN/ES snapshots, and actors and timestamps are server-assigned.

@@ -63,6 +63,9 @@ import 'ui_service/visit_media_controller.dart';
 import 'facade/maintenance_operation_facade.dart';
 import 'facade/maintenance_operation_transport.dart';
 import 'service/maintenance_operation_service.dart';
+import 'facade/service_history_facade.dart';
+import 'service/service_history_service.dart';
+import 'ui_service/service_history_controller.dart';
 
 // There is no identity integration yet; never invent an authenticated session.
 class UnavailableSession implements SessionFacade {
@@ -132,6 +135,7 @@ void startApp({required bool platform}) {
   AppointmentController? appointments;
   IntakeController? intake;
   VisitController? visits;
+  ServiceHistoryControllerFactory? serviceHistory;
   VisitMediaController? visitMedia;
   TemplateController? templates;
   TenantAdministrationController? administration;
@@ -185,11 +189,20 @@ void startApp({required bool platform}) {
           staffContext,
         ),
       );
+      final visitService = VisitService(VisitFacade(facade, transport));
+      final visitTimelineService =
+          VisitTimelineService(VisitTimelineFacade(facade, transport));
+      serviceHistory = ServiceHistoryControllerFactory(
+        ServiceHistoryService(ServiceHistoryFacade(facade, transport)),
+        visitService,
+        visitTimelineService,
+        staffContext,
+      );
       visits = VisitController(
-        VisitService(VisitFacade(facade, transport)),
+        visitService,
         staffContext,
         timeline: VisitTimelineController(
-          VisitTimelineService(VisitTimelineFacade(facade, transport)),
+          visitTimelineService,
           staffContext,
         ),
         maintenance: MaintenanceOperationService(MaintenanceOperationFacade(
@@ -238,6 +251,7 @@ void startApp({required bool platform}) {
       appointments: appointments,
       intake: intake,
       visits: visits,
+      serviceHistory: serviceHistory,
       visitMedia: visitMedia,
       templates: templates,
       administration: administration,
