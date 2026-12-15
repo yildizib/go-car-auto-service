@@ -55,6 +55,8 @@ function fields(data: AuditRecord["beforeData"]): Record<string, unknown> {
       "closed",
       "canceled",
       "pending",
+      "done",
+      "not_applicable",
       "in_progress",
       "completed",
     ].includes(data.status)

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_electric_client/service/maintenance_operation_service.dart';
 import 'package:go_electric_client/ui/maintenance_operation_widget.dart';
+import 'package:go_electric_client/ui/maintenance_panel.dart';
 import 'package:go_electric_client/ui_service/maintenance_operation_controller.dart';
 import 'package:go_electric_client/ui_service/maintenance_panel_controller.dart';
 import 'package:go_electric_client/service/template_service.dart';
@@ -52,8 +53,17 @@ class FakeService implements MaintenanceOperationService {
       {OperationPart? existing}) async {}
 
   @override
+  Future<void> voidOperation(String tenant, String location, String visit,
+      String operation, String version) async {
+    if (conflict) throw const ApiFailure(409, 'Conflict', '', '');
+    voided = (operation, version);
+  }
+
+  @override
   void close() {}
   int creates = 0, updates = 0, reads = 0, itemWrites = 0;
+  (String, String)? voided;
+  List<MaintenanceOperation> availableOperations = [];
   bool conflict = false;
   bool networkFailure = false;
   String? selectedRevision;
@@ -92,7 +102,7 @@ class FakeService implements MaintenanceOperationService {
   @override
   Future<List<MaintenanceOperation>> list(
           String tenant, String location, String visit) async =>
-      [];
+      availableOperations;
   @override
   Future<MaintenanceDetail> update(String tenant, String location, String visit,
       String operation, String version, String? note) async {
@@ -205,7 +215,9 @@ void main() {
 
   test('requires a reason and reloads after a stale write', () async {
     final service = FakeService();
-    final controller = MaintenanceOperationController(service, '1', '2', '3');
+    var refreshes = 0;
+    final controller = MaintenanceOperationController(service, '1', '2', '3',
+        onSaved: () => refreshes++);
     await controller.load('5');
     await controller.saveItem(
         controller.detail!.items.first, 'not_applicable', ' ');
@@ -218,6 +230,11 @@ void main() {
     expect(service.reads, 2);
     expect(controller.detail!.operation.version, '2');
     expect(controller.detail!.operation.note, 'current');
+    expect(refreshes, 0);
+    service.conflict = false;
+    await controller.saveItem(controller.detail!.items.first, 'done', null);
+    expect(service.itemWrites, 1);
+    expect(refreshes, 1);
     controller.dispose();
   });
 
@@ -297,6 +314,50 @@ void main() {
     expect(find.text('original'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     controller.dispose();
+  });
+
+  testWidgets('operation void confirms the current version and removes detail',
+      (tester) async {
+    final service = FakeService()
+      ..availableOperations = [makeDetail().operation];
+    var refreshes = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: MaintenancePanel(
+            createController: () => MaintenancePanelController(
+              service,
+              FakeTemplates(),
+              '1',
+              '2',
+              '3',
+              false,
+              onSaved: () => refreshes++,
+            ),
+            mileage: 100,
+            canCreate: false,
+            canUpdateOperation: false,
+            canUpdateChecklist: false,
+            writable: true,
+            canVoidWork: true,
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Maintenance #5'));
+    await tester.pumpAndSettle();
+    const title = 'Move operation to trash';
+    await tester.ensureVisible(find.text(title));
+    await tester.tap(find.text(title));
+    await tester.pumpAndSettle();
+    expect(service.voided, isNull);
+    await tester.tap(find.widgetWithText(FilledButton, title));
+    await tester.pumpAndSettle();
+    expect(service.voided, ('5', '1'));
+    expect(refreshes, 1);
+    expect(find.text('Maintenance #5'), findsNothing);
+    expect(find.text(title), findsNothing);
   });
 
   testWidgets('note and checklist permissions remain independent',

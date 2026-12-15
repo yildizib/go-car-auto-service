@@ -225,6 +225,8 @@ Close and cancel require `visit.read` in addition to their action permission, th
 
 Invalid input returns `400`, missing authentication `401`, permission or selected-location denial `403`, unavailable or cross-tenant IDs `404`, and stale versions or non-open visits `409`. Clients must reload after conflicts or uncertain mutation outcomes before deciding whether to submit again. Transfer and reasoned historical amendments belong to separate issues.
 
+Checklist timeline events expose the allowlisted `pending`, `done` and `not_applicable` status values. The ordinary timeline omits the free-text not-applicable reason.
+
 ### Operation trash
 
 `POST /api/v1/visits/{visitId}/operations/{operationId}/void` requires `visit.read` and `operation.void_open`, an open visit at the selected location, and a current decimal-string `version`. It soft-deletes the operation, returns `{id, version}`, and records a `delete` audit event. Checklist snapshots, parts and media links retain their existing state and are hidden from ordinary operation access while the operation is voided.

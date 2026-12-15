@@ -73,7 +73,7 @@ class VisitController extends ChangeNotifier {
     return MaintenancePanelController(maintenance!, maintenanceTemplates!,
         selection.tenant.id, selection.location.id, visit, canCreate,
         canCreateFree: canCreateFree,
-        onFreeSaved: refreshTimeline,
+        onSaved: refreshTimeline,
         createMedia: media == null
             ? null
             : (id) => OperationMediaController(media, _context, visit, id,

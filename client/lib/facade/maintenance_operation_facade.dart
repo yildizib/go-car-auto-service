@@ -1,6 +1,7 @@
 import '../core/api_contract.dart';
 import '../core/maintenance_operation.dart';
 import '../core/operation_part.dart';
+import '../core/staff_auth.dart';
 import 'staff_auth_facade.dart';
 import 'maintenance_operation_transport.dart';
 
@@ -81,6 +82,21 @@ class MaintenanceOperationFacade {
               tenantId: tenant,
               locationId: location,
               body: body)));
+  Future<void> voidOperation(String tenant, String location, String visit,
+      String operation, String version) async {
+    final data = await _auth.authorizedOnce((token) => _transport.send(
+          'POST',
+          '${_path(visit, operation)}/void',
+          bearer: token,
+          tenantId: tenant,
+          locationId: location,
+          body: {'version': DecimalId(version).value},
+        ));
+    if (data['id'] != operation ||
+        data['version'] != (BigInt.parse(version) + BigInt.one).toString()) {
+      throw const StaffProtocolException();
+    }
+  }
 
   Future<List<OperationPart>> parts(
       String tenant, String location, String visit, String operation,
