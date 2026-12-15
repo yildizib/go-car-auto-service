@@ -1,6 +1,6 @@
 # Go Electric V1 delivery tasks
 
-Status: implementation in progress. The repository has a server and Flutter client foundation, database schema, tenant RLS, and an HTML prototype. Product flows remain incomplete. This file is the progress ledger for implementation; closed issues have passed their recorded historical gates. See the [roadmap](PLAN.md#v1-delivery-roadmap) and [historical ledger](TASKS-HISTORY.md). Priority is unranked until explicitly decided; mandatory identifies V1 backlog scope.
+Status: implementation in progress. This file tracks issue delivery against the [roadmap](PLAN.md#v1-delivery-roadmap). Closed issues passed their recorded historical gates. See the [historical ledger](TASKS-HISTORY.md) for earlier evidence.
 
 The accepted product and delivery decisions live in [PLAN.md](PLAN.md), [FLOWS.md](FLOWS.md), [ERD.md](ERD.md), and [WORKFLOW.md](WORKFLOW.md). The [HTML prototype](../tools/go-electric-prototype/README.md) is a screen and state reference only. If a task exposes a decision conflict, reconcile the affected normative documents in the same review before implementing a new rule. V1 exclusions in the plan are not backlog items here.
 
@@ -16,6 +16,24 @@ The repository structure is `server/` for NestJS modules (domain, use cases/port
 - For every API subtask, publish the `/api/v1` OpenAPI operation with its HTTP method and route, request and response schema, decimal-string IDs, UTC timestamps, authorization and location rule, validation errors, `409` version conflict where applicable, and forbidden/not-found behavior. The resource/action inventory below is required work, not a frozen route spelling or wire schema.
 - Every future server task must use TypeORM entities and transaction-bound repositories or QueryBuilder for ordinary data access. Every tenant query uses the same role-scoped QueryRunner transaction and EntityManager after context is set once; global managers/repositories are forbidden. PostgreSQL RLS remains mandatory. Each server PR runs architecture and relevant isolation, concurrency, rollback and pooled-context tests and updates the minimal parameterized SQL exception register in [SQL-EXCEPTIONS.md](SQL-EXCEPTIONS.md).
 - For every tenant write, use the authenticated actor and server UTC clock, a transaction, optimistic version checks, composite tenant keys, RLS transaction context, and the single database audit mechanism. Reject client-supplied lifecycle actors/times. New table migrations must add applicable RLS, audit trigger, indexes, and rollback or forward-fix verification before the feature PR merges.
+
+## Active execution order
+
+Use the table for scheduling and the numbered entries below for issue dependencies and status. P0 covers the internal service journey and release gates; P1 completes the mandatory lifecycle and capture scope. Priority never overrides dependencies. Within a wave, start parallel work only after assigning disjoint files; serialize shared edits and merges per [integration rules](WORKFLOW.md#three-lane-integration).
+
+| Wave | Main work | Parallel work | Completion check |
+| --- | --- | --- | --- |
+| 0 | GE-024 reconcile FIX-001, GE-303 and GE-306 | — | Accepted candidates match the three merges through `9f44f2192ba56a3dae44dd9c7948b8752532ae56`. |
+| 1 | GE-110 staff home cleanup, then GE-307 free operations | GE-210 history | Complete M0, reuse GE-306 contracts and verify history against GE-303. |
+| 2 | GE-308 parts and operation media | GE-210 integration; GE-204 OCR | Verify note-only and image-only operations; keep manual intake usable. |
+| 3 | GE-208 pickup, closure and cancellation | GE-305 trash after GE-308; GE-204 device checks | Demonstrate M1 with GE-210. Verify closed visits reject ordinary edits. |
+| 4 | GE-209 linked visits | GE-211 amendments after GE-208 and GE-210 | Preserve actual locations, closure time and amendment reasons. |
+| 5 | GE-309 lifecycle integration after GE-305 | Recheck transfer and amendment interactions | Verify M2, then M3 with GE-204 evidence. |
+| 6 | GE-401 security and data acceptance | Independent verification | Require GE-211, GE-309 and the additional GE-204 and GE-209 evidence. |
+| 7 | GE-402 packages and devices | GE-403 infrastructure and restore | Both follow GE-401 and must pass for M4. |
+| 8 | GE-404 pilot | — | Confirm GE-401 through GE-403 and pilot authorization before M5. |
+
+For one implementer, follow GE-024 → GE-110 → GE-307 → GE-308 → GE-208 → GE-210 → GE-209 → GE-211 → GE-305 → GE-309 → GE-204 → GE-401 → GE-402 → GE-403 → GE-404. GE-308 before GE-208 is a scheduling choice, not a new issue dependency.
 
 ## Parallel work plan and merge gates
 
@@ -125,6 +143,10 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 **Priority:** Unranked. **Phase:** 0. **Mandatory:** V1. **Status:** Closed. **Issue:** [#78](https://github.com/yildizib/go-car-auto-service/issues/78). **Dependencies:** GE-019. **Flows:** all. **Details:** [historical record](TASKS-HISTORY.md#ge-023--reconcile-implementation-status-documentation).
 
+### GE-024 — Reconcile accepted deliveries and sequence the V1 backlog
+
+**Priority:** P0. **Phase:** 0. **Mandatory:** V1. **Status:** In progress. **Issue:** [#105](https://github.com/yildizib/go-car-auto-service/issues/105). **Dependencies:** FIX-001, GE-303, GE-306. **Flows:** all. **Details:** [execution order](#active-execution-order); candidate and acceptance evidence on the issue.
+
 ## Epic A — Identity, tenant administration, and platform access
 
 ### GE-101 — Deliver staff sign-in, sessions, and first-login password change
@@ -163,6 +185,10 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 **Priority:** Unranked. **Phase:** A. **Mandatory:** V1. **Status:** Closed. **Issue:** [#21](https://github.com/yildizib/go-car-auto-service/issues/21). **Dependencies:** GE-104, GE-108. **Flows:** F1–F17. **Details:** [historical record](TASKS-HISTORY.md#ge-109--align-the-html-prototype-with-accepted-contracts).
 
+### GE-110 — Replace staff home placeholders with working appointment navigation
+
+**Priority:** P0. **Phase:** A. **Mandatory:** V1. **Status:** Planned. **Issue:** [#106](https://github.com/yildizib/go-car-auto-service/issues/106). **Dependencies:** GE-024, GE-203, GE-205. **Flows:** F1, F2, F5. **Details:** Remove the obsolete unavailable message and route appointment creation to the permission-aware form. Verify authorized creation, denied access and walk-in intake on narrow and wide layouts.
+
 ## Epic B — Customer, appointment, and visit journey
 
 ### GE-201 — Deliver person and organization customer records
@@ -179,7 +205,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-204 — Deliver plate, VIN, and odometer capture
 
-**Priority:** Unranked. **Phase:** B. **Mandatory:** V1. **Status:** Planned. **Issue:** [#28](https://github.com/yildizib/go-car-auto-service/issues/28). **Dependencies:** GE-202, GE-207. **Flows:** F4. **Details:** [plan](features/F-204-intake-capture/plan.md), [tasks](features/F-204-intake-capture/tasks.md), [delivery](features/F-204-intake-capture/teslim-kaydi.md).
+**Priority:** P1. **Phase:** B. **Mandatory:** V1. **Status:** Ready. **Issue:** [#28](https://github.com/yildizib/go-car-auto-service/issues/28). **Dependencies:** GE-202, GE-207. **Flows:** F4. **Details:** [plan](features/F-204-intake-capture/plan.md), [tasks](features/F-204-intake-capture/tasks.md), [delivery](features/F-204-intake-capture/teslim-kaydi.md).
 
 ### GE-205 — Deliver appointment arrival and walk-in intake
 
@@ -195,19 +221,19 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-208 — Deliver pickup, close, and cancel
 
-**Priority:** Unranked. **Phase:** B. **Mandatory:** V1. **Status:** Planned. **Issue:** [#33](https://github.com/yildizib/go-car-auto-service/issues/33). **Dependencies:** GE-206, GE-306, GE-307. **Flows:** F10. **Details:** [plan](features/ge-208/plan.md), [tasks](features/ge-208/tasks.md), [delivery](features/ge-208/teslim-kaydi.md).
+**Priority:** P0. **Phase:** B. **Mandatory:** V1. **Status:** Planned. **Issue:** [#33](https://github.com/yildizib/go-car-auto-service/issues/33). **Dependencies:** GE-206, GE-306, GE-307. **Flows:** F10. **Details:** [plan](features/ge-208/plan.md), [tasks](features/ge-208/tasks.md), [delivery](features/ge-208/teslim-kaydi.md).
 
 ### GE-209 — Deliver linked visits across locations
 
-**Priority:** Unranked. **Phase:** B. **Mandatory:** V1. **Status:** Planned. **Issue:** [#34](https://github.com/yildizib/go-car-auto-service/issues/34). **Dependencies:** GE-208. **Flows:** F5, F6, F10, F11. **Details:** [plan](features/ge-209/plan.md), [tasks](features/ge-209/tasks.md), [delivery](features/ge-209/teslim-kaydi.md).
+**Priority:** P1. **Phase:** B. **Mandatory:** V1. **Status:** Planned. **Issue:** [#34](https://github.com/yildizib/go-car-auto-service/issues/34). **Dependencies:** GE-208. **Flows:** F5, F6, F10, F11. **Details:** [plan](features/ge-209/plan.md), [tasks](features/ge-209/tasks.md), [delivery](features/ge-209/teslim-kaydi.md).
 
 ### GE-210 — Deliver customer, vehicle, and service history
 
-**Priority:** Unranked. **Phase:** B. **Mandatory:** V1. **Status:** Planned. **Issue:** [#36](https://github.com/yildizib/go-car-auto-service/issues/36). **Dependencies:** GE-202, GE-206, GE-303. **Flows:** F11. **Details:** [plan](features/ge-210/plan.md), [tasks](features/ge-210/tasks.md), [delivery](features/ge-210/teslim-kaydi.md).
+**Priority:** P0. **Phase:** B. **Mandatory:** V1. **Status:** Ready. **Issue:** [#36](https://github.com/yildizib/go-car-auto-service/issues/36). **Dependencies:** GE-202, GE-206, GE-303. **Flows:** F11. **Details:** [plan](features/ge-210/plan.md), [tasks](features/ge-210/tasks.md), [delivery](features/ge-210/teslim-kaydi.md).
 
 ### GE-211 — Deliver reasoned locked-record amendments
 
-**Priority:** Unranked. **Phase:** B. **Mandatory:** V1. **Status:** Planned. **Issue:** [#37](https://github.com/yildizib/go-car-auto-service/issues/37). **Dependencies:** GE-208, GE-210, GE-303. **Flows:** F12. **Details:** [plan](features/ge-211/plan.md), [tasks](features/ge-211/tasks.md), [delivery](features/ge-211/teslim-kaydi.md).
+**Priority:** P1. **Phase:** B. **Mandatory:** V1. **Status:** Planned. **Issue:** [#37](https://github.com/yildizib/go-car-auto-service/issues/37). **Dependencies:** GE-208, GE-210, GE-303. **Flows:** F12. **Details:** [plan](features/ge-211/plan.md), [tasks](features/ge-211/tasks.md), [delivery](features/ge-211/teslim-kaydi.md).
 
 ## Epic C — Templates, media, operations, and record history
 
@@ -221,7 +247,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-303 — Deliver permission-filtered audit timeline
 
-**Priority:** Unranked. **Phase:** C. **Mandatory:** V1. **Status:** Planned. **Issue:** [#35](https://github.com/yildizib/go-car-auto-service/issues/35). **Dependencies:** GE-010, GE-206. **Flows:** F6, F11, F15. **Details:** [plan](features/ge-303/plan.md), [tasks](features/ge-303/tasks.md), [delivery](features/ge-303/teslim-kaydi.md).
+**Priority:** Unranked. **Phase:** C. **Mandatory:** V1. **Status:** Closed. **Issue:** [#35](https://github.com/yildizib/go-car-auto-service/issues/35). **Dependencies:** GE-010, GE-206. **Flows:** F6, F11, F15. **Details:** [plan](features/ge-303/plan.md), [tasks](features/ge-303/tasks.md), [delivery](features/ge-303/teslim-kaydi.md).
 
 ### GE-304 — Deliver tenant Admin audit inspection
 
@@ -229,45 +255,45 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-305 — Deliver tenant trash and restoration
 
-**Priority:** Unranked. **Phase:** C. **Mandatory:** V1. **Status:** Planned. **Issue:** [#40](https://github.com/yildizib/go-car-auto-service/issues/40). **Dependencies:** GE-104, GE-203, GE-301, GE-306, GE-307, GE-308. **Flows:** F9, F13, F17. **Details:** [plan](features/ge-305/plan.md), [tasks](features/ge-305/tasks.md), [delivery](features/ge-305/teslim-kaydi.md).
+**Priority:** P1. **Phase:** C. **Mandatory:** V1. **Status:** Planned. **Issue:** [#40](https://github.com/yildizib/go-car-auto-service/issues/40). **Dependencies:** GE-104, GE-203, GE-301, GE-306, GE-307, GE-308. **Flows:** F9, F13, F17. **Details:** [plan](features/ge-305/plan.md), [tasks](features/ge-305/tasks.md), [delivery](features/ge-305/teslim-kaydi.md).
 
 ### GE-306 — Deliver maintenance operation and checklist
 
-**Priority:** Unranked. **Phase:** C. **Mandatory:** V1. **Status:** Planned. **Issue:** [#31](https://github.com/yildizib/go-car-auto-service/issues/31). **Dependencies:** GE-206, GE-301. **Flows:** F7. **Details:** [plan](features/ge-306/plan.md), [tasks](features/ge-306/tasks.md), [delivery](features/ge-306/teslim-kaydi.md).
+**Priority:** Unranked. **Phase:** C. **Mandatory:** V1. **Status:** Closed. **Issue:** [#31](https://github.com/yildizib/go-car-auto-service/issues/31). **Dependencies:** GE-206, GE-301. **Flows:** F7. **Details:** [plan](features/ge-306/plan.md), [tasks](features/ge-306/tasks.md), [delivery](features/ge-306/teslim-kaydi.md).
 
 ### GE-307 — Deliver free operations and open-visit updates
 
-**Priority:** Unranked. **Phase:** C. **Mandatory:** V1. **Status:** Planned. **Issue:** [#32](https://github.com/yildizib/go-car-auto-service/issues/32). **Dependencies:** GE-206. **Flows:** F8. **Details:** [plan](features/ge-307/plan.md), [tasks](features/ge-307/tasks.md), [delivery](features/ge-307/teslim-kaydi.md).
+**Priority:** P0. **Phase:** C. **Mandatory:** V1. **Status:** Ready. **Issue:** [#32](https://github.com/yildizib/go-car-auto-service/issues/32). **Dependencies:** GE-206. **Flows:** F8. **Details:** [plan](features/ge-307/plan.md), [tasks](features/ge-307/tasks.md), [delivery](features/ge-307/teslim-kaydi.md).
 
 ### GE-308 — Deliver replaced parts and operation media links
 
-**Priority:** Unranked. **Phase:** C. **Mandatory:** V1. **Status:** Planned. **Issue:** [#39](https://github.com/yildizib/go-car-auto-service/issues/39). **Dependencies:** GE-207, GE-306, GE-307. **Flows:** F7, F8, F9. **Details:** [plan](features/ge-308/plan.md), [tasks](features/ge-308/tasks.md), [delivery](features/ge-308/teslim-kaydi.md).
+**Priority:** P0. **Phase:** C. **Mandatory:** V1. **Status:** Planned. **Issue:** [#39](https://github.com/yildizib/go-car-auto-service/issues/39). **Dependencies:** GE-207, GE-306, GE-307. **Flows:** F7, F8, F9. **Details:** [plan](features/ge-308/plan.md), [tasks](features/ge-308/tasks.md), [delivery](features/ge-308/teslim-kaydi.md).
 
 ### GE-309 — Complete service-work actor, audit, and restore integration
 
-**Priority:** Unranked. **Phase:** C. **Mandatory:** V1. **Status:** Planned. **Issue:** [#41](https://github.com/yildizib/go-car-auto-service/issues/41). **Dependencies:** GE-303, GE-305, GE-306, GE-307, GE-308. **Flows:** F7–F9, F15, F17. **Details:** [plan](features/ge-309/plan.md), [tasks](features/ge-309/tasks.md), [delivery](features/ge-309/teslim-kaydi.md).
+**Priority:** P1. **Phase:** C. **Mandatory:** V1. **Status:** Planned. **Issue:** [#41](https://github.com/yildizib/go-car-auto-service/issues/41). **Dependencies:** GE-303, GE-305, GE-306, GE-307, GE-308. **Flows:** F7–F9, F15, F17. **Details:** [plan](features/ge-309/plan.md), [tasks](features/ge-309/tasks.md), [delivery](features/ge-309/teslim-kaydi.md).
 
 ## Epic 4 — Integration, operations, and pilot readiness
 
 ### FIX-001 — Restore the server development dependency audit gate
 
-**Priority:** Blocking. **Phase:** 4. **Mandatory:** V1 delivery gate. **Status:** Sürüyor. **Issue:** [#101](https://github.com/yildizib/go-car-auto-service/issues/101). **Unblocks:** GE-204, GE-303, GE-306. **Details:** [plan](fixes/FIX-001-server-dev-dependency-audit/plan.md), [tasks](fixes/FIX-001-server-dev-dependency-audit/tasks.md), [delivery](fixes/FIX-001-server-dev-dependency-audit/teslim-kaydi.md).
+**Priority:** Blocking. **Phase:** 4. **Mandatory:** V1 delivery gate. **Status:** Closed. **Issue:** [#101](https://github.com/yildizib/go-car-auto-service/issues/101). **Unblocks:** GE-204, GE-303, GE-306. **Details:** [plan](fixes/FIX-001-server-dev-dependency-audit/plan.md), [tasks](fixes/FIX-001-server-dev-dependency-audit/tasks.md), [delivery](fixes/FIX-001-server-dev-dependency-audit/teslim-kaydi.md).
 
 ### GE-401 — Run complete security and data acceptance suite
 
-**Priority:** Unranked. **Phase:** 4. **Mandatory:** V1. **Status:** Planned. **Issue:** [#42](https://github.com/yildizib/go-car-auto-service/issues/42). **Dependencies:** GE-107, GE-211, GE-309. **Flows:** F1–F17. **Details:** [plan](features/ge-401/plan.md), [tasks](features/ge-401/tasks.md), [delivery](features/ge-401/teslim-kaydi.md).
+**Priority:** P0. **Phase:** 4. **Mandatory:** V1. **Status:** Planned. **Issue:** [#42](https://github.com/yildizib/go-car-auto-service/issues/42). **Dependencies:** GE-107, GE-211, GE-309. **Flows:** F1–F17. **Details:** [plan](features/ge-401/plan.md), [tasks](features/ge-401/tasks.md), [delivery](features/ge-401/teslim-kaydi.md).
 
 ### GE-402 — Package clients and validate end-to-end screens
 
-**Priority:** Unranked. **Phase:** 4. **Mandatory:** V1. **Status:** Planned. **Issue:** [#43](https://github.com/yildizib/go-car-auto-service/issues/43). **Dependencies:** GE-108, GE-109, GE-401. **Flows:** F1–F17. **Details:** [plan](features/ge-402/plan.md), [tasks](features/ge-402/tasks.md), [delivery](features/ge-402/teslim-kaydi.md).
+**Priority:** P0. **Phase:** 4. **Mandatory:** V1. **Status:** Planned. **Issue:** [#43](https://github.com/yildizib/go-car-auto-service/issues/43). **Dependencies:** GE-108, GE-109, GE-401. **Flows:** F1–F17. **Details:** [plan](features/ge-402/plan.md), [tasks](features/ge-402/tasks.md), [delivery](features/ge-402/teslim-kaydi.md).
 
 ### GE-403 — Prepare VPS operations, backups, and restore
 
-**Priority:** Unranked. **Phase:** 4. **Mandatory:** V1. **Status:** Planned. **Issue:** [#44](https://github.com/yildizib/go-car-auto-service/issues/44). **Dependencies:** GE-302, GE-401. **Flows:** all server-backed flows. **Details:** [plan](features/ge-403/plan.md), [tasks](features/ge-403/tasks.md), [delivery](features/ge-403/teslim-kaydi.md).
+**Priority:** P0. **Phase:** 4. **Mandatory:** V1. **Status:** Planned. **Issue:** [#44](https://github.com/yildizib/go-car-auto-service/issues/44). **Dependencies:** GE-302, GE-401. **Flows:** all server-backed flows. **Details:** [plan](features/ge-403/plan.md), [tasks](features/ge-403/tasks.md), [delivery](features/ge-403/teslim-kaydi.md).
 
 ### GE-404 — Verify pilot and close the V1 implementation backlog
 
-**Priority:** Unranked. **Phase:** 4. **Mandatory:** V1. **Status:** Planned. **Issue:** [#45](https://github.com/yildizib/go-car-auto-service/issues/45). **Dependencies:** GE-401, GE-402, GE-403. **Flows:** F1–F17. **Details:** [plan](features/ge-404/plan.md), [tasks](features/ge-404/tasks.md), [delivery](features/ge-404/teslim-kaydi.md).
+**Priority:** P0. **Phase:** 4. **Mandatory:** V1. **Status:** Planned. **Issue:** [#45](https://github.com/yildizib/go-car-auto-service/issues/45). **Dependencies:** GE-401, GE-402, GE-403. **Flows:** F1–F17. **Details:** [plan](features/ge-404/plan.md), [tasks](features/ge-404/tasks.md), [delivery](features/ge-404/teslim-kaydi.md).
 
 ## Coverage index
 

@@ -99,6 +99,8 @@ These checks validate local Markdown links, Mermaid syntax and selected cross-do
 
 ## Three-lane integration
 
+Use the [active execution order](TASKS.md#active-execution-order) to select ready work. Parallel feature tracks do not grant overlapping ownership. Record PO acceptance against the reviewed head and base before PR creation; after merge, reconcile the PR, merge SHA and issue state in the feature delivery record and task index before scheduling dependent work. Preserve historical evidence when the next candidate changes.
+
 At the start of an integration batch, the manager records the exact merged `develop` commit and assigns each issue, worktree, dependencies and non-overlapping file ownership. The GE-012 baseline is `4d1a701`. The server/data lane owns server domain, migrations and backend tests; the client lane owns Flutter code, runner files and client tests; the integration lane owns local gate coordination, cross-cutting fixtures and shared documentation. Assign any shared file to one lane explicitly before editing it, including `PLAN.md`, `ERD.md`, `FLOWS.md`, `WORKFLOW.md`, `TASKS.md` and common migrations. The migration integration owner reserves names and orders migrations across lanes.
 
 Each lane reports its base SHA, changed files, local QA and unresolved dependencies. Merge only one compatible PR at a time after the prescribed reviews and applicable local gates for its current head and base; refresh and revalidate dependent branches against newly merged `develop` before the next merge. Record local evidence and confirmed merge commit in the task ledger and issue. The manager confirms manual review and gate status; release, `main` merge and deployment remain separately controlled decisions.

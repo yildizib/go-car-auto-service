@@ -1,6 +1,6 @@
 # Go Electric V1 plan
 
-Status: agreed V1 product baseline. Server and Flutter client foundations, authentication, database schema, tenant RLS, auditing, internal media storage, and scoped TypeORM runtime integration are implemented. Most business workflows remain incomplete; the [task ledger](TASKS.md) records implementation progress and verification limits.
+Status: agreed V1 product baseline. Staff can register customers and vehicles, schedule appointments, open visits, attach intake media, use maintenance checklists and inspect visit timelines. The next milestone is an internal intake-to-history demonstration. See the [task ledger](TASKS.md) for delivery evidence and verification limits.
 
 This is the entry point for the product plan. The [screen flows](FLOWS.md), [database design](ERD.md), and [development and release workflow](WORKFLOW.md) are normative parts of this plan. A change to one of these decisions must update all affected documents in the same review.
 
@@ -56,7 +56,7 @@ No speech-to-text, offline mode, browser client, customer portal, inventory, pri
 
 ### V1 delivery roadmap
 
-The [task index](TASKS.md) is the canonical issue ledger. Historical delivery records and their limitations remain in [the archive](TASKS-HISTORY.md). Priorities are unranked until explicitly decided; mandatory means included in the V1 backlog, not independently accepted.
+The [task index](TASKS.md) is the canonical issue ledger. Its [execution order](TASKS.md#active-execution-order) ranks remaining work across phases. Historical delivery records and their limitations remain in [the archive](TASKS-HISTORY.md). Both P0 and P1 are mandatory for V1.
 
 | Phase | Goal | Exit criteria | Task index |
 | --- | --- | --- | --- |
@@ -66,13 +66,19 @@ The [task index](TASKS.md) is the canonical issue ledger. Historical delivery re
 | C — Service work and record lifecycle | Deliver service operations and record management. | Templates, service operations, parts/media, audit projections, trash and restore work with actor and state guarantees. | [Service work](TASKS.md#epic-c--templates-media-operations-and-record-history) |
 | 4 — Integration and pilot | Establish evidence for the V1 pilot. | Integrated security and data checks, client packages, device evidence and VPS backup/restore evidence support the one-tenant, one-location pilot. | [Integration and pilot](TASKS.md#epic-4--integration-operations-and-pilot-readiness) |
 
-Phases B and C overlap. Start planning GE-204, GE-303 and GE-306; GE-306 owns the shared service-operation contract before GE-307 integrates. Serialize shared file edits and merges. GE-208 needs GE-306 and GE-307, and GE-210 needs GE-303. GE-401 final acceptance also requires GE-204 and GE-209 evidence without changing its issue-declared dependencies. GE-402 and GE-403 can follow GE-401 in parallel; GE-404 follows all three.
+Phases B and C overlap. Milestones measure observable outcomes; the phase table groups scope.
 
-### Baseline implementation order
+| Milestone | Exit criteria |
+| --- | --- |
+| M0 — Baseline | Reconcile FIX-001, GE-303 and GE-306 against accepted PRs. Verify the staff home screen leads to working appointment and intake flows without placeholder messages. |
+| M1 — Internal demo | Demonstrate appointment and walk-in intake, maintenance and free operations, parts and photos, pickup and read-only history. Verify cancellation separately. This is not pilot approval. |
+| M2 — Record lifecycle | Verify linked visits, reasoned amendments, trash, restoration and audit consistency across actors and locations. |
+| M3 — Feature complete | M2 plus confirmed or corrected OCR, source image attachment and manual fallback. |
+| M4 — Release candidate | Integrated acceptance, platform packages, device checks and database-plus-media restore evidence pass. |
+| M5 — Pilot | Complete the authorized one-tenant, one-location pilot and record remaining distribution limits. |
 
-1. Establish tenant identity, memberships, protected administration, permission checks, RLS, migrations, and automated two-tenant isolation tests.
-2. Deliver customer/vehicle search, minimal appointments, intake, handovers, and visit history.
-3. Deliver templates, maintenance and free operations, media/parts, closure, the audit-derived timeline, reasoned amendments, and eligible-record trash/restore.
-4. Add mobile OCR confirmation, all three locales, desktop packages and platform package; pilot with one tenant/location, then the iOS pilot.
+GE-306 owns the shared service-operation contract used by GE-307. GE-208 needs GE-306 and GE-307; schedule GE-308 first to exercise the final note-or-photo rule at closure. GE-210 needs GE-303 and may start alongside GE-307. GE-401 final acceptance also requires GE-204 and GE-209 evidence without changing its issue-declared dependencies. GE-402 and GE-403 can follow GE-401 in parallel; GE-404 follows all three.
+
+### Acceptance coverage
 
 Acceptance must cover two-tenant isolation; assigned-location write denial and cross-location read; last-admin protection; immediate permission revocation; appointment-to-visit uniqueness; concurrent database ID generation and lossless decimal-string ID round trips; server-clock UTC metadata and immutable audit ordering when a device clock is wrong; required creator metadata and nullable paired update/deletion metadata; offset-bearing appointment input converted to UTC, UTC API output, and device-local display on later reads; OCR success, correction, and failure; absent VIN and foreign plate; person/company histories; per-step actors; incomplete-checklist closure reasons; audit-derived timeline and reasoned amendment completeness; eligible-record trash, restore conflicts, and forbidden deletion of protected/historical records; concurrent edits; shared media from two instances; backup restore; and TR/EN/ES UI.
