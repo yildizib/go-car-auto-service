@@ -122,6 +122,22 @@ class CloseVisitDto extends LifecycleVersion {
   pendingItemsReason?: string | null;
 }
 
+class AmendClosedVisitPreviewDto extends LifecycleVersion {
+  @ApiProperty({
+    description:
+      "Corrected result summary, up to 5000 code points after trimming",
+  })
+  @IsString()
+  resultSummary!: string;
+}
+class AmendClosedVisitDto extends AmendClosedVisitPreviewDto {
+  @ApiProperty({
+    description:
+      "Mandatory amendment reason, up to 5000 code points after trimming",
+  })
+  @IsString()
+  reason!: string;
+}
 class CancelVisitDto extends LifecycleVersion {
   @ApiProperty({
     description:
@@ -185,6 +201,14 @@ class VisitDetail extends VisitItem {
 class VisitTransferResult {
   @ApiProperty({ type: VisitDetail }) source!: VisitDetail;
   @ApiProperty({ type: VisitDetail }) destination!: VisitDetail;
+}
+class VisitAmendmentPreviewResult {
+  @ApiProperty() id!: string;
+  @ApiProperty() version!: string;
+  @ApiProperty({ type: String, nullable: true }) currentResultSummary!:
+    | string
+    | null;
+  @ApiProperty() proposedResultSummary!: string;
 }
 class VisitList {
   @ApiProperty({ type: [VisitItem] }) items!: VisitItem[];
@@ -374,6 +398,56 @@ export class VisitController {
     );
   }
 
+  @Post(":id/amend/preview")
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  @ApiOkResponse({
+    type: VisitAmendmentPreviewResult,
+    description:
+      "Compares the current and proposed results without changing the visit or writing an audit event. Requires visit.read and visit.amend_closed at the visit's active location.",
+  })
+  previewAmendClosed(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Param("id") id: string,
+    @Body() body: AmendClosedVisitPreviewDto,
+  ) {
+    return mapErrors(() =>
+      this.service.previewAmendClosed(
+        selection(auth, tenant, location, res),
+        decimalId(id),
+        decimalId(body.version),
+        body.resultSummary,
+      ),
+    );
+  }
+  @Post(":id/amend")
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  @ApiOkResponse({
+    type: VisitDetail,
+    description:
+      "Requires visit.read and visit.amend_closed in the visit's active location. Amends the result summary without changing the original closure.",
+  })
+  amendClosed(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Param("id") id: string,
+    @Body() body: AmendClosedVisitDto,
+  ) {
+    return mapErrors(() =>
+      this.service.amendClosed(
+        selection(auth, tenant, location, res),
+        decimalId(id),
+        decimalId(body.version),
+        { resultSummary: body.resultSummary, reason: body.reason },
+      ),
+    );
+  }
   @Post(":id/transfer")
   @HttpCode(200)
   @Header("Cache-Control", "no-store")

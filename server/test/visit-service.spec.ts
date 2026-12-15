@@ -65,6 +65,8 @@ describe("visit edit validation", () => {
       update: jest.fn(),
       finalize: jest.fn(),
       transfer: jest.fn(),
+      amendClosed: jest.fn(),
+      previewAmendClosed: jest.fn(),
     });
     const selection = {
       token: "token",
@@ -84,6 +86,69 @@ describe("visit edit validation", () => {
 });
 
 describe("visit lifecycle validation", () => {
+  it("validates and normalizes a preview without dispatching an amendment", async () => {
+    const preview = {
+      id: "3",
+      version: "4",
+      currentResultSummary: "Old",
+      proposedResultSummary: "New",
+    };
+    const previewAmendClosed = jest.fn().mockResolvedValue(preview);
+    const amendClosed = jest.fn();
+    const service = new VisitService({
+      previewAmendClosed,
+      amendClosed,
+    } as unknown as VisitOperations);
+    const selection = {
+      token: "token",
+      tenant: "1",
+      location: "2",
+      request: "request",
+    };
+    expect(() => service.previewAmendClosed(selection, "3", "4", " ")).toThrow(
+      VisitInvalid,
+    );
+    expect(previewAmendClosed).not.toHaveBeenCalled();
+    await expect(
+      service.previewAmendClosed(selection, "3", "4", " New "),
+    ).resolves.toBe(preview);
+    expect(previewAmendClosed).toHaveBeenCalledWith(selection, "3", "4", "New");
+    expect(amendClosed).not.toHaveBeenCalled();
+  });
+
+  it("normalizes an amendment and rejects an invalid reason before dispatch", async () => {
+    const amended = { id: "3", version: "5" };
+    const amendClosed = jest.fn().mockResolvedValue(amended);
+    const service = new VisitService({
+      amendClosed,
+    } as unknown as VisitOperations);
+    const selection = {
+      token: "token",
+      tenant: "1",
+      location: "2",
+      request: "request",
+    };
+    for (const reason of [" ", "a\0b", "🚙".repeat(5001)]) {
+      expect(() =>
+        service.amendClosed(selection, "3", "4", {
+          resultSummary: "Corrected",
+          reason,
+        }),
+      ).toThrow(VisitInvalid);
+    }
+    expect(amendClosed).not.toHaveBeenCalled();
+    await expect(
+      service.amendClosed(selection, "3", "4", {
+        resultSummary: "  Corrected ",
+        reason: "  Data entry error ",
+      }),
+    ).resolves.toBe(amended);
+    expect(amendClosed).toHaveBeenCalledWith(selection, "3", "4", {
+      resultSummary: "Corrected",
+      reason: "Data entry error",
+    });
+  });
+
   it("normalizes pickup and cancellation without adding client metadata", async () => {
     const finalize = jest.fn().mockResolvedValue({});
     const service = new VisitService({

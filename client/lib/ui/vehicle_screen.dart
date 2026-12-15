@@ -1,18 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../ui_service/vehicle_controller.dart';
+import '../ui_service/tenant_administration_controller.dart';
 import 'shell.dart';
 import 'business_copy.dart';
+import 'amendment_form.dart';
 
 class VehicleScreen extends StatefulWidget {
   const VehicleScreen({
     super.key,
     required this.controller,
+    this.administration,
     this.onChangeLocation,
     this.onSignOut,
     this.historyAction,
   });
   final VehicleController controller;
+  final TenantAdministrationController? administration;
   final VoidCallback? onChangeLocation;
   final VoidCallback? onSignOut;
   final Widget Function(String id, String name)? historyAction;
@@ -73,7 +77,7 @@ class _VehicleScreenState extends State<VehicleScreen> {
     super.dispose();
   }
 
-  void form({bool edit = false}) {
+  void form({bool edit = false, bool amendment = false}) {
     final vehicle = widget.controller.selected;
     widget.controller.clearChoices();
     plate.text = edit ? vehicle?.plate ?? '' : '';
@@ -87,7 +91,7 @@ class _VehicleScreenState extends State<VehicleScreen> {
       status = edit ? vehicle?.status ?? 'active' : 'active';
       chosenCustomerId = null;
       chosenCustomerName = null;
-      page = 'form';
+      page = amendment ? 'amend' : 'form';
     });
   }
 
@@ -107,19 +111,60 @@ class _VehicleScreenState extends State<VehicleScreen> {
       return;
     }
     final success = await widget.controller.save(
-      {
+      masterPayload(),
+      chosenCustomerId ?? '',
+      existing: editing ? widget.controller.selected : null,
+    );
+    if (mounted && success) setState(() => page = 'detail');
+  }
+
+  Map<String, Object?> masterPayload() => {
         'plate': plate.text,
         'plateCountry': country.text,
         'vin': vin.text,
         'make': make.text,
         'model': model.text,
         'status': status,
-      },
-      chosenCustomerId ?? '',
-      existing: editing ? widget.controller.selected : null,
-    );
-    if (mounted && success) setState(() => page = 'detail');
-  }
+      };
+
+  bool canAmend(Vehicle? vehicle) =>
+      vehicle?.delivered == true &&
+      widget.administration?.allows('vehicle.read') == true &&
+      widget.administration?.allows('vehicle.amend_delivered') == true;
+
+  String amendmentTitle() => amendmentCopy(context, 'Amend delivered vehicle',
+      'Teslim edilmiş aracı düzelt', 'Corregir vehículo entregado');
+
+  Widget amendmentForm(Vehicle vehicle) => AmendmentForm(
+        key: ValueKey(vehicle),
+        title: amendmentTitle(),
+        editor:
+            Column(children: masterFields(enabled: !widget.controller.busy)),
+        labels: {
+          'plate': vehicleCopy(context, VehicleCopy.plate),
+          'plateCountry': vehicleCopy(context, VehicleCopy.plateCountry),
+          'vin': vehicleCopy(context, VehicleCopy.vin),
+          'make': vehicleCopy(context, VehicleCopy.make),
+          'model': vehicleCopy(context, VehicleCopy.model),
+          'status': vehicleCopy(context, VehicleCopy.status),
+        },
+        formatValue: (key, value) =>
+            key == 'status' ? businessStatus(context, value) : value,
+        busy: widget.controller.busy,
+        onPreview: () =>
+            widget.controller.previewAmendment(vehicle, masterPayload()),
+        onSubmit: (preview, reason) async {
+          if (!canAmend(vehicle)) return false;
+          final ok = await widget.controller.amend(vehicle, preview, reason);
+          if (mounted &&
+              page == 'amend' &&
+              (ok || !identical(widget.controller.selected, vehicle))) {
+            setState(() => page = 'detail');
+          }
+          return ok;
+        },
+        onBack: () => setState(() => page = 'detail'),
+      );
 
   Future<void> changeCustomer() async {
     final customer = chosenCustomerId;
@@ -227,6 +272,13 @@ class _VehicleScreenState extends State<VehicleScreen> {
             '${vehicleCopy(context, VehicleCopy.status)}: ${businessStatus(context, vehicle.status)}'),
         if (vehicle.delivered == true)
           Text(vehicleCopy(context, VehicleCopy.delivered)),
+        if (canAmend(vehicle))
+          TextButton(
+            onPressed: widget.controller.busy
+                ? null
+                : () => form(edit: true, amendment: true),
+            child: Text(amendmentTitle()),
+          ),
         if (widget.historyAction case final action?)
           action(vehicle.id, vehicle.plate),
         TextButton(
@@ -293,53 +345,63 @@ class _VehicleScreenState extends State<VehicleScreen> {
     );
   }
 
+  List<Widget> masterFields({bool enabled = true}) => [
+        TextField(
+          controller: plate,
+          enabled: enabled,
+          decoration: InputDecoration(
+              labelText: vehicleCopy(context, VehicleCopy.plate)),
+        ),
+        TextField(
+          controller: country,
+          enabled: enabled,
+          decoration: InputDecoration(
+            labelText: vehicleCopy(context, VehicleCopy.plateCountry),
+          ),
+        ),
+        TextField(
+          controller: vin,
+          enabled: enabled,
+          decoration:
+              InputDecoration(labelText: vehicleCopy(context, VehicleCopy.vin)),
+        ),
+        Text(vehicleCopy(context, VehicleCopy.vinWarning)),
+        TextField(
+          controller: make,
+          enabled: enabled,
+          decoration: InputDecoration(
+              labelText: vehicleCopy(context, VehicleCopy.make)),
+        ),
+        TextField(
+          controller: model,
+          enabled: enabled,
+          decoration: InputDecoration(
+              labelText: vehicleCopy(context, VehicleCopy.model)),
+        ),
+        Semantics(
+          label: vehicleCopy(context, VehicleCopy.vehicleStatus),
+          child: DropdownButton<String>(
+            value: status,
+            items: [
+              DropdownMenuItem(
+                  value: 'active',
+                  child: Text(businessStatus(context, 'active'))),
+              DropdownMenuItem(
+                  value: 'inactive',
+                  child: Text(businessStatus(context, 'inactive'))),
+            ],
+            onChanged: enabled
+                ? (value) => setState(() => status = value ?? status)
+                : null,
+          ),
+        ),
+      ];
   Widget vehicleForm() => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(vehicleCopy(
               context, editing ? VehicleCopy.edit : VehicleCopy.newVehicle)),
-          TextField(
-            controller: plate,
-            decoration: InputDecoration(
-                labelText: vehicleCopy(context, VehicleCopy.plate)),
-          ),
-          TextField(
-            controller: country,
-            decoration: InputDecoration(
-              labelText: vehicleCopy(context, VehicleCopy.plateCountry),
-            ),
-          ),
-          TextField(
-            controller: vin,
-            decoration: InputDecoration(
-                labelText: vehicleCopy(context, VehicleCopy.vin)),
-          ),
-          Text(vehicleCopy(context, VehicleCopy.vinWarning)),
-          TextField(
-            controller: make,
-            decoration: InputDecoration(
-                labelText: vehicleCopy(context, VehicleCopy.make)),
-          ),
-          TextField(
-            controller: model,
-            decoration: InputDecoration(
-                labelText: vehicleCopy(context, VehicleCopy.model)),
-          ),
-          Semantics(
-            label: vehicleCopy(context, VehicleCopy.vehicleStatus),
-            child: DropdownButton<String>(
-              value: status,
-              items: [
-                DropdownMenuItem(
-                    value: 'active',
-                    child: Text(businessStatus(context, 'active'))),
-                DropdownMenuItem(
-                    value: 'inactive',
-                    child: Text(businessStatus(context, 'inactive'))),
-              ],
-              onChanged: (value) => setState(() => status = value ?? status),
-            ),
-          ),
+          ...masterFields(),
           TextButton(
             onPressed: widget.controller.busy
                 ? null
@@ -373,7 +435,8 @@ class _VehicleScreenState extends State<VehicleScreen> {
       );
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: widget.controller,
+        listenable:
+            Listenable.merge([widget.controller, widget.administration]),
         builder: (context, _) => Scaffold(
           appBar: AppBar(
             title: Text(vehicleCopy(context, VehicleCopy.vehicles)),
@@ -423,6 +486,10 @@ class _VehicleScreenState extends State<VehicleScreen> {
                               VehicleCopy.customerForbidden,
                             VehicleError.customersUnavailable =>
                               VehicleCopy.customersUnavailable,
+                            VehicleError.invalidAmendment =>
+                              VehicleCopy.invalidAmendment,
+                            VehicleError.unknownAmendmentOutcome =>
+                              VehicleCopy.unknownAmendmentOutcome,
                           }))),
                 if (widget.controller.reloadId != null) ...[
                   Text(vehicleCopy(context, VehicleCopy.reloadWarning)),
@@ -437,6 +504,12 @@ class _VehicleScreenState extends State<VehicleScreen> {
                   list()
                 else if (page == 'detail')
                   detail()
+                else if (page == 'amend')
+                  if (widget.controller.selected case final vehicle?
+                      when canAmend(vehicle))
+                    amendmentForm(vehicle)
+                  else
+                    detail()
                 else
                   vehicleForm(),
               ],

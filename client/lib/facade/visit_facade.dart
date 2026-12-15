@@ -1,4 +1,5 @@
 import '../core/api_contract.dart';
+import '../core/amendment_preview.dart';
 import '../core/visit.dart';
 import 'staff_auth_facade.dart';
 import 'staff_auth_transport.dart';
@@ -81,5 +82,23 @@ class VisitFacade {
             Map<String, Object?>.from(data['destination'] as Map)),
       );
     });
+  }
+
+  Future<AmendmentPreview> previewAmendment(String tenant, String location,
+      String id, Map<String, Object?> body) async {
+    final value = DecimalId(id).value;
+    final data = await _auth.authorized((token) => _transport.sendVisit(
+        'POST', '/api/v1/visits/$value/amend/preview',
+        bearer: token, tenantId: tenant, locationId: location, body: body));
+    return AmendmentPreview.visit(data);
+  }
+
+  Future<Visit> amend(String tenant, String location, String id,
+      Map<String, Object?> body) async {
+    final value = DecimalId(id).value;
+    final data = await _auth.authorizedOnce((token) => _transport.sendVisit(
+        'POST', '/api/v1/visits/$value/amend',
+        bearer: token, tenantId: tenant, locationId: location, body: body));
+    return Visit.detailFromJson(data);
   }
 }

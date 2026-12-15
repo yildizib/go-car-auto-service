@@ -11,7 +11,8 @@ export class VehicleValidationError extends Error {}
 
 function optional(value: unknown): string | null {
   if (value === undefined || value === null) return null;
-  if (typeof value !== "string") throw new VehicleValidationError();
+  if (typeof value !== "string" || value.includes("\0"))
+    throw new VehicleValidationError();
   const trimmed = value.trim();
   return trimmed || null;
 }

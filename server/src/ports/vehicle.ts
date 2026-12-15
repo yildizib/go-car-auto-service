@@ -6,6 +6,12 @@ export type VehicleSelection = {
   location: string;
   request: string;
 };
+export type VehicleAmendmentPreview = {
+  id: string;
+  version: string;
+  currentVehicle: Required<VehicleInput>;
+  proposedVehicle: Required<VehicleInput>;
+};
 
 export interface VehiclesPort {
   list(
@@ -31,5 +37,18 @@ export interface VehiclesPort {
     id: string,
     version: string,
     customerId: string,
+  ): Promise<unknown>;
+  previewAmendDelivered(
+    s: VehicleSelection,
+    id: string,
+    version: string,
+    input: Required<VehicleInput>,
+  ): Promise<VehicleAmendmentPreview>;
+  amendDelivered(
+    s: VehicleSelection,
+    id: string,
+    version: string,
+    input: Required<VehicleInput>,
+    reason: string,
   ): Promise<unknown>;
 }

@@ -9,6 +9,7 @@ import 'visit_timeline_widget.dart';
 import 'visit_transfer_form.dart';
 import 'audit_copy.dart';
 import 'maintenance_panel.dart';
+import 'amendment_form.dart';
 
 class VisitScreen extends StatefulWidget {
   const VisitScreen(
@@ -38,6 +39,7 @@ class _VisitScreenState extends State<VisitScreen> {
   final lifecycleSummary = TextEditingController(),
       pickupName = TextEditingController(),
       pendingReason = TextEditingController();
+  final amendmentSummary = TextEditingController();
   VisitLifecycle? lifecycle;
   Visit? lifecycleVisit;
   Map<String, String>? reviewedLifecycle;
@@ -78,6 +80,7 @@ class _VisitScreenState extends State<VisitScreen> {
     revision = widget.controller.revision;
     pendingInitial = false;
     clearLifecycle();
+    amendmentSummary.clear();
     for (final field in [start, end, locationId, complaint, odometer, reason]) {
       field.clear();
     }
@@ -113,6 +116,10 @@ class _VisitScreenState extends State<VisitScreen> {
     if (page == 'transfer' && !canTransfer(widget.controller.selected)) {
       page = 'detail';
     }
+    if (page == 'amend' && !canAmend(widget.controller.selected)) {
+      amendmentSummary.clear();
+      page = 'detail';
+    }
     if (!allows('visit.read') || !allows('visit.update_open')) {
       complaint.clear();
       odometer.clear();
@@ -137,6 +144,7 @@ class _VisitScreenState extends State<VisitScreen> {
       lifecycleSummary,
       pickupName,
       pendingReason,
+      amendmentSummary,
     ]) {
       field.dispose();
     }
@@ -152,6 +160,38 @@ class _VisitScreenState extends State<VisitScreen> {
   bool canFinalize(VisitLifecycle action) =>
       allows('visit.read') &&
       widget.administration?.allows('visit.${action.name}') == true;
+  bool canAmend(Visit? visit) =>
+      visit?.status == 'closed' &&
+      visit?.locationId == widget.controller.activeLocationId &&
+      allows('visit.read') &&
+      widget.administration?.allows('visit.amend_closed') == true;
+
+  Widget amendmentForm(Visit visit) => AmendmentForm(
+        key: ValueKey(visit),
+        title: amendmentCopy(context, 'Amend closed visit',
+            'Kapalı kaydı düzelt', 'Corregir visita cerrada'),
+        editor: TextField(
+          controller: amendmentSummary,
+          enabled: !widget.controller.busy,
+          maxLines: 3,
+          decoration: InputDecoration(labelText: label(VisitCopy.result)),
+        ),
+        labels: {'resultSummary': label(VisitCopy.result)},
+        busy: widget.controller.busy,
+        onPreview: () =>
+            widget.controller.previewAmendment(visit, amendmentSummary.text),
+        onSubmit: (preview, reason) async {
+          if (!canAmend(visit)) return false;
+          final ok = await widget.controller.amend(visit, preview, reason);
+          if (mounted &&
+              page == 'amend' &&
+              (ok || !identical(widget.controller.selected, visit))) {
+            setState(() => page = 'detail');
+          }
+          return ok;
+        },
+        onBack: () => setState(() => page = 'detail'),
+      );
 
   bool canTransfer(Visit? visit) =>
       visit != null &&
@@ -510,6 +550,17 @@ class _VisitScreenState extends State<VisitScreen> {
               : () => setState(() => page = 'transfer'),
           child: Text(label(VisitCopy.transferVisit)),
         ),
+      if (canAmend(value))
+        TextButton(
+          onPressed: widget.controller.busy
+              ? null
+              : () {
+                  amendmentSummary.text = value.resultSummary ?? '';
+                  setState(() => page = 'amend');
+                },
+          child: Text(amendmentCopy(context, 'Amend closed visit',
+              'Kapalı kaydı düzelt', 'Corregir visita cerrada')),
+        ),
       TextButton(
           onPressed: widget.controller.busy ? null : back,
           child: Text(label(VisitCopy.back))),
@@ -659,6 +710,9 @@ class _VisitScreenState extends State<VisitScreen> {
                                 form()
                               else if (page == 'lifecycle')
                                 lifecycleForm()
+                              else if (c.selected case final visit?
+                                  when page == 'amend' && canAmend(visit))
+                                amendmentForm(visit)
                               else if (c.selected case final visit?
                                   when page == 'transfer')
                                 VisitTransferForm(

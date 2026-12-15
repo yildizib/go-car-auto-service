@@ -128,7 +128,7 @@ describe("vehicle API on PostgreSQL", () => {
     }).compile();
     app = module.createNestApplication();
     configureApp(app);
-    await app.init();
+    await app.listen(0, "127.0.0.1");
   });
   afterAll(async () => {
     if (app) await app.close();
@@ -375,10 +375,7 @@ describe("vehicle API on PostgreSQL", () => {
       .set("X-Tenant-Id", "01")
       .expect(400);
   });
-  it("rejects ordinary changes after a completed pickup", async () => {
-    const customerId = await customer("Delivered");
-    const other = await customer("Replacement");
-    const created = await create(customerId);
+  async function markDelivered(vehicleId: string, customerId: string) {
     const user = (
       await f.owner.query("SELECT app_user_id FROM actor WHERE id=$1", [
         f.a.actor,
@@ -388,17 +385,24 @@ describe("vehicle API on PostgreSQL", () => {
     try {
       const [visit] = await f.owner.query(
         "INSERT INTO service_visit (tenant_id,location_id,customer_id,vehicle_id,customer_name_snapshot,plate_snapshot,odometer_km,complaint,result_summary,status,closed_at,created_at,created_by) VALUES ($1,$2,$3,$4,'Delivered','GB / 12-ABC',1,'Service','Done','closed',now(),now(),$5) RETURNING id",
-        [f.a.id, f.a.otherLocation, customerId, created.body.id, f.system],
+        [f.a.id, f.a.otherLocation, customerId, vehicleId, f.system],
       );
       await f.owner.query(
         "INSERT INTO visit_handover (tenant_id,visit_id,kind,person_name,person_phone,staff_user_id,created_at,created_by) VALUES ($1,$2,'dropoff','Dropoff','123',$3,now(),$4),($1,$2,'pickup','Pickup',NULL,$3,now(),$4)",
         [f.a.id, visit.id, user, f.system],
       );
       await f.owner.commitTransaction();
+      return visit.id as string;
     } catch (error) {
       await f.owner.rollbackTransaction();
       throw error;
     }
+  }
+  it("rejects ordinary changes after a completed pickup", async () => {
+    const customerId = await customer("Delivered");
+    const other = await customer("Replacement");
+    const created = await create(customerId);
+    await markDelivered(created.body.id, customerId);
     await api("patch", `/api/v1/vehicles/${created.body.id}`)
       .send({ version: created.body.version, vehicle })
       .expect(409);
@@ -412,5 +416,149 @@ describe("vehicle API on PostgreSQL", () => {
     expect(result.body.version).toBe(created.body.version);
     expect(result.body.delivered).toBe(true);
     expect(result.body.associations).toHaveLength(1);
+  });
+
+  it("previews and amends delivered master data with version and audit guards", async () => {
+    const customerId = await customer("Amendment");
+    const { body: original } = await create(customerId, { model: "Original" });
+    const path = `/api/v1/vehicles/${original.id}`;
+    const previewPath = `${path}/amend/preview`;
+    const amendPath = `${path}/amend`;
+    const proposal = {
+      version: original.version,
+      vehicle: { ...vehicle, plate: "  GB / 99-XYZ  ", model: "  Corrected " },
+    };
+    const amendment = { ...proposal, reason: "  Correct plate and model  " };
+    await api("post", previewPath).send(proposal).expect(409);
+    await api("post", amendPath).send(amendment).expect(409);
+    const visitId = await markDelivered(original.id, customerId);
+    const { body: delivered } = await api("get", path).expect(200);
+    const auditIds = () =>
+      f.owner.query(
+        "SELECT id FROM audit_event WHERE subject_type='vehicle' AND subject_id=$1 ORDER BY id",
+        [original.id],
+      );
+    const before = await auditIds();
+    expect(before.length).toBeGreaterThan(0);
+    await api("get", path, readerToken).expect(200);
+    for (const [route, body] of [
+      [previewPath, proposal],
+      [amendPath, amendment],
+    ] as const) {
+      await api("post", route, readerToken).send(body).expect(403);
+      await api("post", route, tokenA, f.a.id, f.b.location)
+        .send(body)
+        .expect(403);
+      await api("post", route, tokenB, f.b.id, f.b.location)
+        .send(body)
+        .expect(404);
+      await api("post", route)
+        .send({ ...body, version: "99" })
+        .expect(409);
+      await request(app.getHttpServer()).post(route).send(body).expect(401);
+    }
+    await api("post", amendPath).send(proposal).expect(400);
+    await api("post", amendPath)
+      .send({ ...amendment, reason: " " })
+      .expect(400);
+    await api("post", previewPath)
+      .send({ ...proposal, vehicle: { ...vehicle, model: "Original" } })
+      .expect(400);
+
+    const preview = await api("post", previewPath).send(proposal).expect(200);
+    expect(preview.headers["cache-control"]).toBe("no-store");
+    const fields = {
+      status: "active",
+      vin: null,
+      plateCountry: null,
+      make: null,
+    };
+    expect(preview.body).toEqual({
+      id: original.id,
+      version: original.version,
+      currentVehicle: { ...fields, plate: original.plate, model: "Original" },
+      proposedVehicle: { ...fields, plate: "GB / 99-XYZ", model: "Corrected" },
+    });
+    const previewRequest = preview.headers["x-request-id"];
+    expect(previewRequest).toEqual(expect.any(String));
+    expect(
+      await f.owner.query("SELECT id FROM audit_event WHERE request_id=$1", [
+        previewRequest,
+      ]),
+    ).toEqual([]);
+    expect(await auditIds()).toEqual(before);
+    expect((await api("get", path).expect(200)).body).toEqual(delivered);
+
+    await f.owner.query(`
+      CREATE FUNCTION reject_vehicle_amendment_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'injected vehicle amendment audit failure'; END $$;
+      CREATE TRIGGER reject_vehicle_amendment_audit BEFORE INSERT ON audit_event
+      FOR EACH ROW WHEN (NEW.action = 'vehicle.amend_delivered')
+      EXECUTE FUNCTION reject_vehicle_amendment_audit();
+    `);
+    try {
+      await api("post", amendPath).send(amendment).expect(500);
+    } finally {
+      await f.owner.query(`
+        DROP TRIGGER reject_vehicle_amendment_audit ON audit_event;
+        DROP FUNCTION reject_vehicle_amendment_audit();
+      `);
+    }
+    expect(await auditIds()).toEqual(before);
+    expect((await api("get", path).expect(200)).body).toEqual(delivered);
+
+    const attempts = await Promise.all([
+      api("post", amendPath).send(amendment),
+      api("post", amendPath).send(amendment),
+    ]);
+    expect(attempts.map((attempt) => attempt.status).sort()).toEqual([
+      200, 409,
+    ]);
+    const saved = attempts.find((attempt) => attempt.status === 200)!;
+    expect(saved.body).toEqual({
+      ...preview.body.proposedVehicle,
+      id: original.id,
+      version: (BigInt(original.version) + 1n).toString(),
+    });
+    await api("post", amendPath).send(amendment).expect(409);
+    await api("post", previewPath).send(proposal).expect(409);
+    expect((await api("get", path).expect(200)).body).toEqual({
+      ...delivered,
+      ...saved.body,
+    });
+    const events = await f.owner.query(
+      `SELECT action, subject_type, subject_id, created_by, reason, request_id, before_data, after_data
+       FROM audit_event WHERE request_id=$1`,
+      [saved.headers["x-request-id"]],
+    );
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      action: "vehicle.amend_delivered",
+      subject_type: "vehicle",
+      subject_id: original.id,
+      created_by: f.a.actor,
+      reason: "Correct plate and model",
+      request_id: saved.headers["x-request-id"],
+      before_data: { plate: original.plate, model: "Original" },
+      after_data: { plate: "GB / 99-XYZ", model: "Corrected" },
+    });
+    expect(
+      await f.owner.query(
+        "SELECT plate_snapshot FROM service_visit WHERE id=$1",
+        [visitId],
+      ),
+    ).toEqual([{ plate_snapshot: original.plate }]);
+    const { body: spec } = await request(app.getHttpServer())
+      .get("/api/v1/openapi.json")
+      .expect(200);
+    expect(
+      spec.paths["/api/v1/vehicles/{id}/amend/preview"].post.responses["200"]
+        .content["application/json"].schema.$ref,
+    ).toBe("#/components/schemas/VehicleAmendmentPreviewResponse");
+    expect(
+      spec.paths["/api/v1/vehicles/{id}/amend"].post.requestBody.content[
+        "application/json"
+      ].schema.$ref,
+    ).toBe("#/components/schemas/AmendDeliveredVehicleDto");
   });
 });

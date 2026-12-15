@@ -27,7 +27,7 @@ export class VehicleEntity {
   model!: string | null;
 
   @Column({ name: "status", type: "text" })
-  status!: string;
+  status!: "active" | "inactive";
 
   @Column({ name: "tenant_id", type: "bigint" })
   tenantId!: string;

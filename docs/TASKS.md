@@ -239,7 +239,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-211 — Deliver reasoned locked-record amendments
 
-**Priority:** P1. **Phase:** B. **Mandatory:** V1. **Status:** Planned. **Issue:** [#37](https://github.com/yildizib/go-car-auto-service/issues/37). **Dependencies:** GE-208, GE-210, GE-303. **Flows:** F12. **Details:** [plan](features/ge-211/plan.md), [tasks](features/ge-211/tasks.md), [delivery](features/ge-211/teslim-kaydi.md).
+**Priority:** P1. **Phase:** B. **Mandatory:** V1. **Status:** In progress. **Issue:** [#37](https://github.com/yildizib/go-car-auto-service/issues/37). **Dependencies:** GE-208, GE-210, GE-303. **Flows:** F12. **Details:** [plan](features/ge-211/plan.md), [tasks](features/ge-211/tasks.md), [delivery](features/ge-211/teslim-kaydi.md).
 
 ## Epic C — Templates, media, operations, and record history
 

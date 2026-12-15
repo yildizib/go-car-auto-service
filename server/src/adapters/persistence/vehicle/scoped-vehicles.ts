@@ -30,7 +30,11 @@ export class ScopedVehicles implements VehiclesPort {
   private async write<T>(
     s: VehicleSelection,
     action: string,
-    work: (repo: VehicleRepository) => Promise<T>,
+    work: (
+      repo: VehicleRepository,
+      verifySession: () => Promise<void>,
+    ) => Promise<T>,
+    reason?: string,
   ) {
     try {
       return await withStaffContextWrite(
@@ -41,9 +45,20 @@ export class ScopedVehicles implements VehiclesPort {
         s.location,
         s.request,
         action,
-        (manager) => work(new VehicleRepository(manager, s.location)),
+        (manager, verifySession) =>
+          work(new VehicleRepository(manager, s.location), verifySession),
+        reason,
       );
     } catch (error) {
+      const failure = error as { code?: string; message?: string };
+      if (
+        action === "vehicle.amend_delivered" &&
+        failure?.code === "P0001" &&
+        failure.message === "staff session or selection unavailable"
+      ) {
+        await this.context.resolve(s.token, s.tenant, s.location);
+        throw new VehicleFailure("forbidden", "Selection unavailable");
+      }
       if (
         error instanceof QueryFailedError &&
         (error.driverError as { code?: string; constraint?: string }).code ===
@@ -74,6 +89,31 @@ export class ScopedVehicles implements VehiclesPort {
   ) {
     return this.write(s, "vehicle.update", (repo) =>
       repo.update(id, version, input),
+    );
+  }
+  previewAmendDelivered(
+    s: VehicleSelection,
+    id: string,
+    version: string,
+    input: Required<VehicleInput>,
+  ) {
+    return this.read(s, (repo) =>
+      repo.previewAmendDelivered(id, version, input),
+    );
+  }
+  amendDelivered(
+    s: VehicleSelection,
+    id: string,
+    version: string,
+    input: Required<VehicleInput>,
+    reason: string,
+  ) {
+    return this.write(
+      s,
+      "vehicle.amend_delivered",
+      (repo, verifySession) =>
+        repo.amendDelivered(id, version, input, verifySession),
+      reason,
     );
   }
   associate(

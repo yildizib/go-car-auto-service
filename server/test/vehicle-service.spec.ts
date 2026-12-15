@@ -12,6 +12,8 @@ describe("vehicle service", () => {
     create: jest.fn(),
     update: jest.fn(),
     associate: jest.fn(),
+    previewAmendDelivered: jest.fn(),
+    amendDelivered: jest.fn(),
   };
   const service = new VehicleService(port);
   const selection = {
@@ -47,5 +49,34 @@ describe("vehicle service", () => {
     expect(port.detail).toHaveBeenCalledWith(selection, "4");
     expect(port.associate).toHaveBeenCalledWith(selection, "4", "1", "3");
     expect(new VehicleFailure("conflict").kind).toBe("conflict");
+  });
+  it("normalizes delivered vehicle proposals and validates the submit reason", () => {
+    service.previewAmendDelivered(selection, "4", "1", input);
+    expect(port.previewAmendDelivered).toHaveBeenCalledWith(
+      selection,
+      "4",
+      "1",
+      expect.objectContaining({ plate: "EU 1", vin: null }),
+    );
+    for (const reason of [" ", "x\0y", "a".repeat(5001)]) {
+      expect(() =>
+        service.amendDelivered(selection, "4", "1", input, reason),
+      ).toThrow(VehicleValidationError);
+    }
+    expect(port.amendDelivered).not.toHaveBeenCalled();
+    service.amendDelivered(
+      selection,
+      "4",
+      "1",
+      input,
+      "  Correct transcription  ",
+    );
+    expect(port.amendDelivered).toHaveBeenCalledWith(
+      selection,
+      "4",
+      "1",
+      expect.objectContaining({ plate: "EU 1" }),
+      "Correct transcription",
+    );
   });
 });

@@ -8,7 +8,8 @@ import 'visit_timeline_controller.dart';
 import '../service/visit_media_service.dart';
 import 'operation_media_controller.dart';
 import 'maintenance_panel_controller.dart';
-export '../service/visit_service.dart' show Visit, VisitLifecycle;
+export '../service/visit_service.dart'
+    show AmendmentPreview, Visit, VisitLifecycle;
 
 enum VisitError {
   contextRequired,
@@ -157,9 +158,10 @@ class VisitController extends ChangeNotifier {
       if (generation != _generation) return false;
       final status = e is VisitException ? e.statusCode : 0;
       if (status == 401 || status == 403) _clear();
-      if (mutation &&
-          editId != null &&
-          (status == 409 || status == 404 || status == 0 || status >= 500)) {
+      if (editId != null &&
+          (status == 409 ||
+              status == 404 ||
+              mutation && (status == 0 || status >= 500))) {
         selected = null;
         reloadId = editId;
       }
@@ -359,5 +361,55 @@ class VisitController extends ChangeNotifier {
         items = [];
       }
     }, mutation: true, editId: existing.id);
+  }
+
+  bool _canAmend(Visit visit) =>
+      identical(visit, selected) &&
+      visit.status == 'closed' &&
+      visit.locationId == activeLocationId &&
+      reloadId == null &&
+      !busy;
+
+  Future<AmendmentPreview?> previewAmendment(Visit visit, String result) async {
+    if (!_canAmend(visit)) return null;
+    AmendmentPreview? preview;
+    final ok = await _run((t, l, _) async {
+      final data = await _service.previewAmendment(t, l, visit.id, {
+        'version': visit.version,
+        'resultSummary': result,
+      });
+      if (data.id != visit.id || data.version != visit.version) {
+        throw const FormatException('Mismatched visit amendment preview');
+      }
+      preview = data;
+    }, editId: visit.id);
+    return ok ? preview : null;
+  }
+
+  Future<bool> amend(Visit visit, AmendmentPreview preview, String reason) {
+    if (!_canAmend(visit) ||
+        preview.id != visit.id ||
+        preview.version != visit.version) {
+      return Future.value(false);
+    }
+    return _run((t, l, g) async {
+      final data = await _service.amend(t, l, visit.id, {
+        'version': preview.version,
+        'resultSummary': preview.proposed['resultSummary'],
+        'reason': reason,
+      });
+      if (data.id != visit.id ||
+          data.status != 'closed' ||
+          data.closedAt != visit.closedAt ||
+          data.locationId != visit.locationId ||
+          data.version == visit.version ||
+          data.resultSummary != preview.proposed['resultSummary']) {
+        throw const FormatException('Invalid amended visit');
+      }
+      if (_valid(t, l, g)) {
+        timeline?.clear();
+        selected = data;
+      }
+    }, mutation: true, editId: visit.id);
   }
 }

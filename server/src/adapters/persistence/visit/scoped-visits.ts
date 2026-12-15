@@ -3,6 +3,7 @@ import { VisitFailure } from "../../../application/visit/service";
 import { StaffAuthService } from "../../../application/staff-auth/service";
 import { AppointmentSelection } from "../../../ports/appointment";
 import {
+  VisitAmendment,
   VisitEdit,
   VisitFilter,
   VisitLifecycle,
@@ -90,6 +91,42 @@ export class ScopedVisits implements VisitOperations {
       input.reason,
     );
   }
+  amendClosed(
+    s: AppointmentSelection,
+    id: string,
+    version: string,
+    input: VisitAmendment,
+  ) {
+    return this.writeLifecycle(
+      s,
+      "visit.amend_closed",
+      (repo, verifySession) =>
+        repo.amendClosed(id, version, input.resultSummary, verifySession),
+      input.reason,
+    );
+  }
+  previewAmendClosed(
+    s: AppointmentSelection,
+    id: string,
+    version: string,
+    resultSummary: string,
+  ) {
+    return withStaffContextRead(
+      this.context,
+      this.source,
+      s.token,
+      s.tenant,
+      s.location,
+      s.request,
+      (manager) =>
+        new VisitRepository(manager, s.location).previewAmendClosed(
+          id,
+          version,
+          resultSummary,
+        ),
+    );
+  }
+
   private async writeLifecycle<T>(
     s: AppointmentSelection,
     action: string,

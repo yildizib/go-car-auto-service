@@ -1,4 +1,5 @@
 import { EntityManager } from "typeorm";
+import { PermissionKey } from "../../../domain/permissions/catalog";
 import {
   VisitFailure,
   VisitInvalid,
@@ -177,16 +178,35 @@ export class VisitRepository {
     return this.get(id);
   }
 
-  private async writableVisit(
-    id: string,
-    version: string,
-    permission: "visit.update_open" | "visit.close" | "visit.cancel",
-  ) {
-    const context = await permissionWriteContext(this.manager);
-    await lockTenantAdministration(this.manager, context.tenant);
+  private async requireLocationPermission(permission: PermissionKey) {
     await this.readPermission();
     if (!(await permissionAllowed(this.manager, permission, this.location)))
       throw new VisitFailure("forbidden");
+  }
+
+  private requireCurrentVisit(
+    record: ServiceVisitEntity,
+    version: string,
+    status: "open" | "closed",
+  ) {
+    if (record.locationId !== this.location)
+      throw new VisitFailure("forbidden");
+    if (record.version !== version || record.status !== status)
+      throw new VisitFailure("conflict");
+  }
+
+  private async writableVisit(
+    id: string,
+    version: string,
+    permission:
+      | "visit.update_open"
+      | "visit.close"
+      | "visit.cancel"
+      | "visit.amend_closed",
+  ) {
+    const context = await permissionWriteContext(this.manager);
+    await lockTenantAdministration(this.manager, context.tenant);
+    await this.requireLocationPermission(permission);
     const visits = getVerifiedRepository(this.manager, ServiceVisitEntity);
     const visible = await visits.findOneBy({ id });
     if (!visible) throw new VisitFailure("not_found");
@@ -206,14 +226,12 @@ export class VisitRepository {
       lock: { mode: "pessimistic_write" },
     });
     if (!record) throw new VisitFailure("not_found");
-    if (record.locationId !== this.location)
-      throw new VisitFailure("forbidden");
-    if (
-      record.vehicleId !== vehicle.id ||
-      record.status !== "open" ||
-      record.version !== version
-    )
-      throw new VisitFailure("conflict");
+    this.requireCurrentVisit(
+      record,
+      version,
+      permission === "visit.amend_closed" ? "closed" : "open",
+    );
+    if (record.vehicleId !== vehicle.id) throw new VisitFailure("conflict");
     return { visits, record, context };
   }
 
@@ -234,6 +252,61 @@ export class VisitRepository {
       },
     );
     return this.get(id);
+  }
+  async amendClosed(
+    id: string,
+    version: string,
+    resultSummary: string,
+    verifySession: () => Promise<void>,
+  ) {
+    const { visits, record, context } = await this.writableVisit(
+      id,
+      version,
+      "visit.amend_closed",
+    );
+    if (record.resultSummary === resultSummary) throw new VisitInvalid();
+    await verifySession();
+    await visits.update(
+      { id },
+      {
+        resultSummary,
+        version: (BigInt(record.version) + 1n).toString(),
+        updatedAt: context.eventTime,
+        updatedBy: context.actor,
+      },
+    );
+    return this.get(id);
+  }
+
+  async previewAmendClosed(
+    id: string,
+    version: string,
+    proposedResultSummary: string,
+  ) {
+    await this.requireLocationPermission("visit.amend_closed");
+    const record = await getVerifiedRepository(
+      this.manager,
+      ServiceVisitEntity,
+    ).findOne({
+      where: { id },
+      select: {
+        id: true,
+        locationId: true,
+        version: true,
+        status: true,
+        resultSummary: true,
+      },
+    });
+    if (!record) throw new VisitFailure("not_found");
+    this.requireCurrentVisit(record, version, "closed");
+    if (record.resultSummary === proposedResultSummary)
+      throw new VisitInvalid();
+    return {
+      id: record.id,
+      version: record.version,
+      currentResultSummary: record.resultSummary,
+      proposedResultSummary,
+    };
   }
 
   async finalize(

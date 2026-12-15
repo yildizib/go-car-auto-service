@@ -2,6 +2,7 @@ import { EntityManager, IsNull } from "typeorm";
 import { VehicleFailure } from "../../../application/vehicle/service";
 import {
   VehicleInput,
+  VehicleValidationError,
   normalizeVehicle,
 } from "../../../domain/vehicle/vehicle";
 import { CustomerEntity } from "../orm/customer.entity";
@@ -15,6 +16,11 @@ import {
   permissionAllowed,
   permissionWriteContext,
 } from "../permissions/orm-permission-security";
+
+type VehicleWritePermission =
+  | "vehicle.create"
+  | "vehicle.update_open"
+  | "vehicle.amend_delivered";
 
 export class VehicleRepository {
   constructor(
@@ -31,12 +37,16 @@ export class VehicleRepository {
     if (!(await permissionAllowed(this.manager, "vehicle.read")))
       throw new VehicleFailure("forbidden", "Permission denied");
   }
-  private async writePermission(key: "vehicle.create" | "vehicle.update_open") {
+  private async writePermission(key: VehicleWritePermission) {
     const context = await permissionWriteContext(this.manager);
     await lockTenantAdministration(this.manager, context.tenant);
+    if (key === "vehicle.amend_delivered") await this.readPermission();
+    await this.locationPermission(key);
+    return context;
+  }
+  private async locationPermission(key: VehicleWritePermission) {
     if (!(await permissionAllowed(this.manager, key, this.location)))
       throw new VehicleFailure("forbidden", "Permission denied");
-    return context;
   }
   private async customer(id: string) {
     const customer = await getVerifiedRepository(
@@ -45,7 +55,7 @@ export class VehicleRepository {
     ).findOneBy({ id, deletedAt: IsNull() });
     if (!customer) throw new VehicleFailure("not_found", "Customer not found");
   }
-  private async locked(id: string, version: string) {
+  private async locked(id: string, version: string, delivered = false) {
     // GE-206/209 delivery must lock this vehicle row first, before locking the
     // visit or inserting pickup, and hold that lock through commit. After any
     // lock wait it must recheck visit state and vehicle/customer invariants.
@@ -54,13 +64,22 @@ export class VehicleRepository {
       where: { id, deletedAt: IsNull() },
       lock: { mode: "pessimistic_write" },
     });
+    return this.requireVersionAndDelivery(vehicle, version, delivered);
+  }
+  private async requireVersionAndDelivery(
+    vehicle: VehicleEntity | null,
+    version: string,
+    delivered: boolean,
+  ) {
     if (!vehicle) throw new VehicleFailure("not_found", "Vehicle not found");
     if (vehicle.version !== version)
       throw new VehicleFailure("conflict", "Version conflict");
-    if (await this.isDelivered(id))
+    if ((await this.isDelivered(vehicle.id)) !== delivered)
       throw new VehicleFailure(
         "conflict",
-        "Delivered vehicle requires amendment",
+        delivered
+          ? "Vehicle has not been delivered"
+          : "Delivered vehicle requires amendment",
       );
     return vehicle;
   }
@@ -166,6 +185,44 @@ export class VehicleRepository {
     const value = normalizeVehicle(input);
     const context = await this.writePermission("vehicle.update_open");
     const vehicle = await this.locked(id, version);
+    return this.saveMaster(vehicle, value, context);
+  }
+  async previewAmendDelivered(
+    id: string,
+    version: string,
+    proposedVehicle: Required<VehicleInput>,
+  ) {
+    await this.readPermission();
+    await this.locationPermission("vehicle.amend_delivered");
+    const vehicle = await this.requireVersionAndDelivery(
+      await this.vehicles().findOneBy({ id, deletedAt: IsNull() }),
+      version,
+      true,
+    );
+    return {
+      id: vehicle.id,
+      version: vehicle.version,
+      currentVehicle: requireChangedMaster(vehicle, proposedVehicle),
+      proposedVehicle,
+    };
+  }
+  async amendDelivered(
+    id: string,
+    version: string,
+    value: Required<VehicleInput>,
+    verifySession: () => Promise<void>,
+  ) {
+    const context = await this.writePermission("vehicle.amend_delivered");
+    const vehicle = await this.locked(id, version, true);
+    requireChangedMaster(vehicle, value);
+    await verifySession();
+    return this.saveMaster(vehicle, value, context);
+  }
+  private async saveMaster(
+    vehicle: VehicleEntity,
+    value: Required<VehicleInput>,
+    context: { eventTime: Date; actor: string },
+  ) {
     Object.assign(vehicle, value, {
       normalizedPlate: value.plate.toUpperCase(),
       version: (BigInt(vehicle.version) + 1n).toString(),
@@ -214,12 +271,32 @@ export class VehicleRepository {
 function publicVehicle(vehicle: VehicleEntity) {
   return {
     id: vehicle.id,
+    ...vehicleMaster(vehicle),
+    version: vehicle.version,
+  };
+}
+
+function vehicleMaster(vehicle: VehicleEntity): Required<VehicleInput> {
+  return {
     plate: vehicle.plate,
     plateCountry: vehicle.plateCountry,
     vin: vehicle.vin,
     make: vehicle.make,
     model: vehicle.model,
     status: vehicle.status,
-    version: vehicle.version,
   };
+}
+
+function requireChangedMaster(
+  vehicle: VehicleEntity,
+  proposed: Required<VehicleInput>,
+) {
+  const current = vehicleMaster(vehicle);
+  if (
+    Object.entries(current).every(
+      ([key, value]) => proposed[key as keyof VehicleInput] === value,
+    )
+  )
+    throw new VehicleValidationError();
+  return current;
 }

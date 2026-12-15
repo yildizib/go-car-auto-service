@@ -209,6 +209,8 @@ enum VehicleCopy {
   signOut,
   reloadWarning,
   reloadVehicle,
+  invalidAmendment,
+  unknownAmendmentOutcome,
   requiredFields,
   vehicleStatus,
   contextRequired,
@@ -346,6 +348,16 @@ const _vehicleCopy = <VehicleCopy, (String, String, String)>{
     'Reload vehicle details before making changes.',
     'Değişiklik yapmadan önce araç bilgilerini yeniden yükleyin.',
     'Recargue los datos del vehículo antes de modificarlos.'
+  ),
+  VehicleCopy.invalidAmendment: (
+    'Check the changed vehicle values and amendment reason.',
+    'Değiştirilen araç bilgilerini ve düzeltme gerekçesini kontrol edin.',
+    'Revisa los datos del vehículo y el motivo del cambio.'
+  ),
+  VehicleCopy.unknownAmendmentOutcome: (
+    'Amendment result could not be confirmed. Reload before retrying.',
+    'Düzeltme sonucu doğrulanamadı. Tekrar denemeden önce kaydı yenileyin.',
+    'No se pudo confirmar el cambio. Recarga antes de reintentar.'
   ),
   VehicleCopy.reloadVehicle: (
     'Reload vehicle',
