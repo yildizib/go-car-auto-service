@@ -173,9 +173,14 @@ void main() {
     const start = '2026-01-01T00:00:00Z';
     await timeline.list('8', start: start);
     final content = FreeOperationContent.validate('Repair', 'Note')!;
+    panel.newOperation(free: true);
     await panel.operation.createFree(content);
     expect(recorder.filters, [(start, null)]);
     service.failCreate = false;
+    await panel.operation.createFree(content);
+    expect(service.creates, 1);
+    await panel.refreshAfterFreeCreate();
+    panel.newOperation(free: true);
     await panel.operation.createFree(content);
     expect(recorder.filters, [(start, null), (start, null)]);
     timeline.clear();
@@ -197,7 +202,7 @@ void main() {
   });
 
   testWidgets(
-      'mobile creation reviews trimmed content, preserves retry, and shows detail',
+      'mobile creation reviews content and checks the list after an uncertain save',
       (tester) async {
     final service = FreeService()..failCreate = true;
     await tester.pumpWidget(panel(service, width: 340));
@@ -228,8 +233,15 @@ void main() {
     expect(find.text('Unable to save or load'), findsOneWidget);
     expect(find.text('Adjusted latch'), findsOneWidget);
     service.failCreate = false;
-    await tap('Save operation');
-    expect(service.creates, 2);
+    final save = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Save operation'));
+    expect(save.onPressed, isNull);
+    // The server may have saved the operation before the response was lost.
+    service.free = freeDetail(note: 'Adjusted latch');
+    await tap('Refresh operation list');
+    expect(service.creates, 1);
+    expect(find.text('Cabin repair'), findsOneWidget);
+    await tap('Cabin repair');
     expect(find.text('Cabin repair'), findsNWidgets(2));
     expect(find.textContaining('Created by #7 ·'), findsOneWidget);
     expect(find.textContaining('Last updated by'), findsNothing);

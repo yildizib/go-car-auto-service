@@ -66,11 +66,16 @@ class _MaintenancePanelState extends State<MaintenancePanel> {
                       overflow: TextOverflow.ellipsis,
                     )
                   : Text(operation.note ?? ''),
-              onTap: c.loading || c.operation.busy
+              onTap: c.loading || c.operation.busy || c.freeCreateNeedsRefresh
                   ? null
                   : () => c.selectOperation(operation),
             ),
-          if (widget.writable && !c.denied)
+          if (c.freeCreateNeedsRefresh && !c.denied)
+            TextButton(
+              onPressed: c.loading ? null : c.refreshAfterFreeCreate,
+              child: Text(text(MaintenanceCopy.checkOperationList)),
+            ),
+          if (widget.writable && !c.denied && !c.freeCreateNeedsRefresh)
             Wrap(children: [
               if (widget.canCreate && c.choiceError != 403)
                 TextButton(

@@ -22,6 +22,10 @@ class MaintenancePanelController extends ChangeNotifier {
   final VoidCallback? onFreeSaved;
   bool showFree = false;
   late MaintenanceOperationController operation;
+  bool get freeCreateNeedsRefresh =>
+      showFree &&
+      operation.selectedOperationId == null &&
+      operation.reloadRequired;
   List<MaintenanceOperation> operations = [];
   final List<MaintenanceChoice> choices = [];
   bool loading = false,
@@ -68,7 +72,16 @@ class MaintenancePanelController extends ChangeNotifier {
   }
 
   void newOperation({bool free = false}) {
-    if (operation.busy || denied || !(free ? canCreateFree : canCreate)) return;
+    if (operation.busy ||
+        denied ||
+        freeCreateNeedsRefresh ||
+        !(free ? canCreateFree : canCreate)) {
+      return;
+    }
+    _replaceOperation(free: free);
+  }
+
+  void _replaceOperation({required bool free}) {
     operation.removeListener(_changed);
     operation.dispose();
     showFree = free;
@@ -77,9 +90,21 @@ class MaintenancePanelController extends ChangeNotifier {
   }
 
   Future<void> selectOperation(MaintenanceOperation selected) async {
-    if (operation.busy || denied || _disposed) return;
+    if (operation.busy || denied || _disposed || freeCreateNeedsRefresh) return;
     showFree = selected.isFree;
     await operation.load(selected.id, kind: selected.kind);
+  }
+
+  Future<void> refreshAfterFreeCreate() async {
+    if (loading || !freeCreateNeedsRefresh) return;
+    await loadOperations();
+    if (!_disposed &&
+        !denied &&
+        !loading &&
+        error == null &&
+        freeCreateNeedsRefresh) {
+      _replaceOperation(free: false);
+    }
   }
 
   Future<void> loadOperations() async {

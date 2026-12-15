@@ -189,14 +189,19 @@ class MaintenanceOperationController extends ChangeNotifier {
         }
       } else {
         error = e.statusCode;
+        if (kind == 'free' && (e.statusCode == 0 || e.statusCode >= 500)) {
+          reloadRequired = true;
+        }
         if (e.statusCode == 401 || e.statusCode == 403) detail = null;
       }
     } on StaffNetworkException {
       if (_disposed || generation != _generation) return;
       error = 0;
+      if (kind == 'free') reloadRequired = true;
     } on StaffProtocolException {
       if (_disposed || generation != _generation) return;
       error = 0;
+      if (kind == 'free') reloadRequired = true;
     } on FormatException {
       if (_disposed || generation != _generation) return;
       detail = null;

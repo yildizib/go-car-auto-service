@@ -25,6 +25,8 @@ enum MaintenanceCopy {
   reloaded,
   reloadFailed,
   saveFailed,
+  checkOperationList,
+  verifyFreeSave,
   reload,
   published,
   suggested,
@@ -125,6 +127,16 @@ const _copy = <MaintenanceCopy, (String, String, String)>{
     'This record changed. Reload failed.',
     'Kayıt değişti. Yeniden yüklenemedi.',
     'El registro cambió. Falló la recarga.'
+  ),
+  MaintenanceCopy.checkOperationList: (
+    'Refresh operation list',
+    'İşlem listesini yenile',
+    'Actualizar lista de operaciones'
+  ),
+  MaintenanceCopy.verifyFreeSave: (
+    'Save could not be confirmed. Check the operation before trying again.',
+    'Kayıt doğrulanamadı. Yeniden denemeden önce işlemi kontrol edin.',
+    'No se pudo confirmar el guardado. Comprueba la operación antes de volver a intentarlo.'
   ),
   MaintenanceCopy.saveFailed: (
     'Unable to save or load',

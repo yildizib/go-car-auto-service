@@ -112,6 +112,8 @@ class _FreeOperationWidgetState extends State<FreeOperationWidget> {
         Text(text(controller.reloadRequired
             ? MaintenanceCopy.reloadFailed
             : MaintenanceCopy.reloaded)),
+      if (controller.reloadRequired && !controller.stale)
+        Text(text(MaintenanceCopy.verifyFreeSave)),
       if (error != null)
         Text(error == 0
             ? text(MaintenanceCopy.saveFailed)
