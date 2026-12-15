@@ -1358,7 +1358,7 @@ describe("appointment API on restricted PostgreSQL", () => {
       .expect(400);
   });
   it("keeps appointment lifecycle timestamps in server UTC with a skewed client clock", async () => {
-    const [before] = await f.owner.query("SELECT clock_timestamp() AS time");
+    const before = Date.now();
     const created = await api("post", "/api/v1/appointments")
       .set("Date", new Date("2000-01-01T00:00:00Z").toUTCString())
       .send({ appointment })
@@ -1371,9 +1371,9 @@ describe("appointment API on restricted PostgreSQL", () => {
         appointment: { ...appointment, reason: "Clock regression" },
       })
       .expect(200);
+    const after = Date.now();
     const [stored] = await f.owner.query(
-      `SELECT clock_timestamp() AS time,
-              to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt",
+      `SELECT to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt",
               to_char(updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updatedAt"
          FROM appointment WHERE id=$1`,
       [created.body.id],
@@ -1383,15 +1383,11 @@ describe("appointment API on restricted PostgreSQL", () => {
     expect(created.body.createdAt).toBe(stored.createdAt);
     expect(updated.body.createdAt).toBe(stored.createdAt);
     expect(updated.body.updatedAt).toBe(stored.updatedAt);
-    expect(Date.parse(stored.createdAt)).toBeGreaterThanOrEqual(
-      before.time.getTime(),
-    );
+    expect(Date.parse(stored.createdAt)).toBeGreaterThanOrEqual(before);
     expect(Date.parse(stored.updatedAt)).toBeGreaterThanOrEqual(
       Date.parse(stored.createdAt),
     );
-    expect(Date.parse(stored.updatedAt)).toBeLessThanOrEqual(
-      stored.time.getTime(),
-    );
+    expect(Date.parse(stored.updatedAt)).toBeLessThanOrEqual(after);
   });
 
   async function createIntakeVisit(plate: string) {

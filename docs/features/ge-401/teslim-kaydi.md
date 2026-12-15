@@ -44,4 +44,6 @@ The overlay changes no executable production lines, so changed-line coverage has
 
 ### Delivery gates
 
+The first fixed candidate (`bf326e6c84b22e034c5e380b9f18f3ae22642bfb`) passed client and documentation CI, but server CI reported 330/332 integration tests. The appointment test compared process timestamps to the PostgreSQL container clock and failed on a 2 ms skew. The session-expiry test waited only for the database clock; the response was `403` instead of `401`. The correction measures appointment bounds on the server process clock and releases the blocked write only after expiry on both clocks. The expected `401` and unchanged rows/audit assertions are retained. Both affected PostgreSQL suites passed twice (26/26 each); the corrected candidate requires its own clean-checkout server validation.
+
 Before PR: record full head and fetched base SHAs, independent Reviewer and Tester evidence, applicable local CI executor commands/results, QA evidence assessment and PO acceptance. Failed or missing applicable gates block the PR; revalidate if head or base changes. See [Workflow](../../WORKFLOW.md).

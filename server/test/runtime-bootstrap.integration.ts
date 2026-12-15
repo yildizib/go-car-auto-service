@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { NestFactory } from "@nestjs/core";
 import { DataSource, Repository } from "typeorm";
 import request from "supertest";
@@ -780,9 +781,12 @@ describe("scoped ORM runtime bootstrap", () => {
         [fixture.a.id, operation.body.operation.id, item.id],
       );
       for (const expiry of ["access_expires_at", "expires_at"] as const) {
-        await fixture.owner.query(
-          `UPDATE auth_session SET ${expiry}=clock_timestamp()+interval '5 seconds' WHERE access_token_hash=$1`,
-          [tokenHash(session.body.accessToken)],
+        const [{ deadline }] = await fixture.owner.query(
+          `WITH updated AS (
+             UPDATE auth_session SET ${expiry}=GREATEST(date_trunc('milliseconds',clock_timestamp()),$2::timestamptz)+interval '5 seconds'
+             WHERE access_token_hash=$1 RETURNING ${expiry} AS deadline
+           ) SELECT deadline FROM updated`,
+          [tokenHash(session.body.accessToken), new Date()],
         );
         await fixture.owner.startTransaction();
         let pending: Promise<request.Response> | undefined;
@@ -809,7 +813,9 @@ describe("scoped ORM runtime bootstrap", () => {
           for (let attempt = 0; attempt < 80 && !waiting; attempt++) {
             await fixture.owner.query("SELECT pg_stat_clear_snapshot()");
             const [state] = await fixture.owner.query(
-              "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE $1 AND pid<>pg_backend_pid()) AS waiting",
+              `SELECT EXISTS(SELECT 1 FROM pg_stat_activity
+               WHERE wait_event_type='Lock' AND query LIKE $1
+                 AND pg_backend_pid()=ANY(pg_blocking_pids(pid))) AS waiting`,
               [
                 expiry === "access_expires_at"
                   ? "%pg_advisory_xact_lock%"
@@ -820,10 +826,13 @@ describe("scoped ORM runtime bootstrap", () => {
             if (!waiting) await fixture.owner.query("SELECT pg_sleep(0.05)");
           }
           expect(waiting).toBe(true);
-          await fixture.owner.query(
-            `SELECT pg_sleep(GREATEST(0,extract(epoch FROM (${expiry}-clock_timestamp())))+0.05) FROM auth_session WHERE access_token_hash=$1`,
-            [tokenHash(session.body.accessToken)],
-          );
+          await fixture.owner.query("SELECT pg_sleep_until($1::timestamptz)", [
+            deadline,
+          ]);
+          // SQL rejects the write; the application clock classifies it as expired.
+          while (Date.now() < deadline.getTime()) {
+            await delay(deadline.getTime() - Date.now());
+          }
         } finally {
           await fixture.owner.rollbackTransaction();
         }
