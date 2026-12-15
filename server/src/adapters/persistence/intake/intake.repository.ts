@@ -3,7 +3,11 @@ import { IntakeFailure } from "../../../application/intake/service";
 import { StaffAuthService } from "../../../application/staff-auth/service";
 import { StaffContextService } from "../../../application/staff-context/service";
 import { AppointmentSelection } from "../../../ports/appointment";
-import { IntakeInput, IntakePort } from "../../../ports/intake";
+import {
+  IntakeCaptureInput,
+  IntakeInput,
+  IntakePort,
+} from "../../../ports/intake";
 import { AppointmentEntity } from "../orm/appointment.entity";
 import { CustomerEntity } from "../orm/customer.entity";
 import { ServiceVisitEntity } from "../orm/service-visit.entity";
@@ -11,6 +15,10 @@ import { VehicleCustomerEntity } from "../orm/vehicle-customer.entity";
 import { VehicleEntity } from "../orm/vehicle.entity";
 import { VisitHandoverEntity } from "../orm/visit-handover.entity";
 import { TenantMembershipEntity } from "../orm/tenant-membership.entity";
+import {
+  IntakeCaptureEntity,
+  VisitMediaEntity,
+} from "../orm/work-media.entity";
 import { ScopedDataSource } from "../orm/runtime-sources";
 import { getVerifiedRepository } from "../orm/tenant-scope";
 import {
@@ -66,6 +74,113 @@ export class ScopedIntake implements IntakePort {
     private readonly auth: StaffAuthService,
     private readonly source: ScopedDataSource<"tenant">,
   ) {}
+  confirmCapture(
+    s: AppointmentSelection,
+    visitId: string,
+    input: Required<IntakeCaptureInput>,
+  ) {
+    return withStaffContextWrite(
+      this.context,
+      this.source,
+      s.token,
+      s.tenant,
+      s.location,
+      s.request,
+      "intake.capture.confirm",
+      async (manager, verifySession) => {
+        const context = await permissionWriteContext(manager);
+        await lockTenantAdministration(manager, context.tenant);
+        if (
+          !(await permissionAllowed(manager, "visit.read")) ||
+          !(await permissionAllowed(manager, "visit.create", s.location)) ||
+          !(await permissionAllowed(manager, "vehicle.read"))
+        )
+          throw new IntakeFailure("forbidden");
+        const visit = await getVerifiedRepository(
+          manager,
+          ServiceVisitEntity,
+        ).findOne({
+          where: { tenantId: context.tenant, id: visitId },
+          lock: { mode: "pessimistic_write" },
+        });
+        if (!visit) throw new IntakeFailure("not_found");
+        if (visit.locationId !== s.location)
+          throw new IntakeFailure("forbidden");
+        const captures = getVerifiedRepository(manager, IntakeCaptureEntity);
+        const stored = await captures.findOne({
+          where: {
+            tenantId: context.tenant,
+            visitId,
+            fieldName: input.fieldName,
+          },
+          order: { id: "ASC" },
+        });
+        if (stored) {
+          if (
+            stored.createdBy !== context.actor ||
+            stored.decision !== input.decision ||
+            stored.confirmedValue !== input.confirmedValue ||
+            stored.ocrCandidate !== input.ocrCandidate ||
+            stored.assetId !== input.assetId
+          )
+            throw new IntakeFailure("conflict");
+          await verifySession();
+          return this.captureResponse(stored);
+        }
+        if (visit.status !== "open") throw new IntakeFailure("conflict");
+        const vehicle =
+          input.fieldName === "vin"
+            ? await getVerifiedRepository(manager, VehicleEntity).findOneBy({
+                tenantId: context.tenant,
+                id: visit.vehicleId,
+                deletedAt: IsNull(),
+              })
+            : null;
+        const actual = {
+          plate: visit.plateSnapshot,
+          vin: vehicle?.vin,
+          odometer: visit.odometerKm?.toString(),
+        }[input.fieldName];
+        if (actual !== input.confirmedValue)
+          throw new IntakeFailure("conflict");
+        if (
+          input.assetId !== null &&
+          !(await getVerifiedRepository(manager, VisitMediaEntity).existsBy({
+            tenantId: context.tenant,
+            visitId,
+            assetId: input.assetId,
+            purpose: "intake",
+            deletedAt: IsNull(),
+          }))
+        )
+          throw new IntakeFailure("not_found");
+        await verifySession();
+        const row = await captures.save(
+          captures.create({
+            ...input,
+            tenantId: context.tenant,
+            visitId,
+            createdAt: context.eventTime,
+            createdBy: context.actor,
+          }),
+        );
+        return this.captureResponse(row);
+      },
+    );
+  }
+  private captureResponse(row: IntakeCaptureEntity) {
+    return {
+      id: row.id,
+      visitId: row.visitId,
+      fieldName: row.fieldName as IntakeCaptureInput["fieldName"],
+      decision: row.decision as IntakeCaptureInput["decision"],
+      confirmedValue: row.confirmedValue,
+      ocrCandidate: row.ocrCandidate,
+      assetId: row.assetId,
+      createdAt: row.createdAt.toISOString(),
+      createdBy: row.createdBy,
+    };
+  }
   preview(s: AppointmentSelection, id: string) {
     return withStaffContextRead(
       this.context,
@@ -127,6 +242,7 @@ export class ScopedIntake implements IntakePort {
           vehicleId: vehicle.id,
           customerName: customerName(customer),
           plate: vehicle.plate,
+          vin: vehicle.vin,
           locationId: s.location,
         };
       },

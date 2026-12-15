@@ -22,6 +22,7 @@ describe("intake validation", () => {
     preview: jest.fn(),
     walkInPreview: jest.fn(),
     create: jest.fn(),
+    confirmCapture: jest.fn(),
   };
   const service = new IntakeService(port);
   beforeEach(() => jest.clearAllMocks());
@@ -60,5 +61,37 @@ describe("intake validation", () => {
     );
     service.walkInPreview(selection, "1", "2");
     expect(port.walkInPreview).toHaveBeenCalledWith(selection, "1", "2");
+  });
+  it("forwards only an explicit, normalized capture decision", () => {
+    service.confirmCapture(selection, "3", {
+      fieldName: "plate",
+      decision: "corrected",
+      assetId: "4",
+      ocrCandidate: " AB-183-CD ",
+      confirmedValue: " AB-123-CD ",
+    });
+    expect(port.confirmCapture).toHaveBeenCalledWith(selection, "3", {
+      fieldName: "plate",
+      decision: "corrected",
+      assetId: "4",
+      ocrCandidate: "AB-183-CD",
+      confirmedValue: "AB-123-CD",
+    });
+    expect(() =>
+      service.confirmCapture(selection, "3", {
+        fieldName: "odometer",
+        decision: "manual",
+        confirmedValue: "2147483648",
+      }),
+    ).toThrow(IntakeInvalid);
+    expect(() =>
+      service.confirmCapture(selection, "3", {
+        fieldName: "plate",
+        decision: "confirmed",
+        confirmedValue: "AB-123-CD",
+        ocrCandidate: "AB-123-CD",
+      }),
+    ).toThrow(IntakeInvalid);
+    expect(port.confirmCapture).toHaveBeenCalledTimes(1);
   });
 });

@@ -541,6 +541,7 @@ describe("scoped ORM runtime bootstrap", () => {
             vehicleId,
             customerName: "Boot Strap",
             plate: "BOOT",
+            vin: null,
             locationId: fixture.a.location,
           }),
         );

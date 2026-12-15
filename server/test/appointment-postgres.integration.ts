@@ -263,6 +263,7 @@ describe("appointment API on restricted PostgreSQL", () => {
           vehicleId: vehicle,
           customerName: "Test Person",
           plate: "ABC",
+          vin: null,
           locationId: f.a.location,
         });
         expect(headers["cache-control"]).toBe("no-store");
@@ -1290,6 +1291,118 @@ describe("appointment API on restricted PostgreSQL", () => {
         .expect(201)
     ).body;
   }
+
+  it("confirms capture provenance once and requires the same intake value and source image", async () => {
+    const target = await createIntakeVisit("AB-123-CD");
+    const unrelated = await createIntakeVisit("GE204OTHER");
+    const path = `/api/v1/intake/${target.id}/captures`;
+    const rows = () =>
+      f.owner.query("SELECT id FROM intake_capture WHERE visit_id=$1", [
+        target.id,
+      ]);
+    const image = (visitId: string) =>
+      f.owner.manager.transaction(async (manager) => {
+        await manager.query(
+          "SELECT set_config('app.actor_id',$1,true),set_config('app.tenant_id',$2,true),set_config('app.request_id',$3,true),set_config('app.event_time',$4,true),set_config('app.action','fixture',true)",
+          [f.system, f.a.id, randomUUID(), new Date().toISOString()],
+        );
+        const [asset] = await manager.query(
+          `INSERT INTO media_asset (tenant_id,storage_key,mime_type,size_bytes,sha256,status,created_at,created_by)
+         VALUES ($1,$2,'image/png',1,$3,'active',now(),$4) RETURNING id`,
+          [f.a.id, randomUUID(), "a".repeat(64), f.system],
+        );
+        await manager.query(
+          `INSERT INTO visit_media (tenant_id,visit_id,asset_id,purpose,created_at,created_by)
+         VALUES ($1,$2,$3,'intake',now(),$4)`,
+          [f.a.id, visitId, asset.id, f.system],
+        );
+        return asset.id as string;
+      });
+    const assetId = await image(target.id);
+    const wrongAssetId = await image(unrelated.id);
+    expect(await rows()).toEqual([]);
+    const plate = {
+      fieldName: "plate",
+      decision: "corrected",
+      ocrCandidate: "AB-183-CD",
+      confirmedValue: "AB-123-CD",
+      assetId,
+    };
+    await request(app.getHttpServer()).post(path).send(plate).expect(401);
+    await api("post", path, tokenB, f.b.id, f.b.location)
+      .send(plate)
+      .expect(404);
+    await api("post", path, tokenA, f.a.id, f.a.otherLocation)
+      .send(plate)
+      .expect(404);
+    await api("post", path)
+      .send({ ...plate, assetId: wrongAssetId })
+      .expect(404);
+    await api("post", path)
+      .send({ ...plate, confirmedValue: "XY-123-CD" })
+      .expect(409);
+    await api("post", path)
+      .send({
+        fieldName: "odometer",
+        decision: "manual",
+        confirmedValue: "-1",
+      })
+      .expect(400);
+    await api("post", path)
+      .send({
+        fieldName: "vin",
+        decision: "manual",
+        confirmedValue: "1M8GDM9AXKP042788",
+      })
+      .expect(409);
+    expect(await rows()).toEqual([]);
+    const accepted = await Promise.all(
+      [1, 2].map(() => api("post", path).send(plate).expect(200)),
+    );
+    expect(accepted[1].body).toEqual(accepted[0].body);
+    expect(accepted[0].body).toMatchObject({
+      ...plate,
+      visitId: target.id,
+      createdBy: f.a.actor,
+      createdAt: expect.stringMatching(/Z$/),
+    });
+    expect(await rows()).toEqual([{ id: accepted[0].body.id }]);
+    await api("post", path)
+      .send({ ...plate, ocrCandidate: "AB-143-CD" })
+      .expect(409);
+    const odometer = await api("post", path)
+      .send({
+        fieldName: "odometer",
+        decision: "manual",
+        confirmedValue: "10",
+      })
+      .expect(200);
+    expect(odometer.body).toMatchObject({
+      assetId: null,
+      ocrCandidate: null,
+      confirmedValue: "10",
+    });
+    const events = await f.owner.query(
+      `SELECT action, subject_id, created_by FROM audit_event
+       WHERE visit_id=$1 AND subject_type='intake_capture' ORDER BY id`,
+      [target.id],
+    );
+    expect(events).toEqual(
+      [accepted[0], odometer].map(({ body }) => ({
+        action: "intake.capture.confirm",
+        subject_id: body.id,
+        created_by: f.a.actor,
+      })),
+    );
+    const spec = await request(app.getHttpServer())
+      .get("/api/v1/openapi.json")
+      .expect(200);
+    expect(
+      spec.body.paths["/api/v1/intake/{visitId}/captures"].post.responses[
+        "409"
+      ],
+    ).toBeDefined();
+  });
 
   it("authorizes both transfer locations, rolls back a failed destination, and commits only one successor", async () => {
     const source = await createIntakeVisit("GE209");

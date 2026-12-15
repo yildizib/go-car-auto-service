@@ -21,6 +21,7 @@ class StaffContextController extends ChangeNotifier {
   ContextOption? tenant;
   ContextSelection? selection;
   int _generation = 0;
+  bool _cameraActive = false;
   void reset() {
     _generation++;
     tenant = null;
@@ -110,7 +111,44 @@ class StaffContextController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<T?> duringCamera<T>(Future<T?> Function() capture) async {
+    final current = selection;
+    if (current == null || _cameraActive) return null;
+    final generation = _generation;
+    _cameraActive = true;
+    T? result;
+    try {
+      try {
+        result = await capture();
+      } finally {
+        if (generation == _generation && identical(selection, current)) {
+          try {
+            final verified =
+                await _service.select(current.tenant.id, current.location.id);
+            if (verified.tenant.id != current.tenant.id ||
+                verified.location.id != current.location.id) {
+              throw const ContextException(ContextProblem.forbidden);
+            }
+          } on ContextException catch (error) {
+            if (generation == _generation) {
+              _failure(error);
+              notifyListeners();
+            }
+          }
+        }
+      }
+    } finally {
+      _cameraActive = false;
+    }
+    return generation == _generation && identical(selection, current)
+        ? result
+        : null;
+  }
+
   Future<void> revalidate() async {
+    // The camera activity resumes Flutter before returning its result.
+    // The same selection is checked before that result can reach the form.
+    if (_cameraActive) return;
     final current = selection;
     if (current == null) return;
     final generation = ++_generation;
@@ -128,5 +166,11 @@ class StaffContextController extends ChangeNotifier {
       _failure(e);
     }
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _generation++;
+    super.dispose();
   }
 }

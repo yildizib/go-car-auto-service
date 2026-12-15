@@ -161,6 +161,24 @@ Creation accepts `customerId`, `vehicleId`, nonblank `complaint`, either `odomet
 
 Invalid input returns `400`, permission or selection denial or readable wrong-location conversion returns `403`, unavailable records return `404`, and stale appointments or incompatible current customer/vehicle associations return `409`. Clients do not automatically replay a mutation whose outcome is uncertain. Media/OCR and visit closure belong to their subsequent issues.
 
+### Intake capture confirmation
+
+The walk-in intake preview includes the resolved vehicle's `vin`, or `null` if none is recorded, under its existing vehicle-read permission.
+
+After creating the intake visit and optionally [uploading its private intake image](#visit-intake-media), staff can `POST /api/v1/intake/{visitId}/captures`. This requires `visit.read`, `vehicle.read`, and `visit.create` in the selected location. Image upload also requires the existing `media.add` permission. Capture confirmation does not overwrite visit or vehicle fields; those fields are saved by their existing authorized intake and vehicle APIs.
+
+The request contains `fieldName` (`plate`, `vin`, or `odometer`), a decimal-string `assetId` when a source exists, `confirmedValue`, and `decision`:
+
+| Decision | `ocrCandidate` and source |
+| --- | --- |
+| `manual` | Candidate omitted or null. A same-visit intake image is optional. |
+| `confirmed` | Candidate equals the trimmed confirmed value and requires a same-visit intake image. |
+| `corrected` | Candidate differs from the trimmed confirmed value and requires a same-visit intake image. |
+
+Values and candidates are at most 500 characters. The odometer value is a canonical decimal string for a nonnegative PostgreSQL integer. The confirmed plate must match the visit's saved plate, the VIN its vehicle's saved VIN, and the odometer the visit's saved odometer. An absent VIN or odometer can remain absent. A provided asset must have an active intake link on that visit; no operation or other visit's asset is accepted.
+
+Success returns `200` with the capture `id`, `visitId`, field, decision, candidate, value, source asset, UTC `createdAt` and `createdBy`. A concurrent or later exact replay by the original actor returns the same capture and creates no additional audit event. A new confirmation on a closed or canceled visit, conflicting capture or mismatch with saved data returns `409`. Missing or out-of-scope visits or source links return `404`; invalid input returns `400`. Successful confirmation records one `intake.capture.confirm` event. Responses use `Cache-Control: no-store`.
+
 ## Service visits
 
 The `/api/v1/visits` routes use staff bearer authentication and verified `X-Tenant-Id` and `X-Location-Id` headers. Responses use `Cache-Control: no-store`. `visit.read` permits tenant-wide reading, including visits at locations other than the selected location. Editing additionally requires `visit.update_open` and the visit's actual location as the assigned active location.

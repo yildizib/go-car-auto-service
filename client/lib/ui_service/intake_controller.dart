@@ -1,10 +1,13 @@
 import 'package:flutter/foundation.dart';
 
 import '../service/intake_service.dart';
+import '../service/intake_camera_service.dart';
 import '../service/customer_service.dart';
 import '../service/vehicle_service.dart';
 import 'staff_context_controller.dart';
 import 'visit_media_controller.dart';
+
+export '../service/intake_service.dart' show IntakeCaptureField;
 
 enum IntakeError {
   invalid,
@@ -12,6 +15,7 @@ enum IntakeError {
   sessionExpired,
   forbidden,
   conflict,
+  captureMismatch,
   unknownOutcome,
   unavailable,
 }
@@ -23,6 +27,7 @@ class IntakeController extends ChangeNotifier {
     this._vehicles,
     this._context, {
     this.media,
+    this.camera,
   }) {
     _context.addListener(_changed);
   }
@@ -31,6 +36,16 @@ class IntakeController extends ChangeNotifier {
   final VehicleService _vehicles;
   final StaffContextController _context;
   final VisitMediaController? media;
+  final IntakeCameraService? camera;
+  final _captures = <IntakeCaptureField,
+      ({IntakeCaptureValue value, SelectedImage? image})>{};
+  Iterable<IntakeCaptureField> get capturedFields => _captures.keys;
+  String? capturedValue(IntakeCaptureField field) =>
+      _captures[field]?.value.value;
+  bool get hasPendingCaptures => _captures.isNotEmpty;
+  bool confirmingCaptures = false;
+  bool _canConfirmCapture = false, _canPhotograph = false;
+  bool get canPhotograph => camera != null && _canPhotograph;
   IntakePreview? preview;
   IntakeResolution? resolution;
   List<Customer> customers = [];
@@ -56,6 +71,7 @@ class IntakeController extends ChangeNotifier {
     vehicleId = null;
     _customerName = null;
     _vehiclePlate = null;
+    _captures.clear();
     error = null;
     createdId = null;
     uncertain = false;
@@ -117,6 +133,7 @@ class IntakeController extends ChangeNotifier {
         vehicleId = null;
         _customerName = null;
         _vehiclePlate = null;
+        _captures.clear();
         revision++;
       }
       if (mutation && (status == 0 || status >= 500)) uncertain = true;
@@ -187,6 +204,16 @@ class IntakeController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setCaptureAccess({required bool confirm, required bool photograph}) {
+    _canConfirmCapture = confirm;
+    _canPhotograph = confirm && photograph;
+    if (!_canConfirmCapture) {
+      _captures.clear();
+    } else if (!_canPhotograph) {
+      _captures.removeWhere((_, draft) => draft.image != null);
+    }
+  }
+
   Future<void> findCustomers(String query) async {
     await _run((t, l, g) async {
       final data = await _customers.search(t, l, query);
@@ -231,6 +258,115 @@ class IntakeController extends ChangeNotifier {
     }
   }
 
+  Future<({Uint8List bytes, String? candidate})?> photograph(
+      IntakeCaptureField field) async {
+    final selection = _context.selection;
+    final previousRevision = revision;
+    ({Uint8List bytes, String? candidate})? photo;
+    if (!canPhotograph || busy || createdId != null) return null;
+    await _run((_, __, ___) async {
+      photo = await _context.duringCamera(() => camera!.photograph(field));
+    });
+    return previousRevision == revision &&
+            identical(selection, _context.selection)
+        ? photo
+        : null;
+  }
+
+  bool stageCapture(IntakeCaptureField field, String confirmed,
+      String? candidate, Uint8List bytes) {
+    final gallery = media;
+    if (!canPhotograph ||
+        gallery == null ||
+        createdId != null ||
+        _captures.containsKey(field)) {
+      return false;
+    }
+    try {
+      final image = gallery.add(bytes);
+      _captures[field] = (
+        value: IntakeCaptureValue(field, confirmed.trim(), candidate),
+        image: image,
+      );
+      notifyListeners();
+      return true;
+    } on FormatException {
+      error = IntakeError.invalid;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  void discardCapture(IntakeCaptureField field) {
+    if (createdId != null) return;
+    final image = _captures.remove(field)?.image;
+    if (image != null) media?.remove(image);
+    notifyListeners();
+  }
+
+  bool _capturesMatch(Map<String, Object?> values) {
+    if (camera == null) return true;
+    final actual = _intakeValues(values);
+    for (final entry in _captures.entries) {
+      final image = entry.value.image;
+      if (actual[entry.key] != entry.value.value.value ||
+          (image != null && media?.selected.contains(image) != true)) {
+        error = IntakeError.captureMismatch;
+        notifyListeners();
+        return false;
+      }
+    }
+    return true;
+  }
+
+  Map<IntakeCaptureField, String?> _intakeValues(Map<String, Object?> values) =>
+      {
+        IntakeCaptureField.plate: resolution?.plate,
+        IntakeCaptureField.vin: resolution?.vin,
+        IntakeCaptureField.odometer: values['odometerKm']?.toString(),
+      };
+
+  Future<void> confirmCaptures({bool retryUploads = true}) async {
+    final visit = createdId;
+    final scope = _context.selection;
+    if (visit == null ||
+        scope == null ||
+        !_canConfirmCapture ||
+        confirmingCaptures ||
+        _captures.isEmpty) {
+      return;
+    }
+    confirmingCaptures = true;
+    notifyListeners();
+    try {
+      await _run((tenant, location, generation) async {
+        for (final entry in List.of(_captures.entries)) {
+          final draft = entry.value;
+          if (!_valid(tenant, location, generation) ||
+              !_canConfirmCapture ||
+              !_captures.containsKey(entry.key)) {
+            return;
+          }
+          final image = draft.image;
+          if (image != null && image.uploadedAssetId == null) {
+            if (!retryUploads) throw const IntakeException(0);
+            await media?.upload(visit, image);
+            if (!_valid(tenant, location, generation) || !_canPhotograph) {
+              return;
+            }
+            if (image.uploadedAssetId == null) throw const IntakeException(0);
+          }
+          await _service.confirmCapture(
+              tenant, location, visit, draft.value, image?.uploadedAssetId);
+          if (_valid(tenant, location, generation)) _captures.remove(entry.key);
+        }
+      });
+    } finally {
+      confirmingCaptures = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
   Future<bool> create(Map<String, Object?> values) async {
     if (media?.picking ?? false) return false;
     final p = preview;
@@ -247,6 +383,7 @@ class IntakeController extends ChangeNotifier {
             (!p.canConvert || p.locationId != locationId))) {
       return false;
     }
+    if (!_capturesMatch(values)) return false;
     final created = await _run((t, l, g) async {
       final result = await _service.create(t, l, {
         ...values,
@@ -265,6 +402,19 @@ class IntakeController extends ChangeNotifier {
         throw const FormatException('Created visit mismatch');
       }
       createdId = result.id;
+      if (camera != null && _canConfirmCapture) {
+        for (final entry in _intakeValues(values).entries) {
+          final value = entry.value;
+          if (value != null) {
+            _captures.putIfAbsent(
+                entry.key,
+                () => (
+                      value: IntakeCaptureValue(entry.key, value, null),
+                      image: null,
+                    ));
+          }
+        }
+      }
     }, mutation: true);
     final visit = createdId;
     if (created && visit != null && media != null) {
@@ -272,6 +422,9 @@ class IntakeController extends ChangeNotifier {
         if (createdId != visit) break;
         await media!.upload(visit, image);
       }
+    }
+    if (created && createdId == visit) {
+      await confirmCaptures(retryUploads: false);
     }
     return created;
   }

@@ -51,9 +51,67 @@ enum IntakeCopy {
   conflict,
   unknownOutcome,
   unavailable,
+  capturePlate,
+  captureVin,
+  captureOdometer,
+  captureValue,
+  useCapture,
+  cameraFallback,
+  capturePending,
+  retryCapture,
+  discardCapture,
+  captureMismatch,
+  vinAbsent,
 }
 
 const _copy = <IntakeCopy, (String, String, String)>{
+  IntakeCopy.captureMismatch: (
+    'A scanned value or image no longer matches this intake. Review or discard the capture.',
+    'Taranan değer veya görsel bu kabulle artık eşleşmiyor. Taramayı kontrol edin veya kaldırın.',
+    'Un valor o una imagen escaneados no coinciden con esta recepción. Revisa o descarta la captura.'
+  ),
+  IntakeCopy.vinAbsent: (
+    'No VIN is recorded for this vehicle.',
+    'Bu araç için şasi numarası kayıtlı değil.',
+    'Este vehículo no tiene un VIN registrado.'
+  ),
+  IntakeCopy.capturePlate: ('Scan plate', 'Plakayı tara', 'Escanear matrícula'),
+  IntakeCopy.captureVin: ('Scan VIN', 'Şasi numarasını tara', 'Escanear VIN'),
+  IntakeCopy.captureOdometer: (
+    'Scan odometer',
+    'Kilometreyi tara',
+    'Escanear odómetro'
+  ),
+  IntakeCopy.captureValue: (
+    'Check or correct the value',
+    'Değeri kontrol edin veya düzeltin',
+    'Comprueba o corrige el valor'
+  ),
+  IntakeCopy.useCapture: (
+    'Use this value',
+    'Bu değeri kullan',
+    'Usar este valor'
+  ),
+  IntakeCopy.cameraFallback: (
+    'No value was read. Enter it manually.',
+    'Değer okunamadı. Elle girin.',
+    'No se pudo leer el valor. Escríbelo manualmente.'
+  ),
+  IntakeCopy.capturePending: (
+    'The visit is saved. Capture confirmation is pending.',
+    'Ziyaret kaydedildi. Görsel ve değer onayı bekliyor.',
+    'La visita se guardó. Falta confirmar la captura.'
+  ),
+  IntakeCopy.retryCapture: (
+    'Retry confirmation',
+    'Onayı yeniden dene',
+    'Reintentar confirmación'
+  ),
+  IntakeCopy.discardCapture: (
+    'Discard capture',
+    'Taramayı kaldır',
+    'Descartar captura'
+  ),
   IntakeCopy.title: ('Intake', 'Araç kabul', 'Recepción'),
   IntakeCopy.start: (
     'Start intake',
