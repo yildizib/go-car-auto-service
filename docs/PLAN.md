@@ -77,6 +77,8 @@ Phases B and C overlap. Milestones measure observable outcomes; the phase table 
 | M4 — Release candidate | Integrated acceptance, platform packages, device checks and database-plus-media restore evidence pass. |
 | M5 — Pilot | Complete the authorized one-tenant, one-location pilot and record remaining distribution limits. |
 
+Complete local Docker, Flutter and Android emulator acceptance before the [final environment and physical-device group](TASKS.md#ge-406--final-real-environment-and-physical-device-acceptance). GE-403 and GE-404 may close after local delivery; GE-406 retains the actual-environment evidence required for production readiness.
+
 GE-306 owns the shared service-operation contract used by GE-307. GE-208 needs GE-306 and GE-307; schedule GE-308 first to exercise the final note-or-photo rule at closure. GE-210 needs GE-303 and may start alongside GE-307. GE-401 final acceptance also requires GE-204 and GE-209 evidence without changing its issue-declared dependencies. GE-402 and GE-403 can follow GE-401 in parallel; GE-404 follows all three.
 
 ### Acceptance coverage

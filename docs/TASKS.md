@@ -35,7 +35,7 @@ Use the table for scheduling and the numbered entries below for issue dependenci
 | 7 | GE-402 packages and devices | GE-403 infrastructure and restore | Both follow GE-401 and must pass for M4. |
 | 8 | GE-404 pilot | — | Confirm GE-401 through GE-403 and pilot authorization before M5. |
 
-For one implementer, follow GE-024 → GE-110 → GE-307 → GE-308 → GE-208 → GE-210 → GE-209 → GE-211 → GE-305 → GE-309 → GE-204 → GE-401 → GE-402 → GE-403 → GE-404 → GE-405. GE-308 before GE-208 is a scheduling choice, not a new issue dependency.
+For one implementer, follow GE-024 → GE-110 → GE-307 → GE-308 → GE-208 → GE-210 → GE-209 → GE-211 → GE-305 → GE-309 → GE-204 → GE-401 → GE-402 → local GE-403 → local GE-404 → GE-406 (including GE-405). GE-308 before GE-208 is a scheduling choice, not a new issue dependency.
 
 ## Parallel work plan and merge gates
 
@@ -305,6 +305,10 @@ Android OCR and private intake confirmation passed an emulator smoke test with a
 
 ### GE-405 — Validate vehicle intake on a physical Android device
 **Status:** Planned. **Issue:** [#123](https://github.com/yildizib/go-car-auto-service/issues/123). **Order:** After GE-404. Verify real-camera capture, draft preservation, confirmation/correction, permission denial, and failed-read manual fallback.
+
+### GE-406 — Final real-environment and physical-device acceptance
+
+**Status:** Planned. **Issue:** [#127](https://github.com/yildizib/go-car-auto-service/issues/127). **Beads:** `ge-5nr`. **Order:** After local GE-403 and GE-404. Verify the actual VPS proxy and external media disk, approved off-site backup transfer, retention and recovery-key custody, and physical Android camera acceptance ([GE-405 / #123](https://github.com/yildizib/go-car-auto-service/issues/123)). Local Docker and emulator evidence does not satisfy this group.
 ## Coverage index
 
 | Flow | Primary tasks | Tables or persistent source |
