@@ -94,6 +94,29 @@ describe("platform auth HTTP contract", () => {
       .send({ refreshToken: refresh })
       .expect(401);
   });
+  it("signs out a valid platform session without caching the response", async () => {
+    store.signOut.mockResolvedValueOnce(true);
+    await request(app.getHttpServer())
+      .post("/api/v1/platform/auth/sign-out")
+      .set("Authorization", `Bearer ${access}`)
+      .expect("Cache-Control", "no-store")
+      .expect(200, { status: "ok" });
+  });
+  it.each([
+    { kind: "missing", authorization: undefined },
+    { kind: "malformed", authorization: "Bearer 1" },
+    { kind: "denied", authorization: `Bearer ${access}` },
+  ])(
+    "rejects platform sign-out with a $kind bearer",
+    async ({ authorization }) => {
+      const signOut = request(app.getHttpServer()).post(
+        "/api/v1/platform/auth/sign-out",
+      );
+      if (authorization !== undefined)
+        signOut.set("Authorization", authorization);
+      await signOut.expect(401);
+    },
+  );
   it("documents only platform authentication operations with bearer header", async () => {
     const spec = await request(app.getHttpServer())
       .get("/api/v1/openapi.json")

@@ -164,6 +164,123 @@ describe("customer API on PostgreSQL", () => {
       .set("X-Tenant-Id", tenant)
       .set("X-Location-Id", location);
   }
+  it("lists the expected customers for an authorized staff request", async () => {
+    const matchingCustomer = {
+      kind: "person",
+      firstName: "Grace",
+      lastName: "ListVerification",
+      phone: "700001",
+      email: null,
+      status: "active",
+    };
+    const { body: created } = await api(
+      "post",
+      "/api/v1/customers",
+      tokenA,
+      f.a.id,
+      f.a.location,
+    )
+      .send({ customer: matchingCustomer })
+      .expect(201);
+    await api("post", "/api/v1/customers", tokenB, f.b.id, f.b.location)
+      .send({ customer: { ...matchingCustomer, firstName: "Other" } })
+      .expect(201);
+
+    await api("get", "/api/v1/customers", tokenA, f.a.id, f.a.location)
+      .query({ search: matchingCustomer.lastName })
+      .expect(200, {
+        items: [
+          {
+            id: created.id,
+            version: created.version,
+            ...matchingCustomer,
+            organizationName: null,
+          },
+        ],
+      });
+  });
+  it("returns and persists updated contact details for authorized staff", async () => {
+    const { body: customer } = await api(
+      "post",
+      "/api/v1/customers",
+      tokenA,
+      f.a.id,
+      f.a.location,
+    )
+      .send({
+        customer: { ...person, lastName: "ContactUpdate", phone: "700002" },
+      })
+      .expect(201);
+    const customerPath = `/api/v1/customers/${customer.id}`;
+    const contactsPath = `${customerPath}/contacts`;
+    const originalContact = {
+      fullName: "Original Contact",
+      phone: "700003",
+      isPrimary: true,
+    };
+    const { body: contact } = await api(
+      "post",
+      contactsPath,
+      tokenA,
+      f.a.id,
+      f.a.location,
+    )
+      .send(originalContact)
+      .expect(201);
+    const updated = {
+      fullName: "Updated Contact",
+      phone: "700004",
+      email: "updated@example.test",
+      isPrimary: true,
+    };
+    const expected = {
+      id: contact.id,
+      ...updated,
+      version: (BigInt(contact.version) + 1n).toString(),
+    };
+
+    const contactPath = `${contactsPath}/${contact.id}`;
+    const update = { version: contact.version, contact: updated };
+    await api("patch", contactPath, tokenA, f.a.id, f.a.location)
+      .send(update)
+      .expect(200, expected);
+    await api("get", customerPath, tokenA, f.a.id, f.a.location)
+      .expect(200)
+      .expect(({ body }) => expect(body.contacts).toEqual([expected]));
+
+    const grants = [
+      f.a.id,
+      f.a.customRole,
+      f.system,
+      ["customer.read", "customer.update"],
+    ];
+    await f.owner.query(
+      "UPDATE role_permission SET deleted_at=now(),deleted_by=$3,updated_at=now(),updated_by=$3 WHERE tenant_id=$1 AND role_id=$2 AND permission_key=ANY($4::text[])",
+      grants,
+    );
+    try {
+      await api(
+        "get",
+        "/api/v1/customers/suggestions",
+        readerToken,
+        f.a.id,
+        f.a.location,
+      )
+        .query({ search: "ContactUpdate" })
+        .expect(403);
+      await api("post", contactsPath, readerToken, f.a.id, f.a.location)
+        .send(originalContact)
+        .expect(403);
+      await api("patch", contactPath, readerToken, f.a.id, f.a.location)
+        .send({ ...update, version: expected.version })
+        .expect(403);
+    } finally {
+      await f.owner.query(
+        "UPDATE role_permission SET deleted_at=NULL,deleted_by=NULL,updated_at=now(),updated_by=$3 WHERE tenant_id=$1 AND role_id=$2 AND permission_key=ANY($4::text[])",
+        grants,
+      );
+    }
+  });
   it("creates, searches and reads across assigned locations but isolates tenants", async () => {
     const created = await api(
       "post",

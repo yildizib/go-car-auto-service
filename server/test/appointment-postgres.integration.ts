@@ -229,14 +229,26 @@ describe("appointment API on restricted PostgreSQL", () => {
     const created = await api("post", "/api/v1/appointments")
       .send({ appointment })
       .expect(201);
-    const preview = await api(
-      "get",
-      `/api/v1/intake/appointments/${created.body.id}/preview`,
-    ).expect(200);
+    const intakePreview = `/api/v1/intake/appointments/${created.body.id}/preview`;
+    const preview = await api("get", intakePreview).expect(200);
     expect(preview.body).toMatchObject({
       complaint: "Service",
       canConvert: true,
     });
+    await api("get", intakePreview, readerToken).expect(200);
+    const readerRole = [f.a.id, f.a.customRole, f.system];
+    await f.owner.query(
+      "UPDATE role_permission SET deleted_at=now(),deleted_by=$3,updated_at=now(),updated_by=$3 WHERE tenant_id=$1 AND role_id=$2 AND permission_key='appointment.read'",
+      readerRole,
+    );
+    try {
+      await api("get", intakePreview, readerToken).expect(403);
+    } finally {
+      await f.owner.query(
+        "UPDATE role_permission SET deleted_at=NULL,deleted_by=NULL,updated_at=now(),updated_by=$3 WHERE tenant_id=$1 AND role_id=$2 AND permission_key='appointment.read'",
+        readerRole,
+      );
+    }
     const body = {
       customerId: customer,
       vehicleId: vehicle,
@@ -446,7 +458,8 @@ describe("appointment API on restricted PostgreSQL", () => {
       api("post", "/api/v1/intake").send(body),
     ]);
     expect(results.map((x) => x.status).sort()).toEqual([201, 409]);
-    const visit = results.find((x) => x.status === 201)!.body;
+    const intake = results.find((x) => x.status === 201)!;
+    const visit = intake.body;
     expect(visit).toMatchObject({
       appointmentId: created.body.id,
       customerId: customer,
@@ -461,7 +474,12 @@ describe("appointment API on restricted PostgreSQL", () => {
       customerName: "Test Person",
       plate: "ABC",
       handovers: [
-        { kind: "dropoff", personName: "Person", personPhone: "123" },
+        {
+          kind: "dropoff",
+          personName: "Person",
+          personPhone: "123",
+          createdAt: visit.createdAt,
+        },
       ],
     });
     expect(detail.body.handovers[0]).not.toHaveProperty("nationalId");
@@ -530,7 +548,8 @@ describe("appointment API on restricted PostgreSQL", () => {
     const [metadata] = await f.owner.query(
       `SELECT to_char(v.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created,
         to_char(a.updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated,
-        h.staff_user_id, actor.app_user_id, v.created_by, a.updated_by
+        h.staff_user_id, actor.app_user_id, v.created_by, a.updated_by,
+        h.created_by AS handover_actor, h.created_at = v.created_at AS same_time
        FROM service_visit v JOIN appointment a ON a.id=v.appointment_id
        JOIN visit_handover h ON h.visit_id=v.id
        JOIN actor ON actor.id=v.created_by WHERE v.id=$1`,
@@ -541,6 +560,8 @@ describe("appointment API on restricted PostgreSQL", () => {
     expect(metadata.staff_user_id).toBe(metadata.app_user_id);
     expect(metadata.created_by).toBe(f.a.actor);
     expect(metadata.updated_by).toBe(f.a.actor);
+    expect(metadata.handover_actor).toBe(f.a.actor);
+    expect(metadata.same_time).toBe(true);
     const converted = await api(
       "get",
       `/api/v1/appointments/${created.body.id}`,
@@ -555,10 +576,21 @@ describe("appointment API on restricted PostgreSQL", () => {
       ]),
     ).toHaveLength(1);
     expect(
-      await f.owner.query("SELECT id FROM audit_event WHERE visit_id=$1", [
-        visit.id,
-      ]),
-    ).toHaveLength(3);
+      await f.owner.query(
+        `SELECT subject_type, created_by,
+                to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS time
+         FROM audit_event WHERE request_id=$1 ORDER BY subject_type`,
+        [intake.headers["x-request-id"]],
+      ),
+    ).toEqual(
+      ["appointment", "service_visit", "visit_handover"].map(
+        (subject_type) => ({
+          subject_type,
+          created_by: f.a.actor,
+          time: visit.createdAt,
+        }),
+      ),
+    );
     // A custom edit grant alone must not expose the detail projection.
     await f.owner.query(
       "INSERT INTO role_permission (tenant_id,role_id,permission_key,created_at,created_by) VALUES ($1,$2,'visit.update_open',now(),$3)",
@@ -670,9 +702,31 @@ describe("appointment API on restricted PostgreSQL", () => {
     await api("post", cancelPath, readerToken, f.a.id, f.a.otherLocation)
       .send({ version: canceled.body.version, reason: " " })
       .expect(400);
-    await api("post", cancelPath, readerToken, f.a.id, f.a.otherLocation)
+    const cancellation = await api(
+      "post",
+      cancelPath,
+      readerToken,
+      f.a.id,
+      f.a.otherLocation,
+    )
       .send({ version: canceled.body.version, reason: " Canceled " })
       .expect(200);
+    expect(
+      await f.owner.query(
+        `SELECT v.updated_by, e.created_by, v.updated_at = e.created_at AS same_time,
+                to_char(v.updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS time
+         FROM service_visit v JOIN audit_event e ON e.subject_id=v.id
+         WHERE v.id=$1 AND e.request_id=$2 AND e.subject_type='service_visit'`,
+        [canceled.body.id, cancellation.headers["x-request-id"]],
+      ),
+    ).toEqual([
+      {
+        updated_by: f.a.readerActor,
+        created_by: f.a.readerActor,
+        same_time: true,
+        time: cancellation.body.updatedAt,
+      },
+    ]);
 
     const [chief] = await f.owner.query(
       `INSERT INTO tenant_role (tenant_id,name,status,created_at,created_by)
@@ -707,10 +761,16 @@ describe("appointment API on restricted PostgreSQL", () => {
     expect(attempts.map((response) => response.status).sort()).toEqual([
       200, 409,
     ]);
-    const closed = attempts.find((response) => response.status === 200)!.body;
+    const closureResponse = attempts.find(
+      (response) => response.status === 200,
+    )!;
+    const closed = closureResponse.body;
     expect(closed.pendingItemsReason).toBe("Part on order");
+    expect(closed.updatedAt).toBe(closed.closedAt);
+    expect(closed.handovers[1].createdAt).toBe(closed.closedAt);
     const [pickup] = await f.owner.query(
-      `SELECT h.staff_user_id, h.created_by, h.created_at = v.closed_at AS same_time
+      `SELECT h.staff_user_id, h.created_by, v.updated_by,
+              h.created_at = v.closed_at AND v.updated_at = v.closed_at AS same_time
        FROM visit_handover h JOIN service_visit v ON v.id=h.visit_id
        WHERE h.visit_id=$1 AND h.kind='pickup'`,
       [visit.id],
@@ -718,22 +778,28 @@ describe("appointment API on restricted PostgreSQL", () => {
     expect(pickup).toEqual({
       staff_user_id: operator.user_id,
       created_by: f.a.readerActor,
+      updated_by: f.a.readerActor,
       same_time: true,
     });
     const closureAudit = await f.owner.query(
-      `SELECT subject_type, created_by, request_id FROM audit_event
+      `SELECT subject_type, created_by,
+              to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS time FROM audit_event
        WHERE visit_id=$1 AND request_id=$2 ORDER BY subject_type`,
-      [
-        visit.id,
-        attempts.find((response) => response.status === 200)!.headers[
-          "x-request-id"
-        ],
-      ],
+      [visit.id, closureResponse.headers["x-request-id"]],
     );
-    expect(closureAudit).toMatchObject([
-      { subject_type: "service_visit", created_by: f.a.readerActor },
-      { subject_type: "visit_handover", created_by: f.a.readerActor },
-    ]);
+    expect(closureAudit).toEqual(
+      ["service_visit", "visit_handover"].map((subject_type) => ({
+        subject_type,
+        created_by: f.a.readerActor,
+        time: closed.closedAt,
+      })),
+    );
+    await expect(
+      f.owner.query(
+        "DELETE FROM visit_handover WHERE visit_id=$1 AND kind='pickup'",
+        [visit.id],
+      ),
+    ).rejects.toThrow("handover records are immutable");
     await f.owner.query(
       `UPDATE membership_role SET deleted_at=now(),deleted_by=$1,updated_at=now(),updated_by=$1
        WHERE tenant_id=$2 AND membership_id=$3 AND role_id=$4`,
@@ -748,7 +814,12 @@ describe("appointment API on restricted PostgreSQL", () => {
       resultSummary: "Done",
       handovers: [
         { kind: "dropoff", personName: "Person" },
-        { kind: "pickup", personName: "Collector", personPhone: null },
+        {
+          kind: "pickup",
+          personName: "Collector",
+          personPhone: null,
+          createdAt: closed.closedAt,
+        },
       ],
     });
     expect(historical.body.closedAt).toMatch(/\.\d{6}Z$/);
@@ -807,17 +878,35 @@ describe("appointment API on restricted PostgreSQL", () => {
         updatedAt: null,
       }),
     );
-    const [metadata] = await f.owner.query(
-      `SELECT to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created,created_by FROM appointment WHERE id=$1`,
-      [id],
+    async function expectAppointmentAudit(
+      requestId: string,
+      time: string,
+      field: "created" | "updated",
+    ) {
+      expect(time).toMatch(/\.\d{6}Z$/);
+      expect(
+        await f.owner.query(
+          `SELECT a.${field}_by AS row_actor, e.created_by AS audit_actor,
+                  a.${field}_at = e.created_at AS same_time,
+                  to_char(a.${field}_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS time
+           FROM appointment a JOIN audit_event e ON e.subject_id=a.id AND e.tenant_id=a.tenant_id
+           WHERE a.id=$1 AND e.subject_type='appointment' AND e.request_id=$2`,
+          [id, requestId],
+        ),
+      ).toEqual([
+        {
+          row_actor: f.a.actor,
+          audit_actor: f.a.actor,
+          same_time: true,
+          time,
+        },
+      ]);
+    }
+    await expectAppointmentAudit(
+      created.headers["x-request-id"],
+      created.body.createdAt,
+      "created",
     );
-    expect(created.body.createdAt).toBe(metadata.created);
-    expect(metadata.created_by).toBe(f.a.actor);
-    const events = await f.owner.query(
-      "SELECT created_by FROM audit_event WHERE tenant_id=$1 AND subject_type='appointment' AND subject_id=$2 AND request_id=$3",
-      [f.a.id, id, created.headers["x-request-id"]],
-    );
-    expect(events).toEqual([{ created_by: f.a.actor }]);
     const list = await api(
       "get",
       `/api/v1/appointments?locationId=${f.a.location}&from=2026-11-26T08%3A30%3A00Z&to=2026-11-26T08%3A30%3A01Z`,
@@ -870,6 +959,11 @@ describe("appointment API on restricted PostgreSQL", () => {
         scheduledAt: "2026-11-26T08:30:00.654321Z",
       }),
     );
+    await expectAppointmentAudit(
+      changed.headers["x-request-id"],
+      changed.body.updatedAt,
+      "updated",
+    );
     await api("patch", `/api/v1/appointments/${id}`)
       .send({ version: "1", appointment })
       .expect(409);
@@ -882,6 +976,11 @@ describe("appointment API on restricted PostgreSQL", () => {
         version: "3",
         scheduledAt: "2026-11-26T08:30:00.654321Z",
       }),
+    );
+    await expectAppointmentAudit(
+      canceled.headers["x-request-id"],
+      canceled.body.updatedAt,
+      "updated",
     );
     await api("patch", `/api/v1/appointments/${id}`)
       .send({ version: "3", appointment })
@@ -1258,6 +1357,42 @@ describe("appointment API on restricted PostgreSQL", () => {
       })
       .expect(400);
   });
+  it("keeps appointment lifecycle timestamps in server UTC with a skewed client clock", async () => {
+    const [before] = await f.owner.query("SELECT clock_timestamp() AS time");
+    const created = await api("post", "/api/v1/appointments")
+      .set("Date", new Date("2000-01-01T00:00:00Z").toUTCString())
+      .send({ appointment })
+      .expect(201);
+    const path = `/api/v1/appointments/${created.body.id}`;
+    const updated = await api("patch", path)
+      .set("Date", new Date("2090-01-01T00:00:00Z").toUTCString())
+      .send({
+        version: created.body.version,
+        appointment: { ...appointment, reason: "Clock regression" },
+      })
+      .expect(200);
+    const [stored] = await f.owner.query(
+      `SELECT clock_timestamp() AS time,
+              to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt",
+              to_char(updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updatedAt"
+         FROM appointment WHERE id=$1`,
+      [created.body.id],
+    );
+    expect(created.body.createdAt).toMatch(/\.\d{6}Z$/);
+    expect(updated.body.updatedAt).toMatch(/\.\d{6}Z$/);
+    expect(created.body.createdAt).toBe(stored.createdAt);
+    expect(updated.body.createdAt).toBe(stored.createdAt);
+    expect(updated.body.updatedAt).toBe(stored.updatedAt);
+    expect(Date.parse(stored.createdAt)).toBeGreaterThanOrEqual(
+      before.time.getTime(),
+    );
+    expect(Date.parse(stored.updatedAt)).toBeGreaterThanOrEqual(
+      Date.parse(stored.createdAt),
+    );
+    expect(Date.parse(stored.updatedAt)).toBeLessThanOrEqual(
+      stored.time.getTime(),
+    );
+  });
 
   async function createIntakeVisit(plate: string) {
     const [reference] = await f.owner.manager.transaction(async (manager) => {
@@ -1546,9 +1681,10 @@ describe("appointment API on restricted PostgreSQL", () => {
       status: "closed",
       version: "2",
       nextVisitIds: [destination.id],
+      updatedAt: closed.closedAt,
       handovers: [
         { kind: "dropoff" },
-        { kind: "pickup", personName: "Driver" },
+        { kind: "pickup", personName: "Driver", createdAt: closed.closedAt },
       ],
     });
     expect(closed.closedAt).not.toBeNull();
@@ -1562,7 +1698,12 @@ describe("appointment API on restricted PostgreSQL", () => {
       nextVisitIds: [],
       createdAt: closed.closedAt,
       handovers: [
-        { kind: "dropoff", personName: "Driver", personPhone: "321" },
+        {
+          kind: "dropoff",
+          personName: "Driver",
+          personPhone: "321",
+          createdAt: closed.closedAt,
+        },
       ],
     });
     expect(
@@ -1572,13 +1713,28 @@ describe("appointment API on restricted PostgreSQL", () => {
       ),
     ).toEqual([{ id: destination.id }]);
     const audit = await f.owner.query(
-      "SELECT visit_id,location_id,action,reason,created_by FROM audit_event WHERE request_id=$1",
-      [success.headers["x-request-id"]],
+      `SELECT e.visit_id, e.location_id, e.action, e.reason, e.created_by,
+              to_char(e.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS time,
+              CASE
+                WHEN e.subject_type='visit_handover' THEN
+                  h.created_by=e.created_by AND h.created_at=e.created_at AND h.staff_user_id=a.app_user_id
+                WHEN e.visit_id=$2 THEN
+                  v.updated_by=e.created_by AND v.updated_at=e.created_at AND v.closed_at=e.created_at
+                ELSE v.created_by=e.created_by AND v.created_at=e.created_at
+              END AS row_matches
+       FROM audit_event e
+       JOIN service_visit v ON v.id=e.visit_id
+       JOIN actor a ON a.id=e.created_by
+       LEFT JOIN visit_handover h ON e.subject_type='visit_handover' AND h.id=e.subject_id AND h.visit_id=v.id
+       WHERE e.request_id=$1`,
+      [success.headers["x-request-id"], source.id],
     );
     const event = {
       action: "visit.transfer",
       reason: "Specialist workshop",
       created_by: f.a.actor,
+      time: closed.closedAt,
+      row_matches: true,
     };
     expect(audit).toHaveLength(4);
     expect(
@@ -1803,9 +1959,12 @@ describe("appointment API on restricted PostgreSQL", () => {
     const requestId = amended.headers["x-request-id"];
     expect(requestId).toEqual(expect.any(String));
     const events = await f.owner.query(
-      `SELECT subject_type, subject_id, location_id, created_by, request_id,
-              reason, before_data, after_data
-       FROM audit_event WHERE visit_id=$1 AND action='visit.amend_closed'`,
+      `SELECT e.subject_type, e.subject_id, e.location_id, e.created_by, e.request_id,
+              e.reason, e.before_data, e.after_data, v.updated_by,
+              v.updated_at=e.created_at AS same_time,
+              to_char(v.updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS time
+       FROM audit_event e JOIN service_visit v ON v.id=e.visit_id
+       WHERE e.visit_id=$1 AND e.action='visit.amend_closed'`,
       [visit.id],
     );
     expect(events).toHaveLength(1);
@@ -1814,6 +1973,9 @@ describe("appointment API on restricted PostgreSQL", () => {
       subject_id: visit.id,
       location_id: f.a.location,
       created_by: f.a.actor,
+      updated_by: f.a.actor,
+      same_time: true,
+      time: amended.body.updatedAt,
       request_id: requestId,
       reason: "Correct inspection result",
       before_data: { status: "closed", result_summary: "Bearing inspected" },
