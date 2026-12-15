@@ -2,9 +2,9 @@
 
 [Issue #33](https://github.com/yildizib/go-car-auto-service/issues/33) | [Plan](plan.md) | [Tasks](tasks.md) | [Historical ledger](../../TASKS-HISTORY.md#ge-208--deliver-pickup-close-and-cancel)
 
-No delivery candidate or acceptance is recorded. Integrate GE-308 before accepting the pickup lifecycle against the complete note-or-image workflow.
+Delivered through [PR #117](https://github.com/yildizib/go-car-auto-service/pull/117), merged as `f09a28bd61e37fc8d9e03c9b611e3783dc32a6c6` after GE-308.
 
-Before PR: record the fixed head and fetched base, separated review, Tester, clean local CI, QA evidence assessment and acceptance in [issue #33](https://github.com/yildizib/go-car-auto-service/issues/33). Apply the current [Android-only workflow](../../WORKFLOW.md).
+The head, fetched base, sequential review, Tester, clean local CI, QA and acceptance are recorded in [issue #33](https://github.com/yildizib/go-car-auto-service/issues/33). Authenticated PostgreSQL tests verified permissions, pending reasons, concurrency, pickup attribution and read-only terminal states. Android 17 emulator smoke verified pickup and cancellation review and confirmation using fixture services.
 
 ## Integration checks
 

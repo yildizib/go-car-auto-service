@@ -227,7 +227,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-208 — Deliver pickup, close, and cancel
 
-**Priority:** P0. **Phase:** B. **Mandatory:** V1. **Status:** In progress. **Issue:** [#33](https://github.com/yildizib/go-car-auto-service/issues/33). **Dependencies:** GE-206, GE-306, GE-307. **Flows:** F10. **Details:** [plan](features/ge-208/plan.md), [tasks](features/ge-208/tasks.md), [delivery](features/ge-208/teslim-kaydi.md).
+**Priority:** P0. **Phase:** B. **Mandatory:** V1. **Status:** Closed. **Issue:** [#33](https://github.com/yildizib/go-car-auto-service/issues/33). **Dependencies:** GE-206, GE-306, GE-307. **Flows:** F10. **Details:** [PR #117](https://github.com/yildizib/go-car-auto-service/pull/117) merged as `f09a28b` with Android 17 verification. [Delivery evidence](features/ge-208/teslim-kaydi.md).
 
 ### GE-209 — Deliver linked visits across locations
 
@@ -235,7 +235,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-210 — Deliver customer, vehicle, and service history
 
-**Priority:** P0. **Phase:** B. **Mandatory:** V1. **Status:** In progress. **Issue:** [#36](https://github.com/yildizib/go-car-auto-service/issues/36). **Dependencies:** GE-202, GE-206, GE-303. **Flows:** F11. **Details:** [plan](features/ge-210/plan.md), [tasks](features/ge-210/tasks.md), [delivery](features/ge-210/teslim-kaydi.md).
+**Priority:** P0. **Phase:** B. **Mandatory:** V1. **Status:** Closed. **Issue:** [#36](https://github.com/yildizib/go-car-auto-service/issues/36). **Dependencies:** GE-202, GE-206, GE-303. **Flows:** F11. **Details:** [delivery and Android M1 verification](features/ge-210/teslim-kaydi.md).
 
 ### GE-211 — Deliver reasoned locked-record amendments
 
