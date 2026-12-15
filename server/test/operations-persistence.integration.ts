@@ -205,7 +205,7 @@ describe("operation persistence", () => {
     }).compile();
     app = module.createNestApplication();
     configureApp(app);
-    await app.init();
+    await app.listen(0, "127.0.0.1");
 
     const { owner } = f;
     await owner.query(
@@ -446,7 +446,7 @@ describe("operation persistence", () => {
     await selected(http.get(trash)).expect(403);
     await grant("operation.void_open");
     await selected(http.get(trashedPart)).expect(404);
-    await selected(http.post(`${partPath}/void`))
+    const voidedPart = await selected(http.post(`${partPath}/void`))
       .send({ version: "2" })
       .expect(200, { id: part.body.id, version: "3" });
     await selected(http.get(parts)).expect(200, { items: [] });
@@ -663,6 +663,46 @@ describe("operation persistence", () => {
       before_data: { deleted_at: expect.any(String) },
       after_data: { deleted_at: null, deleted_by: null },
     });
+    const lifecycle = [
+      [part, "operation.part.add", "operation_part", part.body.createdAt],
+      [
+        editedPart,
+        "operation.part.edit",
+        "operation_part",
+        editedPart.body.updatedAt,
+      ],
+      [voidedPart, "delete", "operation_part", deleted.body.deletedAt],
+      [success, "restore", "operation_part", success.body.updatedAt],
+      [voided, "delete", "service_operation", deletedOperation.body.deletedAt],
+      [
+        operationRestored,
+        "restore",
+        "service_operation",
+        activeOperation.body.operation.updatedAt,
+      ],
+    ] as const;
+    const history = await selected(
+      http.get(`${base}/timeline`),
+      admin,
+      f.a.id,
+      f.a.otherLocation,
+    ).expect(200);
+    for (const [response, action, subjectType, createdAt] of lifecycle) {
+      const requestId = response.headers["x-request-id"];
+      expect(
+        history.body.items.filter(
+          (group: { requestId: string }) => group.requestId === requestId,
+        ),
+      ).toEqual([
+        {
+          requestId,
+          createdAt,
+          actorName: "Reader",
+          eventCount: 1,
+          eventTypes: [{ action, subjectType }],
+        },
+      ]);
+    }
     await selected(http.post(`${partPath}/void`))
       .send({ version: "4" })
       .expect(200);
@@ -700,6 +740,82 @@ describe("operation persistence", () => {
       spec.paths["/api/v1/visits/{visitId}/operations/{operationId}/void"].post
         .responses["200"],
     ).toBeDefined();
+    const template = await tx("template.create", (manager) =>
+      createTemplate(manager, f.a.id, f.a.location, "GE309", draft),
+    );
+    await tx("template.publish", (manager) =>
+      transitionRevision(
+        manager,
+        f.a.id,
+        f.a.location,
+        template.revision.id,
+        template.revision.version,
+        "publish",
+      ),
+    );
+    await grant("checklist.apply");
+    const maintenance = await selected(
+      http.post(`/api/v1/visits/${visit}/operations`),
+    )
+      .send({ revisionId: template.revision.id })
+      .expect(201);
+    const item = maintenance.body.items[0];
+    const itemPath = `/api/v1/visits/${visit}/operations/${maintenance.body.operation.id}/items/${item.id}`;
+    const markDone = {
+      status: "done",
+      operationVersion: maintenance.body.operation.version,
+      version: item.version,
+    };
+    await selected(http.patch(itemPath)).send(markDone).expect(403);
+    await selected(http.patch(itemPath), admin, f.a.id, f.a.otherLocation)
+      .send(markDone)
+      .expect(403);
+    const done = await selected(http.patch(itemPath), admin)
+      .send(markDone)
+      .expect(200);
+    await grant("checklist.update");
+    const stale = await selected(http.patch(itemPath))
+      .send(markDone)
+      .expect(409);
+    const notApplicable = await selected(http.patch(itemPath))
+      .send({
+        operationVersion: done.body.operation.version,
+        version: done.body.items[0].version,
+        status: "not_applicable",
+        notApplicableReason: "Private reason",
+      })
+      .expect(200);
+    const checklistTimeline = `/api/v1/visits/${visit}/timeline`;
+    await selected(
+      http.get(`${checklistTimeline}/${stale.headers["x-request-id"]}`),
+      admin,
+    ).expect(404);
+    for (const [response, actorName, before, after] of [
+      [done, "A", "pending", "done"],
+      [notApplicable, "Reader", "done", "not_applicable"],
+    ] as const) {
+      const { body: group } = await selected(
+        http.get(`${checklistTimeline}/${response.headers["x-request-id"]}`),
+        admin,
+      ).expect(200);
+      expect(group.actorName).toBe(actorName);
+      expect(group.createdAt).toBe(response.body.items[0].updatedAt);
+      expect(group.events).toHaveLength(2);
+      expect(group.events).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            action: "checklist.update",
+            subjectType: "operation_checklist_item",
+            before: { status: before },
+            after: { status: after },
+          }),
+          expect.objectContaining({
+            action: "checklist.update",
+            subjectType: "service_operation",
+          }),
+        ]),
+      );
+    }
   });
 
   it("preserves maintenance checklist snapshots across void and restore", async () => {

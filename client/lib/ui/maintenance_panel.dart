@@ -13,7 +13,7 @@ class MaintenancePanel extends StatefulWidget {
     required this.mileage,
     required this.canCreate,
     this.canCreateFree = false,
-    this.canVoidPart = false,
+    this.canVoidWork = false,
     this.canAddImages = false,
     this.canVoidImages = false,
     required this.canUpdateOperation,
@@ -24,7 +24,7 @@ class MaintenancePanel extends StatefulWidget {
   final int? mileage;
   final bool canCreate, canCreateFree, canUpdateOperation, canUpdateChecklist;
   final bool writable;
-  final bool canVoidPart;
+  final bool canVoidWork;
   final bool canAddImages, canVoidImages;
 
   @override
@@ -166,7 +166,40 @@ class _MaintenancePanelState extends State<MaintenancePanel> {
               key: ValueKey((OperationParts, c.operation, operation.id)),
               createController: () => c.parts(operation.id),
               canEdit: widget.writable && widget.canUpdateOperation,
-              canVoid: widget.writable && widget.canVoidPart,
+              canVoid: widget.writable && widget.canVoidWork,
+            ),
+          if (!c.denied &&
+              operation != null &&
+              widget.writable &&
+              widget.canVoidWork)
+            TextButton(
+              onPressed: c.operation.busy || c.operation.reloadRequired
+                  ? null
+                  : () async {
+                      final selected = c.operation;
+                      final confirmed = await showDialog<bool>(
+                        context: context,
+                        builder: (dialog) => AlertDialog(
+                          title: Text(text(MaintenanceCopy.voidOperation)),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(dialog, false),
+                              child: Text(text(MaintenanceCopy.cancel)),
+                            ),
+                            FilledButton(
+                              onPressed: () => Navigator.pop(dialog, true),
+                              child: Text(text(MaintenanceCopy.voidOperation)),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirmed == true &&
+                          mounted &&
+                          identical(selected, c.operation)) {
+                        await selected.voidSelected(operation);
+                      }
+                    },
+              child: Text(text(MaintenanceCopy.voidOperation)),
             ),
           if (!c.denied && operation != null && media != null)
             OperationImages(

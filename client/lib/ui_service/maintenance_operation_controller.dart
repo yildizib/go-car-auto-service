@@ -7,9 +7,10 @@ export '../service/maintenance_operation_service.dart'
 class MaintenanceOperationController extends ChangeNotifier {
   MaintenanceOperationController(
       this._service, this.tenant, this.location, this.visit,
-      {this.onFreeSaved});
+      {this.onSaved, this.onVoided});
   final MaintenanceOperationService _service;
-  final VoidCallback? onFreeSaved;
+  final VoidCallback? onSaved;
+  final ValueChanged<String>? onVoided;
   final String tenant, location, visit;
   MaintenanceDetail? detail;
   String? selectedOperationId;
@@ -108,6 +109,18 @@ class MaintenanceOperationController extends ChangeNotifier {
             current.operation.version, note));
   }
 
+  Future<void> voidSelected(MaintenanceOperation expected) async {
+    final current = detail?.operation;
+    if (current?.id != expected.id || current?.version != expected.version) {
+      return;
+    }
+    await _write(expected.kind, () async {
+      await _service.voidOperation(
+          tenant, location, visit, expected.id, expected.version);
+      return null;
+    }, voiding: true);
+  }
+
   Future<void> saveItem(
       MaintenanceItem item, String state, String? reason) async {
     final current = detail;
@@ -132,9 +145,10 @@ class MaintenanceOperationController extends ChangeNotifier {
         (expectedKind == null || operation.kind == expectedKind);
   }
 
-  Future<void> _write(
-      String kind, Future<MaintenanceDetail> Function() action) async {
+  Future<void> _write(String kind, Future<MaintenanceDetail?> Function() action,
+      {bool voiding = false}) async {
     if (busy || reloadRequired || _disposed) return;
+    final reloadOnUnknown = kind == 'free' || voiding;
     final generation = ++_generation;
     busy = true;
     stale = false;
@@ -144,15 +158,22 @@ class MaintenanceOperationController extends ChangeNotifier {
     try {
       final result = await action();
       if (_disposed || generation != _generation) return;
-      if (!_matchesSelection(result, kind: kind)) {
+      if (result == null) {
+        final id = selectedOperationId!;
+        selectedOperationId = null;
+        _selectedKind = null;
+        detail = null;
+        onVoided?.call(id);
+      } else if (!_matchesSelection(result, kind: kind)) {
         detail = null;
         reloadRequired = true;
         error = 0;
         return;
+      } else {
+        selectedOperationId = result.operation.id;
+        _selectedKind = result.operation.kind;
+        detail = result;
       }
-      selectedOperationId = result.operation.id;
-      _selectedKind = result.operation.kind;
-      detail = result;
       saved = true;
     } on ApiFailure catch (e) {
       if (_disposed || generation != _generation) return;
@@ -189,7 +210,7 @@ class MaintenanceOperationController extends ChangeNotifier {
         }
       } else {
         error = e.statusCode;
-        if (kind == 'free' && (e.statusCode == 0 || e.statusCode >= 500)) {
+        if (reloadOnUnknown && (e.statusCode == 0 || e.statusCode >= 500)) {
           reloadRequired = true;
         }
         if (e.statusCode == 401 || e.statusCode == 403) detail = null;
@@ -197,11 +218,11 @@ class MaintenanceOperationController extends ChangeNotifier {
     } on StaffNetworkException {
       if (_disposed || generation != _generation) return;
       error = 0;
-      if (kind == 'free') reloadRequired = true;
+      if (reloadOnUnknown) reloadRequired = true;
     } on StaffProtocolException {
       if (_disposed || generation != _generation) return;
       error = 0;
-      if (kind == 'free') reloadRequired = true;
+      if (reloadOnUnknown) reloadRequired = true;
     } on FormatException {
       if (_disposed || generation != _generation) return;
       detail = null;
@@ -212,8 +233,8 @@ class MaintenanceOperationController extends ChangeNotifier {
         _notify();
       }
     }
-    if (saved && kind == 'free' && !_disposed && generation == _generation) {
-      onFreeSaved?.call();
+    if (saved && !_disposed && generation == _generation) {
+      onSaved?.call();
     }
   }
 

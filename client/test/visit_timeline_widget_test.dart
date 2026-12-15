@@ -11,6 +11,9 @@ const id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const instant = '2026-01-02T00:00:00.123456Z';
 
 class FakeTimeline extends ChangeNotifier implements VisitTimelineController {
+  FakeTimeline({this.beforeStatus = 'open', this.afterStatus = 'closed'});
+
+  final String beforeStatus, afterStatus;
   String? lastFrom, lastTo;
   @override
   bool loading = false;
@@ -56,8 +59,8 @@ class FakeTimeline extends ChangeNotifier implements VisitTimelineController {
           'subjectType': 'service_visit',
           'createdAt': instant,
           'actorName': 'Historical name',
-          'before': {'status': 'open'},
-          'after': {'status': 'closed'}
+          'before': {'status': beforeStatus},
+          'after': {'status': afterStatus}
         }
       ]
     });
@@ -121,6 +124,21 @@ void main() {
       expect(find.text(before), findsOneWidget);
     });
   }
+  testWidgets('checklist statuses display as localized timeline values',
+      (tester) async {
+    final controller =
+        FakeTimeline(beforeStatus: 'done', afterStatus: 'not_applicable');
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('tr'),
+      supportedLocales: const [Locale('tr')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      home: Scaffold(body: VisitTimeline(controller: controller, visitId: '9')),
+    ));
+    await tester.tap(find.byType(ListTile));
+    await tester.pumpAndSettle();
+    expect(find.text('Önce — Durum: Tamamlandı'), findsOneWidget);
+    expect(find.text('Sonra — Durum: Uygulanamaz'), findsOneWidget);
+  });
   testWidgets('empty and forbidden states are distinct', (tester) async {
     final controller = FakeTimeline()..items = [];
     await tester.pumpWidget(MaterialApp(

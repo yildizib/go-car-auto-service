@@ -67,6 +67,8 @@ The staff home links to trash when the selected context has `trash.read` and at 
 - Flutter formatting, layer boundaries, static analysis and all 278 tests passed. The transport test checks all eight scoped list, detail and versioned restore paths; controller tests cover stale restore rejection and late responses after a location change.
 - The Android debug APK built successfully. The Android 17 Pixel 10a emulator exercised roles against the real HTTP API and disposable PostgreSQL 16.10. One restore returned `200` and disappeared from trash; the conflicting name returned `409`, removed the restore action until reload and left the row in trash. PostgreSQL recorded exactly one restore event for the successful role. The disposable database was removed. These were emulator checks; no physical device was used.
 
-Fixed-candidate gates remain pending.
+### Delivery
 
-Before PR: record full head and fetched base SHAs, independent Reviewer and Tester evidence, applicable local CI executor commands/results, QA evidence assessment and PO acceptance. Failed or missing applicable gates block the PR; revalidate if head or base changes. See [Workflow](../../WORKFLOW.md).
+[PR #121](https://github.com/yildizib/go-car-auto-service/pull/121) merged into `develop` at `b736c5ceb6ddeed0907208dc35cf5078c1e72a4e`. GitHub #40 and Beads `ge-305` closed.
+
+The merge has the verified base `cff466ffb698847708f22889738e73a502eb3c33` and candidate `6a0a2d3b49e1f19a53ca7a7fc9232f6f24b8a204` as parents and the candidate's exact tree. The [clean-checkout delivery evidence](https://github.com/yildizib/go-car-auto-service/issues/40#issuecomment-7744186674) records the sequential OpenCode Reviewer, Tester, CI and QA passes, 301 PostgreSQL integration tests, 172 server unit tests, 278 Flutter tests, the Android APK, Docker image and documentation checks.

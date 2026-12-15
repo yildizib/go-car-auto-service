@@ -69,6 +69,8 @@ class _VisitTimelineState extends State<VisitTimeline> {
         'closed' => text('Closed', 'Kapalı', 'Cerrada'),
         'canceled' => text('Canceled', 'İptal', 'Cancelada'),
         'pending' => text('Pending', 'Bekliyor', 'Pendiente'),
+        'done' => text('Done', 'Tamamlandı', 'Hecho'),
+        'not_applicable' => text('Not applicable', 'Uygulanamaz', 'No aplica'),
         'in_progress' => text('In progress', 'Sürüyor', 'En curso'),
         'completed' => text('Completed', 'Tamamlandı', 'Completada'),
         _ => '$value',

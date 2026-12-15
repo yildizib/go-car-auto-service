@@ -14,18 +14,18 @@ class MaintenanceChoice {
 class MaintenancePanelController extends ChangeNotifier {
   MaintenancePanelController(this._service, this._templates, this.tenant,
       this.location, this.visit, this.canCreate,
-      {this.canCreateFree = false, this.onFreeSaved, this.createMedia}) {
+      {this.canCreateFree = false, this.onSaved, this.createMedia}) {
     _newOperationController();
   }
   final MaintenanceOperationService _service;
   final TemplateService _templates;
   final String tenant, location, visit;
   final bool canCreate, canCreateFree;
-  final VoidCallback? onFreeSaved;
+  final VoidCallback? onSaved;
   final OperationMediaController Function(String? operation)? createMedia;
   OperationPartsController parts(String id) =>
       OperationPartsController(_service, tenant, location, visit, id,
-          onSaved: onFreeSaved);
+          onSaved: onSaved);
   bool showFree = false;
   bool photoCreate = false;
   late MaintenanceOperationController operation;
@@ -46,7 +46,10 @@ class MaintenancePanelController extends ChangeNotifier {
   void _newOperationController() {
     operation = MaintenanceOperationController(
         _service, tenant, location, visit,
-        onFreeSaved: onFreeSaved);
+        onSaved: onSaved, onVoided: (id) {
+      operations = operations.where((operation) => operation.id != id).toList();
+      showFree = false;
+    });
     operation.addListener(_changed);
   }
 

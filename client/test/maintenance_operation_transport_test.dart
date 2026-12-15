@@ -18,6 +18,24 @@ class FakeAuth implements StaffAuthFacade {
 }
 
 void main() {
+  test('operation void sends only the current version to its scoped path',
+      () async {
+    final transport = MaintenanceOperationTransport(
+      Uri.parse('https://example.com'),
+      client: MockClient((request) async {
+        expect(request.method, 'POST');
+        expect(request.url.path, '/api/v1/visits/3/operations/4/void');
+        expect(request.headers['x-tenant-id'], '1');
+        expect(request.headers['x-location-id'], '2');
+        expect(jsonDecode(request.body), {'version': '8'});
+        return http.Response('{"id":"4","version":"9"}', 200);
+      }),
+    );
+    addTearDown(transport.close);
+    final facade = MaintenanceOperationFacade(FakeAuth(), transport);
+    await facade.voidOperation('1', '2', '3', '4', '8');
+  });
+
   test('part writes carry only validated fields and the selected part version',
       () async {
     const row = {

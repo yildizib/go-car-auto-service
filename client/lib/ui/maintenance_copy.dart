@@ -31,6 +31,7 @@ enum MaintenanceCopy {
   addPart,
   editPart,
   removePart,
+  voidOperation,
   partName,
   partQuantity,
   partCode,
@@ -56,6 +57,11 @@ enum MaintenanceCopy {
 }
 
 const _copy = <MaintenanceCopy, (String, String, String)>{
+  MaintenanceCopy.voidOperation: (
+    'Move operation to trash',
+    'İşlemi çöp kutusuna taşı',
+    'Mover operación a la papelera'
+  ),
   MaintenanceCopy.operations: (
     'Service operations',
     'Servis işlemleri',

@@ -494,7 +494,7 @@ class _VisitScreenState extends State<VisitScreen> {
               widget.administration?.allows('operation.create') == true,
           canUpdateOperation:
               widget.administration?.allows('operation.update_open') == true,
-          canVoidPart:
+          canVoidWork:
               widget.administration?.allows('operation.void_open') == true,
           canAddImages: widget.administration?.allows('media.add') == true,
           canVoidImages:

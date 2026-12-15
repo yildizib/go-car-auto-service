@@ -38,6 +38,9 @@ class MaintenanceOperationTransport {
     final detail =
         RegExp(r'^/api/v1/visits/[1-9][0-9]*/operations/[1-9][0-9]*$')
             .hasMatch(uri.path);
+    final operationVoid =
+        RegExp(r'^/api/v1/visits/[1-9][0-9]*/operations/[1-9][0-9]*/void$')
+            .hasMatch(uri.path);
     final item = RegExp(
             r'^/api/v1/visits/[1-9][0-9]*/operations/[1-9][0-9]*/items/[1-9][0-9]*$')
         .hasMatch(uri.path);
@@ -57,7 +60,8 @@ class MaintenanceOperationTransport {
         uri.hasFragment ||
         (uri.hasQuery && !page) ||
         !((method == 'GET' && (list || detail || partList)) ||
-            (method == 'POST' && (list || partList || partVoid)) ||
+            (method == 'POST' &&
+                (list || partList || partVoid || operationVoid)) ||
             (method == 'PATCH' &&
                 (detail ||
                     item ||

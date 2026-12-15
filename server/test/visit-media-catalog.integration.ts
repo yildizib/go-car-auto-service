@@ -22,8 +22,14 @@ import { MAX_MEDIA_BYTES } from "../src/ports/media/media-storage";
 import { configureApp } from "../src/app";
 import { VisitMediaModule } from "../src/adapters/http/visit-media/module";
 import { OperationsModule } from "../src/adapters/http/operations/module";
+import { VisitTimelineModule } from "../src/adapters/http/visit-timeline/module";
+import { VisitModule } from "../src/adapters/http/visit/module";
 import { OperationService } from "../src/application/operations/service";
+import { VisitTimelineService } from "../src/application/visit-timeline/service";
+import { VisitService } from "../src/application/visit/service";
 import { ScopedOperations } from "../src/adapters/persistence/operations/scoped-operations";
+import { ScopedVisitTimeline } from "../src/adapters/persistence/visit/visit-timeline.repository";
+import { ScopedVisits } from "../src/adapters/persistence/visit/scoped-visits";
 import { ScopedVisitMedia } from "../src/adapters/persistence/media/scoped-visit-media";
 import { StaffContextService } from "../src/application/staff-context/service";
 import { StaffAuthService } from "../src/application/staff-auth/service";
@@ -568,7 +574,7 @@ describe("visit media upload PostgreSQL catalog", () => {
       }).compile();
       app = module.createNestApplication({ bodyParser: false });
       configureApp(app);
-      await app.init();
+      await app.listen(0, "127.0.0.1");
       const api = request(app.getHttpServer());
       const path = `/api/v1/visits/${target}/media`;
       const spec = await api.get("/api/v1/openapi.json").expect(200);
@@ -692,7 +698,6 @@ describe("visit media upload PostgreSQL catalog", () => {
         .set("Idempotency-Key", randomUUID())
         .send(png)
         .expect(404);
-      await app.listen(0, "127.0.0.1");
       const address = app.getHttpServer().address() as { port: number };
       const beforeBody = await new Promise<number>((resolve, reject) => {
         const partial = httpRequest(
@@ -909,11 +914,19 @@ describe("visit media upload PostgreSQL catalog", () => {
           OperationsModule.register(
             new OperationService(new ScopedOperations(contextService, tenant)),
           ),
+          VisitTimelineModule.register(
+            new VisitTimelineService(
+              new ScopedVisitTimeline(contextService, tenant),
+            ),
+          ),
+          VisitModule.register(
+            new VisitService(new ScopedVisits(contextService, tenant, auth)),
+          ),
         ],
       }).compile();
       app = module.createNestApplication({ bodyParser: false });
       configureApp(app);
-      await app.init();
+      await app.listen(0, "127.0.0.1");
       const api = request(app.getHttpServer());
       const headers = {
         Authorization: `Bearer ${tokens.get(f.a.actor)!}`,
@@ -945,8 +958,38 @@ describe("visit media upload PostgreSQL catalog", () => {
       await api.get(operations).set(headers).expect(200, { items: [] });
       expect(await readdir(root)).toEqual([]);
       const initial = await photoOnly(png).expect(201);
-      await photoOnly(png).expect(200, initial.body);
+      const replay = await photoOnly(png).expect(200, initial.body);
       await photoOnly(png, "Different title").expect(409);
+      const timeline = `/api/v1/visits/${target}/timeline`;
+      const initialRequest = initial.headers["x-request-id"];
+      const timelineList = await api.get(timeline).set(headers).expect(200);
+      const initialGroups = timelineList.body.items.filter(
+        (group: { requestId: string }) => group.requestId === initialRequest,
+      );
+      expect(initialGroups).toEqual([
+        {
+          requestId: initialRequest,
+          actorName: "A",
+          createdAt: initial.body.createdAt,
+          eventCount: 2,
+          eventTypes: expect.arrayContaining([
+            { action: "media.add", subjectType: "service_operation" },
+            { action: "media.add", subjectType: "visit_media" },
+          ]),
+        },
+      ]);
+      const replayRequest = replay.headers["x-request-id"];
+      await api.get(`${timeline}/${replayRequest}`).set(headers).expect(404);
+      expect(
+        await f.owner.query(
+          "SELECT id FROM audit_event WHERE tenant_id=$1 AND request_id=$2",
+          [f.a.id, replayRequest],
+        ),
+      ).toEqual([]);
+      await api
+        .get(`${timeline}/${initialRequest}`)
+        .set(foreignHeaders)
+        .expect(404);
       const operationId = initial.body.operationId;
       const detail = `${operations}/${operationId}`;
       const opMedia = `${media}/operations/${operationId}`;
@@ -1046,6 +1089,7 @@ describe("visit media upload PostgreSQL catalog", () => {
       const grant = (
         permission:
           | "visit.read"
+          | "history.read"
           | "media.void_open"
           | "trash.read"
           | "trash.restore",
@@ -1138,6 +1182,27 @@ describe("visit media upload PostgreSQL catalog", () => {
         before_data: { deleted_at: expect.any(String) },
         after_data: { deleted_at: null, deleted_by: null },
       });
+      const restoreRequest = restored.headers["x-request-id"];
+      await api.get(`${timeline}/${restoreRequest}`).set(reader).expect(403);
+      await grant("history.read");
+      const restoreTimeline = await api
+        .get(`${timeline}/${restoreRequest}`)
+        .set(reader)
+        .expect(200);
+      expect(restoreTimeline.body).toMatchObject({
+        requestId: restoreRequest,
+        actorName: "Reader",
+        events: [
+          {
+            action: "restore",
+            subjectType: "visit_media",
+            actorName: "Reader",
+            createdAt: restoreTimeline.body.createdAt,
+            before: {},
+            after: {},
+          },
+        ],
+      });
       await api
         .post(`${opMedia}/${shared.body.id}/void`)
         .set(headers)
@@ -1190,15 +1255,29 @@ describe("visit media upload PostgreSQL catalog", () => {
       expect(
         spec.body.paths[`${trash}/{id}/restore`].post.responses["409"],
       ).toBeDefined();
-      await withOrmTenantTransaction(tenant, context(f.a), (manager) =>
-        manager.query(
-          "UPDATE service_visit SET status='canceled',cancellation_reason='Test',updated_at=current_setting('app.event_time')::timestamptz,updated_by=$1 WHERE id=$2",
-          [f.a.actor, target],
-        ),
-      );
-      await api.post(restore).set(reader).send({ version: "4" }).expect(409);
+      const visitPath = `/api/v1/visits/${target}`;
+      const active = await api.get(visitPath).set(headers).expect(200);
+      const closed = await api
+        .post(`${visitPath}/close`)
+        .set(headers)
+        .send({
+          version: active.body.version,
+          resultSummary: "Repair complete",
+          pickupName: "Driver",
+        })
+        .expect(200);
+      expect(closed.body.status).toBe("closed");
+      const afterClosure = await api
+        .post(restore)
+        .set(reader)
+        .send({ version: "4" })
+        .expect(409);
       const stillDeleted = await api.get(trashed).set(reader).expect(200);
       expect(stillDeleted.body.version).toBe("4");
+      await api
+        .get(`${timeline}/${afterClosure.headers["x-request-id"]}`)
+        .set(reader)
+        .expect(404);
     } finally {
       if (app) await app.close();
       for (const file of await readdir(root)) await unlink(join(root, file));
