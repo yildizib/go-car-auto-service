@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -6,6 +8,7 @@ import 'package:go_electric_client/core/staff_auth.dart';
 import 'package:go_electric_client/facade/staff_auth_facade.dart';
 import 'package:go_electric_client/facade/staff_auth_transport.dart';
 import 'package:go_electric_client/facade/intake_facade.dart';
+import 'package:go_electric_client/service/intake_service.dart';
 
 class Store implements StaffCredentialStore {
   @override
@@ -18,6 +21,51 @@ class Store implements StaffCredentialStore {
 }
 
 void main() {
+  test('capture confirmation validates the scoped response and provenance',
+      () async {
+    final response = <String, Object?>{
+      'id': '9',
+      'visitId': '8',
+      'fieldName': 'odometer',
+      'decision': 'corrected',
+      'confirmedValue': '10',
+      'ocrCandidate': '11',
+      'assetId': '5',
+      'createdBy': '6',
+      'createdAt': '2026-12-15T18:00:00Z',
+    };
+    http.Request? sent;
+    final transport = StaffHttpTransport(Uri.parse('https://example.test'),
+        client: MockClient((request) async {
+      sent = request;
+      return http.Response(jsonEncode(response), 200);
+    }));
+    addTearDown(transport.close);
+    final facade = IntakeFacade(StaffAuthFacade(transport, Store()), transport);
+    final capture = IntakeCaptureValue(IntakeCaptureField.odometer, '10', '11');
+
+    await facade.confirmCapture('1', '2', '8', capture, '5');
+    expect(sent!.method, 'POST');
+    expect(sent!.url.path, '/api/v1/intake/8/captures');
+    expect(sent!.headers['X-Tenant-Id'], '1');
+    expect(sent!.headers['X-Location-Id'], '2');
+    expect(jsonDecode(sent!.body), {
+      'fieldName': 'odometer',
+      'decision': 'corrected',
+      'confirmedValue': '10',
+      'ocrCandidate': '11',
+      'assetId': '5',
+    });
+
+    for (final mismatch in {'assetId': '7', 'createdBy': 6}.entries) {
+      final original = response[mismatch.key];
+      response[mismatch.key] = mismatch.value;
+      await expectLater(facade.confirmCapture('1', '2', '8', capture, '5'),
+          throwsFormatException);
+      response[mismatch.key] = original;
+    }
+  });
+
   test('resolution preview is scoped and accepts only canonical decimal IDs',
       () async {
     http.Request? sent;
