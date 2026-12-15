@@ -1,4 +1,5 @@
 import {
+  OperationMediaUploadTarget,
   VisitMediaSummary,
   VisitMediaUploadCatalog,
 } from "../../../application/media/visit-media-upload";
@@ -10,13 +11,18 @@ import { TenantContext } from "../../../ports/tenant-context";
 import { ScopedDataSource } from "../orm/runtime-sources";
 import { ServiceVisitEntity } from "../orm/service-visit.entity";
 import { assertStaffSession, getVerifiedRepository } from "../orm/tenant-scope";
-import { MediaAssetEntity, VisitMediaEntity } from "../orm/work-media.entity";
+import {
+  MediaAssetEntity,
+  ServiceOperationEntity,
+  VisitMediaEntity,
+} from "../orm/work-media.entity";
 import {
   lockTenantAdministration,
   permissionAllowed,
   permissionWriteContext,
 } from "../permissions/orm-permission-security";
 import { keyPattern } from "./media-lock";
+import { activeMediaOperation } from "./operation-media.repository";
 import {
   lockMediaKey,
   mediaLocationStillAssigned,
@@ -37,6 +43,7 @@ export class OrmVisitMediaUploadCatalog implements VisitMediaUploadCatalog {
     private readonly source: ScopedDataSource<"tenant">,
     private readonly context: TenantContext,
     private readonly staffSessionHash: string,
+    private readonly target?: OperationMediaUploadTarget,
   ) {}
 
   async createOrReplay(
@@ -67,6 +74,11 @@ export class OrmVisitMediaUploadCatalog implements VisitMediaUploadCatalog {
       ...this.context,
       write: { ...this.context.write, action: "media.add" },
     };
+    const target = this.target;
+    const purpose =
+      target?.kind === "new_free"
+        ? "operation_initial"
+        : (target?.kind ?? "intake");
     const result = await withMediaTenantTransaction<Decision>(
       this.source,
       context,
@@ -82,7 +94,13 @@ export class OrmVisitMediaUploadCatalog implements VisitMediaUploadCatalog {
             manager,
             "media.add",
             context.write.locationId,
-          ))
+          )) ||
+          (target?.kind === "new_free" &&
+            !(await permissionAllowed(
+              manager,
+              "operation.create",
+              context.write.locationId,
+            )))
         )
           return { outcome: "forbidden" };
 
@@ -99,6 +117,16 @@ export class OrmVisitMediaUploadCatalog implements VisitMediaUploadCatalog {
         // A session can expire while the visit row lock is blocked.
         await assertStaffSession(manager, this.staffSessionHash);
         if (visit.status !== "open") return { outcome: "conflict" };
+        if (
+          target?.kind === "operation" &&
+          !(await activeMediaOperation(
+            manager,
+            context.tenantId,
+            visitId,
+            target.operationId,
+          ))
+        )
+          return { outcome: "not_found" };
 
         const links = getVerifiedRepository(manager, VisitMediaEntity);
         const existing = await links.findOneBy({
@@ -116,8 +144,9 @@ export class OrmVisitMediaUploadCatalog implements VisitMediaUploadCatalog {
           });
           if (
             existing.deletedAt !== null ||
-            existing.operationId !== null ||
-            existing.purpose !== "intake" ||
+            existing.purpose !== purpose ||
+            (target?.kind !== "new_free" &&
+              existing.operationId !== (target?.operationId ?? null)) ||
             !asset ||
             asset.status !== "active" ||
             asset.mimeType !== record.mimeType ||
@@ -125,6 +154,22 @@ export class OrmVisitMediaUploadCatalog implements VisitMediaUploadCatalog {
             asset.sha256 !== record.sha256
           )
             return { outcome: "conflict" };
+          if (target?.kind === "new_free") {
+            const operation =
+              existing.operationId &&
+              (await activeMediaOperation(
+                manager,
+                context.tenantId,
+                visitId,
+                existing.operationId,
+              ));
+            if (
+              !operation ||
+              operation.kind !== "free" ||
+              operation.title !== target.title
+            )
+              return { outcome: "conflict" };
+          }
           const timestamp = await getVerifiedRepository(
             manager,
             VisitMediaEntity,
@@ -151,6 +196,9 @@ export class OrmVisitMediaUploadCatalog implements VisitMediaUploadCatalog {
               sizeBytes: record.sizeBytes,
               sha256: record.sha256,
               createdAt: timestamp.createdAt,
+              ...(existing.operationId === null
+                ? {}
+                : { operationId: existing.operationId }),
             },
           };
         }
@@ -159,6 +207,27 @@ export class OrmVisitMediaUploadCatalog implements VisitMediaUploadCatalog {
         await writeFile();
         const { actor, eventTime: time } =
           await permissionWriteContext(manager);
+        let operationId =
+          target?.kind === "operation" ? target.operationId : null;
+        if (target?.kind === "new_free") {
+          const operations = getVerifiedRepository(
+            manager,
+            ServiceOperationEntity,
+          );
+          const operation = await operations.save(
+            operations.create({
+              tenantId: context.tenantId,
+              visitId,
+              kind: "free",
+              templateRevisionId: null,
+              title: target.title,
+              note: null,
+              createdAt: time,
+              createdBy: actor,
+            }),
+          );
+          operationId = operation.id;
+        }
         const insertedAsset = await getVerifiedRepository(
           manager,
           MediaAssetEntity,
@@ -188,9 +257,9 @@ export class OrmVisitMediaUploadCatalog implements VisitMediaUploadCatalog {
           .values({
             tenantId: context.tenantId,
             visitId,
-            operationId: null,
+            operationId,
             assetId,
-            purpose: "intake",
+            purpose,
             uploadKey,
             createdAt: time,
             createdBy: actor,
@@ -210,6 +279,7 @@ export class OrmVisitMediaUploadCatalog implements VisitMediaUploadCatalog {
             sizeBytes: record.sizeBytes,
             sha256: record.sha256,
             createdAt: time.toISOString().replace("Z", "000Z"),
+            ...(operationId === null ? {} : { operationId }),
           },
         };
       },

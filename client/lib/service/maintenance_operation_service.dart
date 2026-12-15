@@ -1,7 +1,9 @@
 import '../core/maintenance_operation.dart';
+import '../core/operation_part.dart';
 import '../facade/maintenance_operation_facade.dart';
 export '../core/api_contract.dart' show ApiFailure;
 export '../core/maintenance_operation.dart';
+export '../core/operation_part.dart';
 export '../core/staff_auth.dart'
     show StaffNetworkException, StaffProtocolException;
 
@@ -9,6 +11,16 @@ class MaintenanceOperationService {
   MaintenanceOperationService(this._facade);
   final MaintenanceOperationFacade _facade;
   void close() => _facade.close();
+  Future<List<OperationPart>> parts(
+          String tenant, String location, String visit, String operation,
+          {required int offset}) =>
+      _facade.parts(tenant, location, visit, operation, offset: offset);
+
+  Future<void> changePart(String tenant, String location, String visit,
+          String operation, OperationPartInput? input,
+          {OperationPart? existing}) =>
+      _facade.changePart(tenant, location, visit, operation, input,
+          existing: existing);
 
   Future<List<MaintenanceOperation>> list(
           String tenant, String location, String visit) =>

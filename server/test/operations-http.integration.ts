@@ -190,6 +190,7 @@ describe("operation HTTP adapter", () => {
           }),
           note: expect.objectContaining({
             description: expect.stringContaining("5000"),
+            nullable: true,
           }),
         },
       }),
@@ -205,6 +206,19 @@ describe("operation HTTP adapter", () => {
       body.paths[
         "/api/v1/visits/{visitId}/operations/{operationId}/items/{itemId}"
       ].patch.responses["409"],
+    ).toBeDefined();
+    const parts = `${collection}/{operationId}/parts`;
+    expect(body.paths[parts].post.responses["201"]).toBeDefined();
+    expect(body.paths[parts].get.parameters).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: "limit", in: "query" }),
+      ]),
+    );
+    expect(
+      body.paths[`${parts}/{partId}`].patch.responses["409"],
+    ).toBeDefined();
+    expect(
+      body.paths[`${parts}/{partId}/void`].post.responses["200"],
     ).toBeDefined();
   });
 });

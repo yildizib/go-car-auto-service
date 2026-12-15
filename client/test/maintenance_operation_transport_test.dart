@@ -18,6 +18,52 @@ class FakeAuth implements StaffAuthFacade {
 }
 
 void main() {
+  test('part writes carry only validated fields and the selected part version',
+      () async {
+    const row = {
+      'id': '8',
+      'operationId': '4',
+      'version': '2',
+      'name': 'Seal',
+      'quantity': '1.5',
+      'code': null
+    };
+    final requests = <http.Request>[];
+    final transport = MaintenanceOperationTransport(
+        Uri.parse('https://example.test'), client: MockClient((request) async {
+      requests.add(request);
+      if (request.method == 'GET') {
+        return http.Response(
+            jsonEncode({
+              'items': [row]
+            }),
+            200);
+      }
+      return http.Response(jsonEncode(row), 200);
+    }));
+    addTearDown(transport.close);
+    final service = MaintenanceOperationService(
+        MaintenanceOperationFacade(FakeAuth(), transport));
+    final existing =
+        (await service.parts('1', '2', '3', '4', offset: 25)).single;
+    final input = OperationPartInput.parse(' Seal ', '', '1.5')!;
+    await service.changePart('1', '2', '3', '4', input);
+    await service.changePart('1', '2', '3', '4', input, existing: existing);
+    await service.changePart('1', '2', '3', '4', null, existing: existing);
+    expect(requests.map((request) => '${request.method} ${request.url.path}'), [
+      'GET /api/v1/visits/3/operations/4/parts',
+      'POST /api/v1/visits/3/operations/4/parts',
+      'PATCH /api/v1/visits/3/operations/4/parts/8',
+      'POST /api/v1/visits/3/operations/4/parts/8/void',
+    ]);
+    expect(requests.first.url.queryParameters, {'limit': '25', 'offset': '25'});
+    expect(jsonDecode(requests[1].body),
+        {'name': 'Seal', 'code': null, 'quantity': '1.5'});
+    expect(jsonDecode(requests[2].body),
+        {'version': '2', 'name': 'Seal', 'code': null, 'quantity': '1.5'});
+    expect(jsonDecode(requests.last.body), {'version': '2'});
+  });
+
   test('free create and update use the shared wire contract', () async {
     final calls = <String>[];
     final transport = MaintenanceOperationTransport(

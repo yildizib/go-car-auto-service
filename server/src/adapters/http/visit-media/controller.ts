@@ -1,11 +1,13 @@
 import {
   BadRequestException,
+  Body,
   ConflictException,
   Controller,
   ForbiddenException,
   Get,
   Header,
   Headers,
+  HttpCode,
   HttpException,
   Inject,
   NotFoundException,
@@ -30,18 +32,22 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiProperty,
+  ApiPropertyOptional,
   ApiQuery,
   ApiResponse,
   ApiTags,
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
 import { Request, Response } from "express";
+import { IsString } from "class-validator";
+import { normalizeFreeOperationTitle } from "../../../application/operations/service";
 import { StaffAuthFailure } from "../../../application/staff-auth/service";
 import {
   StaffContextInputError,
   StaffContextUnavailable,
 } from "../../../application/staff-context/service";
 import {
+  OperationMediaUploadTarget,
   VisitMediaAccess,
   VisitMediaAccessError,
   VisitMediaUploadError,
@@ -59,9 +65,19 @@ class MediaDto {
   @ApiProperty({ type: Number }) sizeBytes!: number;
   @ApiProperty() sha256!: string;
   @ApiProperty({ format: "date-time" }) createdAt!: string;
+  @ApiPropertyOptional() operationId?: string;
 }
 class MediaListDto {
   @ApiProperty({ type: [MediaDto] }) items!: MediaDto[];
+}
+class LinkMediaDto {
+  @ApiProperty() @IsString() sourceLinkId!: string;
+}
+class MediaVersionDto {
+  @ApiProperty() @IsString() version!: string;
+}
+class MediaLinkDto extends MediaVersionDto {
+  @ApiProperty() id!: string;
 }
 function selection(
   auth: string,
@@ -203,8 +219,23 @@ export class VisitMediaController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const s = selection(auth, tenant, location, res),
-      visitId = decimalId(id);
+    return this.uploadImage(
+      selection(auth, tenant, location, res),
+      decimalId(id),
+      key,
+      req,
+      res,
+    );
+  }
+
+  private async uploadImage(
+    s: ReturnType<typeof selection>,
+    visitId: string,
+    key: string,
+    req: Request,
+    res: Response,
+    target?: OperationMediaUploadTarget,
+  ) {
     if (
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
         key ?? "",
@@ -214,11 +245,11 @@ export class VisitMediaController {
     const mime = req.headers["content-type"];
     if (mime !== "image/png" && mime !== "image/jpeg")
       throw new UnsupportedMediaTypeException();
-    await map(() => this.media.authorizeUpload(s, visitId));
+    await map(() => this.media.authorizeUpload(s, visitId, target));
     const bytes = await boundedBody(req, res);
     if (!bytes.length) throw new BadRequestException();
     const result = await map(() =>
-      this.media.upload(s, visitId, key, mime, bytes),
+      this.media.upload(s, visitId, key, mime, bytes, target),
     );
     res.status(result.replayed ? 200 : 201);
     return result.media;
@@ -258,14 +289,27 @@ export class VisitMediaController {
     @Query("download") download: string | undefined,
     @Res() res: Response,
   ) {
+    return this.sendContent(
+      selection(auth, tenant, location, res),
+      decimalId(id),
+      decimalId(linkId),
+      download,
+      res,
+    );
+  }
+
+  private async sendContent(
+    s: ReturnType<typeof selection>,
+    visitId: string,
+    linkId: string,
+    download: string | undefined,
+    res: Response,
+    operationId?: string,
+  ) {
     if (download !== undefined && download !== "true" && download !== "false")
       throw new BadRequestException();
     const result = await map(() =>
-      this.media.content(
-        selection(auth, tenant, location, res),
-        decimalId(id),
-        decimalId(linkId),
-      ),
+      this.media.content(s, visitId, linkId, operationId),
     );
     res.set({
       "Content-Type": result.mimeType,
@@ -275,5 +319,178 @@ export class VisitMediaController {
       "X-Content-Type-Options": "nosniff",
     });
     res.send(result.bytes);
+  }
+
+  @Post("free-operation")
+  @ApiHeader({ name: "Idempotency-Key", required: true })
+  @ApiHeader({
+    name: "X-Operation-Title",
+    required: true,
+    description:
+      "Percent-encoded UTF-8 title. Creates the operation and its first image atomically.",
+  })
+  @ApiConsumes("image/jpeg", "image/png")
+  @ApiBody({ schema: { type: "string", format: "binary" } })
+  @ApiCreatedResponse({ type: MediaDto })
+  @ApiOkResponse({ type: MediaDto })
+  @ApiResponse({ status: 409, type: ErrorResponse })
+  @ApiResponse({ status: 413, type: ErrorResponse })
+  @ApiResponse({ status: 415, type: ErrorResponse })
+  @ApiResponse({ status: 503, type: ErrorResponse })
+  @Header("Cache-Control", "private, no-store")
+  createFreeWithImage(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Headers("idempotency-key") key: string,
+    @Headers("x-operation-title") encodedTitle: string,
+    @Param("visitId") id: string,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const s = selection(auth, tenant, location, res);
+    if (typeof encodedTitle !== "string" || encodedTitle.length > 2048)
+      throw new BadRequestException();
+    let title: string;
+    try {
+      title = normalizeFreeOperationTitle(decodeURIComponent(encodedTitle));
+    } catch {
+      throw new BadRequestException();
+    }
+    return this.uploadImage(s, decimalId(id), key, req, res, {
+      kind: "new_free",
+      title,
+    });
+  }
+
+  @Post("operations/:operationId")
+  @ApiHeader({ name: "Idempotency-Key", required: true })
+  @ApiConsumes("image/jpeg", "image/png")
+  @ApiBody({ schema: { type: "string", format: "binary" } })
+  @ApiCreatedResponse({ type: MediaDto })
+  @ApiOkResponse({ type: MediaDto })
+  @ApiResponse({ status: 409, type: ErrorResponse })
+  @ApiResponse({ status: 413, type: ErrorResponse })
+  @ApiResponse({ status: 415, type: ErrorResponse })
+  @ApiResponse({ status: 503, type: ErrorResponse })
+  @Header("Cache-Control", "private, no-store")
+  uploadToOperation(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Headers("idempotency-key") key: string,
+    @Param("visitId") id: string,
+    @Param("operationId") operationId: string,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.uploadImage(
+      selection(auth, tenant, location, res),
+      decimalId(id),
+      key,
+      req,
+      res,
+      { kind: "operation", operationId: decimalId(operationId) },
+    );
+  }
+
+  @Get("operations/:operationId")
+  @Header("Cache-Control", "private, no-store")
+  @ApiOkResponse({ type: MediaListDto })
+  listOperationMedia(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Param("visitId") id: string,
+    @Param("operationId") operationId: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return map(() =>
+      this.media.list(
+        selection(auth, tenant, location, res),
+        decimalId(id),
+        decimalId(operationId),
+      ),
+    );
+  }
+
+  @Get("operations/:operationId/:linkId/content")
+  @ApiQuery({ name: "download", required: false, type: Boolean })
+  @ApiResponse({
+    status: 200,
+    content: {
+      "image/png": { schema: { type: "string", format: "binary" } },
+      "image/jpeg": { schema: { type: "string", format: "binary" } },
+    },
+  })
+  @ApiResponse({ status: 503, type: ErrorResponse })
+  operationMediaContent(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Param("visitId") id: string,
+    @Param("operationId") operationId: string,
+    @Param("linkId") linkId: string,
+    @Query("download") download: string | undefined,
+    @Res() res: Response,
+  ) {
+    return this.sendContent(
+      selection(auth, tenant, location, res),
+      decimalId(id),
+      decimalId(linkId),
+      download,
+      res,
+      decimalId(operationId),
+    );
+  }
+
+  @Post("operations/:operationId/link")
+  @HttpCode(200)
+  @Header("Cache-Control", "private, no-store")
+  @ApiOkResponse({ type: MediaLinkDto })
+  @ApiResponse({ status: 409, type: ErrorResponse })
+  linkOperationMedia(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Param("visitId") id: string,
+    @Param("operationId") operationId: string,
+    @Res({ passthrough: true }) res: Response,
+    @Body() body: LinkMediaDto,
+  ) {
+    return map(() =>
+      this.media.link(
+        selection(auth, tenant, location, res),
+        decimalId(id),
+        decimalId(operationId),
+        decimalId(body.sourceLinkId),
+      ),
+    );
+  }
+
+  @Post("operations/:operationId/:linkId/void")
+  @HttpCode(200)
+  @Header("Cache-Control", "private, no-store")
+  @ApiOkResponse({ type: MediaLinkDto })
+  @ApiResponse({ status: 409, type: ErrorResponse })
+  voidOperationMedia(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Param("visitId") id: string,
+    @Param("operationId") operationId: string,
+    @Param("linkId") linkId: string,
+    @Res({ passthrough: true }) res: Response,
+    @Body() body: MediaVersionDto,
+  ) {
+    return map(() =>
+      this.media.voidLink(
+        selection(auth, tenant, location, res),
+        decimalId(id),
+        decimalId(operationId),
+        decimalId(linkId),
+        decimalId(body.version),
+      ),
+    );
   }
 }

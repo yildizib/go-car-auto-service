@@ -9,6 +9,9 @@ class VisitMedia {
       : id = DecimalId(_string(json, 'id')).value,
         version = DecimalId(_string(json, 'version')).value,
         visitId = DecimalId(_string(json, 'visitId')).value,
+        operationId = json['operationId'] == null
+            ? null
+            : DecimalId(_string(json, 'operationId')).value,
         assetId = DecimalId(_string(json, 'assetId')).value,
         mimeType = _string(json, 'mimeType'),
         sizeBytes = _size(json['sizeBytes']),
@@ -21,6 +24,7 @@ class VisitMedia {
     }
   }
   final String id, version, visitId, assetId, mimeType, sha256;
+  final String? operationId;
   final int sizeBytes;
   final DateTime createdAt;
 }

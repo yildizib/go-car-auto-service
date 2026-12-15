@@ -91,6 +91,8 @@ describe("operation application contract", () => {
       createFree: jest.fn(),
       update: jest.fn(),
       updateItem: jest.fn(),
+      listParts: jest.fn(),
+      changePart: jest.fn(),
     };
     const service = new OperationService(operations);
     const selection = {} as AppointmentSelection;

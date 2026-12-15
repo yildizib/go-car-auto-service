@@ -273,6 +273,9 @@ describe("operation persistence", () => {
     });
     const operationId = created.body.operation.id;
     const detail = `${operations}/${operationId}`;
+    const parts = `${detail}/parts`;
+    const partBody = { name: "  Seal ", code: " S-1 ", quantity: "2.5" };
+    await selected(http.post(parts)).send(partBody).expect(403);
     const edit = {
       version: "1",
       title: " Wheel resealed ",
@@ -373,6 +376,74 @@ describe("operation persistence", () => {
       });
     }
 
+    await selected(http.post(parts))
+      .send({ ...partBody, quantity: "0.00" })
+      .expect(400);
+    await selected(http.post(parts))
+      .send({ ...partBody, quantity: "Infinity" })
+      .expect(400);
+    await selected(http.post(parts), admin, f.a.id, f.a.otherLocation)
+      .send(partBody)
+      .expect(403);
+    await selected(http.post(parts), foreign, f.b.id, f.b.location)
+      .send(partBody)
+      .expect(404);
+    const part = await selected(http.post(parts)).send(partBody).expect(201);
+    expect(part.body).toMatchObject({
+      operationId,
+      name: "Seal",
+      code: "S-1",
+      quantity: "2.5",
+      version: "1",
+      createdBy: f.a.readerActor,
+      createdAt: expect.stringMatching(/Z$/),
+      updatedBy: null,
+    });
+    await selected(http.get(parts), admin, f.a.id, f.a.otherLocation).expect(
+      200,
+      { items: [part.body] },
+    );
+    await selected(http.get(`${parts}?limit=1&offset=1`)).expect(200, {
+      items: [],
+    });
+    await selected(http.get(`${parts}?limit=0`)).expect(400);
+    const partPath = `${parts}/${part.body.id}`;
+    const editedPart = await selected(http.patch(partPath))
+      .send({ version: "1", name: "Replacement seal", quantity: "1" })
+      .expect(200);
+    expect(editedPart.body).toMatchObject({
+      name: "Replacement seal",
+      code: null,
+      quantity: "1",
+      version: "2",
+      updatedBy: f.a.readerActor,
+    });
+    await selected(http.patch(partPath))
+      .send({ version: "1", ...partBody })
+      .expect(409);
+    await selected(http.post(`${partPath}/void`))
+      .send({ version: "2" })
+      .expect(403);
+    await grant("operation.void_open");
+    await selected(http.post(`${partPath}/void`))
+      .send({ version: "2" })
+      .expect(200, { id: part.body.id, version: "3" });
+    await selected(http.get(parts)).expect(200, { items: [] });
+    await selected(http.patch(partPath))
+      .send({ version: "3", ...partBody })
+      .expect(404);
+    const partEvents = await owner.query(
+      "SELECT action, created_by, visit_id FROM audit_event WHERE subject_type='operation_part' AND subject_id=$1 ORDER BY id",
+      [part.body.id],
+    );
+    expect(partEvents).toEqual(
+      ["operation.part.add", "operation.part.edit", "delete"].map((action) => ({
+        action,
+        created_by: f.a.readerActor,
+        visit_id: freeVisit,
+      })),
+    );
+
     await owner.query(
       "UPDATE service_visit SET status='canceled', cancellation_reason='test', updated_at=now(), updated_by=$1 WHERE id=$2",
       [f.system, freeVisit],
@@ -381,6 +452,7 @@ describe("operation persistence", () => {
     await selected(http.patch(detail))
       .send({ ...edit, version: "3" })
       .expect(409);
+    await selected(http.post(parts)).send(partBody).expect(409);
     await selected(http.get(detail)).expect(200, winner.body);
   });
 

@@ -4,6 +4,7 @@ import {
   ChecklistEdit,
   FreeOperationEdit,
   OperationEdit,
+  OperationPartChange,
   OperationPort,
 } from "../../../ports/operations";
 import { ScopedDataSource } from "../orm/runtime-sources";
@@ -67,6 +68,29 @@ export class ScopedOperations implements OperationPort {
   }
   detail(s: AppointmentSelection, visitId: string, operationId: string) {
     return this.read(s, (repo) => repo.detail(visitId, operationId));
+  }
+  listParts(
+    s: AppointmentSelection,
+    visitId: string,
+    operationId: string,
+    limit: number,
+    offset: number,
+  ) {
+    return this.read(s, (repo) =>
+      repo.listParts(visitId, operationId, limit, offset),
+    );
+  }
+  changePart(
+    s: AppointmentSelection,
+    visitId: string,
+    operationId: string,
+    change: OperationPartChange,
+  ) {
+    return this.write(s, `operation.part.${change.kind}`, (manager) =>
+      new OperationRepository(manager, s.tenant, s.location, () =>
+        assertStaffSession(manager, tokenHash(s.token)!),
+      ).changePart(visitId, operationId, change),
+    );
   }
   create(
     s: AppointmentSelection,

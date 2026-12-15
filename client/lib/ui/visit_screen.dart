@@ -297,7 +297,7 @@ class _VisitScreenState extends State<VisitScreen> {
           widget.administration?.allows('visit.read') == true)
         MaintenancePanel(
           key: ValueKey(
-              '${widget.controller.revision}:${value.id}:${value.locationId}:${value.status}:${widget.administration?.allows('operation.create')}:${widget.administration?.allows('checklist.apply')}:${widget.administration?.allows('operation.update_open')}:${widget.administration?.allows('checklist.update')}'),
+              '${widget.controller.revision}:${value.id}:${value.locationId}:${value.status}:${widget.administration?.allows('operation.create')}:${widget.administration?.allows('checklist.apply')}:${widget.administration?.allows('operation.update_open')}:${widget.administration?.allows('checklist.update')}:${widget.administration?.allows('operation.void_open')}:${widget.administration?.allows('media.add')}:${widget.administration?.allows('media.void_open')}'),
           createController: () => widget.controller.createMaintenancePanel(
               value.id,
               widget.administration?.allows('operation.create') == true &&
@@ -314,6 +314,11 @@ class _VisitScreenState extends State<VisitScreen> {
               widget.administration?.allows('operation.create') == true,
           canUpdateOperation:
               widget.administration?.allows('operation.update_open') == true,
+          canVoidPart:
+              widget.administration?.allows('operation.void_open') == true,
+          canAddImages: widget.administration?.allows('media.add') == true,
+          canVoidImages:
+              widget.administration?.allows('media.void_open') == true,
           canUpdateChecklist:
               widget.administration?.allows('checklist.update') == true,
         ),

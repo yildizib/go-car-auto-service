@@ -7,11 +7,13 @@ import {
   Get,
   Header,
   Headers,
+  HttpCode,
   Inject,
   NotFoundException,
   Param,
   Patch,
   Post,
+  Query,
   Res,
   UnauthorizedException,
 } from "@nestjs/common";
@@ -27,6 +29,7 @@ import {
   ApiOkResponse,
   ApiProperty,
   ApiPropertyOptional,
+  ApiQuery,
   ApiTags,
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
@@ -44,6 +47,8 @@ import {
   OperationInvalid,
   operationNoteLimit,
   OperationService,
+  partQuantityPattern,
+  partTextLimit,
 } from "../../../application/operations/service";
 import { StaffAuthFailure } from "../../../application/staff-auth/service";
 import {
@@ -51,7 +56,7 @@ import {
   StaffContextUnavailable,
 } from "../../../application/staff-context/service";
 import { ChecklistState } from "../../../ports/operations";
-import { decimalId } from "../contracts/scalars";
+import { decimalId, pagination } from "../contracts/scalars";
 import { ErrorResponse } from "../contracts/responses";
 
 class OperationTextDto {
@@ -77,7 +82,7 @@ class EditOperationDto extends OperationTextDto {
 }
 
 const decimalString = {
-  type: "string",
+  type: "string" as const,
   pattern: "^[1-9][0-9]*$",
   maxLength: 19,
 };
@@ -109,6 +114,60 @@ class EditItemDto {
   @MaxLength(5000)
   notApplicableReason?: string | null;
 }
+class PartBody {
+  @ApiProperty({
+    description: `Nonblank, at most ${partTextLimit} code points after trimming`,
+  })
+  @IsString()
+  name!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  code?: string | null;
+
+  @ApiProperty({
+    pattern: partQuantityPattern,
+    description: "Positive decimal string",
+  })
+  @IsString()
+  quantity!: string;
+}
+
+class PartVersion {
+  @ApiProperty(decimalString)
+  @IsString()
+  version!: string;
+}
+
+class EditPartBody extends PartBody {
+  @ApiProperty(decimalString)
+  @IsString()
+  version!: string;
+}
+
+class PartResponse {
+  @ApiProperty(decimalString) id!: string;
+  @ApiProperty(decimalString) operationId!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ type: String, nullable: true }) code!: string | null;
+  @ApiProperty({ pattern: partQuantityPattern }) quantity!: string;
+  @ApiProperty(decimalString) version!: string;
+  @ApiProperty({ format: "date-time" }) createdAt!: string;
+  @ApiProperty(decimalString) createdBy!: string;
+  @ApiProperty({ type: String, format: "date-time", nullable: true })
+  updatedAt!: string | null;
+  @ApiProperty({ ...decimalString, nullable: true }) updatedBy!: string | null;
+}
+
+class PartListResponse {
+  @ApiProperty({ type: [PartResponse] }) items!: PartResponse[];
+}
+
+class VoidedPartResponse extends PartVersion {
+  @ApiProperty(decimalString) id!: string;
+}
+
 class OperationResponse {
   @ApiProperty() id!: string;
   @ApiProperty() tenantId!: string;
@@ -318,7 +377,15 @@ export class OperationsController {
           title: "Edit free operation",
           additionalProperties: false,
           required: ["version", "title", "note"],
-          properties: { version: decimalString, ...freeText },
+          properties: {
+            version: decimalString,
+            title: freeText.title,
+            note: {
+              ...freeText.note,
+              nullable: true,
+              description: `At most ${operationNoteLimit} characters after trimming. Null or blank requires a current operation image.`,
+            },
+          },
         },
       ],
     },
@@ -371,6 +438,132 @@ export class OperationsController {
         decimalId(itemId),
         decimalId(body.version),
         { status: body.status, notApplicableReason: body.notApplicableReason },
+      ),
+    );
+  }
+
+  @Get(":operationId/parts")
+  @Header("Cache-Control", "no-store")
+  @ApiQuery({
+    name: "limit",
+    required: false,
+    schema: { type: "integer", minimum: 1, maximum: 100, default: 25 },
+  })
+  @ApiQuery({
+    name: "offset",
+    required: false,
+    schema: { type: "integer", minimum: 0, maximum: 1000000, default: 0 },
+  })
+  @ApiOkResponse({
+    type: PartListResponse,
+    description: "Requires visit.read. Excludes voided records.",
+  })
+  listParts(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Param("visitId") visitId: string,
+    @Param("operationId") operationId: string,
+    @Query("limit") limit: unknown,
+    @Query("offset") offset: unknown,
+  ) {
+    return mapErrors(async () => {
+      const { limit: size, offset: start } = pagination(limit, offset);
+      const items = await this.service.listParts(
+        selection(auth, tenant, location, res),
+        decimalId(visitId),
+        decimalId(operationId),
+        size,
+        start,
+      );
+      return { items };
+    });
+  }
+
+  @Post(":operationId/parts")
+  @Header("Cache-Control", "no-store")
+  @ApiCreatedResponse({
+    type: PartResponse,
+    description: "Requires operation.update_open at the open visit's location.",
+  })
+  addPart(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Param("visitId") visitId: string,
+    @Param("operationId") operationId: string,
+    @Body() body: PartBody,
+  ) {
+    return mapErrors(() =>
+      this.service.changePart(
+        selection(auth, tenant, location, res),
+        decimalId(visitId),
+        decimalId(operationId),
+        { kind: "add", value: body },
+      ),
+    );
+  }
+
+  @Patch(":operationId/parts/:partId")
+  @Header("Cache-Control", "no-store")
+  @ApiOkResponse({
+    type: PartResponse,
+    description: "Requires operation.update_open at the open visit's location.",
+  })
+  editPart(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Param("visitId") visitId: string,
+    @Param("operationId") operationId: string,
+    @Param("partId") partId: string,
+    @Body() body: EditPartBody,
+  ) {
+    return mapErrors(() =>
+      this.service.changePart(
+        selection(auth, tenant, location, res),
+        decimalId(visitId),
+        decimalId(operationId),
+        {
+          kind: "edit",
+          id: decimalId(partId),
+          version: decimalId(body.version),
+          value: body,
+        },
+      ),
+    );
+  }
+
+  @Post(":operationId/parts/:partId/void")
+  @Header("Cache-Control", "no-store")
+  @HttpCode(200)
+  @ApiOkResponse({
+    type: VoidedPartResponse,
+    description: "Requires operation.void_open at the open visit's location.",
+  })
+  voidPart(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Param("visitId") visitId: string,
+    @Param("operationId") operationId: string,
+    @Param("partId") partId: string,
+    @Body() body: PartVersion,
+  ) {
+    return mapErrors(() =>
+      this.service.changePart(
+        selection(auth, tenant, location, res),
+        decimalId(visitId),
+        decimalId(operationId),
+        {
+          kind: "void",
+          id: decimalId(partId),
+          version: decimalId(body.version),
+        },
       ),
     );
   }

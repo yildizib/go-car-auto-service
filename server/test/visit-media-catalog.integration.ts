@@ -21,6 +21,9 @@ import { tokenHash } from "../src/domain/staff-auth/password";
 import { MAX_MEDIA_BYTES } from "../src/ports/media/media-storage";
 import { configureApp } from "../src/app";
 import { VisitMediaModule } from "../src/adapters/http/visit-media/module";
+import { OperationsModule } from "../src/adapters/http/operations/module";
+import { OperationService } from "../src/application/operations/service";
+import { ScopedOperations } from "../src/adapters/persistence/operations/scoped-operations";
 import { ScopedVisitMedia } from "../src/adapters/persistence/media/scoped-visit-media";
 import { StaffContextService } from "../src/application/staff-context/service";
 import { StaffAuthService } from "../src/application/staff-auth/service";
@@ -871,6 +874,208 @@ describe("visit media upload PostgreSQL catalog", () => {
         .set("Idempotency-Key", randomUUID())
         .send(png)
         .expect(409);
+    } finally {
+      if (app) await app.close();
+      for (const file of await readdir(root)) await unlink(join(root, file));
+      await rmdir(root);
+    }
+  });
+
+  it("creates photo-only operations atomically and scopes shared images and voids", async () => {
+    const root = await mkdtemp(join(process.cwd(), ".ge308-media-"));
+    let app: INestApplication | undefined;
+    try {
+      const target = await makeVisit(f.a, f.a.location);
+      const wrongVisit = await makeVisit(f.a, f.a.location);
+      const staff = { role: "staff" as const, dataSource: staffDb };
+      const tenant = { role: "tenant" as const, dataSource: db };
+      const auth = new StaffAuthService(
+        new OrmStaffAuthStore(staff, staffRole),
+        new OrmStaffAuthAudit(staff, staffRole, f.system),
+      );
+      const contextService = new StaffContextService(
+        auth,
+        new OrmStaffContextStore(staff, staffRole),
+      );
+      const service = new ScopedVisitMedia(
+        contextService,
+        tenant,
+        () => PrivateFilesystem.fromEnvironment({ MEDIA_ROOT: root }),
+        new SharpMediaValidator(),
+      );
+      const module = await Test.createTestingModule({
+        imports: [
+          VisitMediaModule.register(service),
+          OperationsModule.register(
+            new OperationService(new ScopedOperations(contextService, tenant)),
+          ),
+        ],
+      }).compile();
+      app = module.createNestApplication({ bodyParser: false });
+      configureApp(app);
+      await app.init();
+      const api = request(app.getHttpServer());
+      const headers = {
+        Authorization: `Bearer ${tokens.get(f.a.actor)!}`,
+        "X-Tenant-Id": f.a.id,
+        "X-Location-Id": f.a.location,
+      };
+      const foreignHeaders = {
+        Authorization: `Bearer ${tokens.get(f.b.actor)!}`,
+        "X-Tenant-Id": f.b.id,
+        "X-Location-Id": f.b.location,
+      };
+      const png = await sharp({
+        create: { width: 2, height: 2, channels: 3, background: "#abcdef" },
+      })
+        .png()
+        .toBuffer();
+      const media = `/api/v1/visits/${target}/media`;
+      const operations = `/api/v1/visits/${target}/operations`;
+      const idempotencyKey = randomUUID();
+      const photoOnly = (bytes: Buffer, title = "Jant fotoğrafı") =>
+        api
+          .post(`${media}/free-operation`)
+          .set(headers)
+          .set("Idempotency-Key", idempotencyKey)
+          .set("Content-Type", "image/png")
+          .set("X-Operation-Title", encodeURIComponent(title))
+          .send(bytes);
+      await photoOnly(Buffer.from("not a PNG")).expect(415);
+      await api.get(operations).set(headers).expect(200, { items: [] });
+      expect(await readdir(root)).toEqual([]);
+      const initial = await photoOnly(png).expect(201);
+      await photoOnly(png).expect(200, initial.body);
+      await photoOnly(png, "Different title").expect(409);
+      const operationId = initial.body.operationId;
+      const detail = `${operations}/${operationId}`;
+      const opMedia = `${media}/operations/${operationId}`;
+      await api
+        .get(detail)
+        .set(headers)
+        .expect(200)
+        .expect(({ body }) => {
+          expect(body.operation).toMatchObject({
+            title: "Jant fotoğrafı",
+            kind: "free",
+            note: null,
+            createdBy: f.a.actor,
+            version: "1",
+          });
+        });
+      await api.get(media).set(headers).expect(200, { items: [] });
+      await api
+        .get(opMedia)
+        .set(headers)
+        .expect(200, { items: [initial.body] });
+      await api
+        .get(`${opMedia}/${initial.body.id}/content`)
+        .set(headers)
+        .expect(200, png);
+      await api
+        .get(`${opMedia}/${initial.body.id}/content`)
+        .set(foreignHeaders)
+        .expect(404);
+      const voidInitial = `${opMedia}/${initial.body.id}/void`;
+      await api
+        .post(voidInitial)
+        .set(headers)
+        .send({ version: "1" })
+        .expect(409);
+
+      const uploadIntake = (
+        visitId: string,
+        selected: Record<string, string>,
+      ) =>
+        api
+          .post(`/api/v1/visits/${visitId}/media`)
+          .set(selected)
+          .set("Content-Type", "image/png")
+          .set("Idempotency-Key", randomUUID())
+          .send(png)
+          .expect(201);
+      const wrong = await uploadIntake(wrongVisit, headers);
+      const foreign = await uploadIntake(foreignVisit, foreignHeaders);
+      const link = (sourceLinkId: string) =>
+        api.post(`${opMedia}/link`).set(headers).send({ sourceLinkId });
+      await link(wrong.body.id).expect(404);
+      await link(foreign.body.id).expect(404);
+      const intake = await uploadIntake(target, headers);
+      const shared = await link(intake.body.id).expect(200);
+      await link(intake.body.id).expect(200, shared.body);
+      await api
+        .get(`${opMedia}/${shared.body.id}/content`)
+        .set(headers)
+        .expect(200, png);
+      await api
+        .post(voidInitial)
+        .set(headers)
+        .send({ version: "1" })
+        .expect(200);
+      await api
+        .get(`${opMedia}/${initial.body.id}/content`)
+        .set(headers)
+        .expect(404);
+      await api
+        .post(`${opMedia}/${shared.body.id}/void`)
+        .set(headers)
+        .send({ version: "1" })
+        .expect(409);
+      await api
+        .patch(detail)
+        .set(headers)
+        .send({
+          version: "1",
+          title: "Documented repair",
+          note: "Seal changed",
+        })
+        .expect(200);
+      await api
+        .post(`${opMedia}/${shared.body.id}/void`)
+        .set(headers)
+        .send({ version: "1" })
+        .expect(200);
+      await api.get(opMedia).set(headers).expect(200, { items: [] });
+      await api
+        .get(`${media}/${intake.body.id}/content`)
+        .set(headers)
+        .expect(200, png);
+      await api
+        .patch(detail)
+        .set(headers)
+        .send({ version: "2", title: "Repair", note: null })
+        .expect(400);
+      const lastImage = await api
+        .post(opMedia)
+        .set(headers)
+        .set("Content-Type", "image/png")
+        .set("Idempotency-Key", randomUUID())
+        .send(png)
+        .expect(201);
+      const [edit, removal] = await Promise.all([
+        api
+          .patch(detail)
+          .set(headers)
+          .send({ version: "2", title: "Repair", note: null }),
+        api
+          .post(`${opMedia}/${lastImage.body.id}/void`)
+          .set(headers)
+          .send({ version: "1" }),
+      ]);
+      expect([
+        [200, 409],
+        [400, 200],
+      ]).toContainEqual([edit.status, removal.status]);
+      const after = await api.get(detail).set(headers).expect(200);
+      const remaining = await api.get(opMedia).set(headers).expect(200);
+      expect(
+        after.body.operation.note !== null || remaining.body.items.length === 1,
+      ).toBe(true);
+      const spec = await api.get("/api/v1/openapi.json").expect(200);
+      expect(
+        spec.body.paths["/api/v1/visits/{visitId}/media/free-operation"].post
+          .requestBody.content,
+      ).toHaveProperty("image/png");
     } finally {
       if (app) await app.close();
       for (const file of await readdir(root)) await unlink(join(root, file));

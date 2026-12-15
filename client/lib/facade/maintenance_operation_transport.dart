@@ -41,13 +41,27 @@ class MaintenanceOperationTransport {
     final item = RegExp(
             r'^/api/v1/visits/[1-9][0-9]*/operations/[1-9][0-9]*/items/[1-9][0-9]*$')
         .hasMatch(uri.path);
+    final partPath = RegExp(
+            r'^/api/v1/visits/[1-9][0-9]*/operations/[1-9][0-9]*/parts(?:/[1-9][0-9]*(/void)?)?$')
+        .firstMatch(uri.path);
+    final partList = partPath != null && uri.path.endsWith('/parts');
+    final partVoid = partPath?.group(1) != null;
+    final page = partList &&
+        method == 'GET' &&
+        uri.queryParametersAll.entries.every((entry) =>
+            const {'limit', 'offset'}.contains(entry.key) &&
+            entry.value.length == 1 &&
+            RegExp(r'^(0|[1-9][0-9]{0,6})$').hasMatch(entry.value.single));
     if (uri.hasAuthority ||
         uri.hasScheme ||
         uri.hasFragment ||
-        uri.hasQuery ||
-        !((method == 'GET' && (list || detail)) ||
-            (method == 'POST' && list) ||
-            (method == 'PATCH' && (detail || item)))) {
+        (uri.hasQuery && !page) ||
+        !((method == 'GET' && (list || detail || partList)) ||
+            (method == 'POST' && (list || partList || partVoid)) ||
+            (method == 'PATCH' &&
+                (detail ||
+                    item ||
+                    (partPath != null && !partList && !partVoid))))) {
       throw ArgumentError('Invalid API operation');
     }
     try {

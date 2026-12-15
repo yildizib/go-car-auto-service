@@ -16,7 +16,12 @@ export interface VisitMediaSummary {
   sizeBytes: number;
   sha256: string;
   createdAt: string;
+  operationId?: string;
 }
+
+export type OperationMediaUploadTarget =
+  | { kind: "operation"; operationId: string }
+  | { kind: "new_free"; title: string };
 
 export type VisitMediaSelection = {
   token: string;
@@ -37,6 +42,7 @@ export abstract class VisitMediaAccess {
   abstract authorizeUpload(
     selection: VisitMediaSelection,
     visitId: string,
+    target?: OperationMediaUploadTarget,
   ): Promise<void>;
   abstract upload(
     selection: VisitMediaSelection,
@@ -44,16 +50,32 @@ export abstract class VisitMediaAccess {
     key: string,
     mime: string,
     bytes: Buffer,
+    target?: OperationMediaUploadTarget,
   ): Promise<{ media: VisitMediaSummary; replayed: boolean }>;
   abstract list(
     selection: VisitMediaSelection,
     visitId: string,
+    operationId?: string,
   ): Promise<{ items: VisitMediaSummary[] }>;
   abstract content(
     selection: VisitMediaSelection,
     visitId: string,
     linkId: string,
+    operationId?: string,
   ): Promise<{ bytes: Buffer; mimeType: MediaType }>;
+  abstract link(
+    selection: VisitMediaSelection,
+    visitId: string,
+    operationId: string,
+    sourceLinkId: string,
+  ): Promise<{ id: string; version: string }>;
+  abstract voidLink(
+    selection: VisitMediaSelection,
+    visitId: string,
+    operationId: string,
+    linkId: string,
+    version: string,
+  ): Promise<{ id: string; version: string }>;
 }
 
 /**

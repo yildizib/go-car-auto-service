@@ -9,10 +9,12 @@ class FreeOperationWidget extends StatefulWidget {
     required this.controller,
     required this.canCreate,
     required this.canUpdate,
+    this.allowEmptyNote = false,
   });
 
   final MaintenanceOperationController controller;
   final bool canCreate, canUpdate;
+  final bool allowEmptyNote;
 
   @override
   State<FreeOperationWidget> createState() => _FreeOperationWidgetState();
@@ -37,7 +39,8 @@ class _FreeOperationWidgetState extends State<FreeOperationWidget> {
   void _prepareReview() {
     if (!_form.currentState!.validate()) return;
     setState(() {
-      _review = FreeOperationContent.validate(_title.text, _note.text);
+      _review = FreeOperationContent.validate(_title.text, _note.text,
+          allowEmptyNote: widget.allowEmptyNote);
     });
   }
 
@@ -76,10 +79,12 @@ class _FreeOperationWidgetState extends State<FreeOperationWidget> {
       maxLines: 6,
       decoration: InputDecoration(
           labelText: maintenanceCopy(context, MaintenanceCopy.note)),
-      validator: (value) => FreeOperationContent.isValid(
-              value ?? '', FreeOperationContent.noteLimit)
-          ? null
-          : maintenanceCopy(context, MaintenanceCopy.invalidNote),
+      validator: (value) =>
+          (widget.allowEmptyNote && (value ?? '').trim().isEmpty) ||
+                  FreeOperationContent.isValid(
+                      value ?? '', FreeOperationContent.noteLimit)
+              ? null
+              : maintenanceCopy(context, MaintenanceCopy.invalidNote),
     );
     return Form(
       key: _form,

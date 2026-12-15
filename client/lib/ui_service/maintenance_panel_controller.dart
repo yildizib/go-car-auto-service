@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import '../service/maintenance_operation_service.dart';
 import '../service/template_service.dart';
 import 'maintenance_operation_controller.dart';
+import 'operation_parts_controller.dart';
+import 'operation_media_controller.dart';
 
 class MaintenanceChoice {
   const MaintenanceChoice(this.id, this.tr, this.en, this.es, this.suggestAtKm);
@@ -12,7 +14,7 @@ class MaintenanceChoice {
 class MaintenancePanelController extends ChangeNotifier {
   MaintenancePanelController(this._service, this._templates, this.tenant,
       this.location, this.visit, this.canCreate,
-      {this.canCreateFree = false, this.onFreeSaved}) {
+      {this.canCreateFree = false, this.onFreeSaved, this.createMedia}) {
     _newOperationController();
   }
   final MaintenanceOperationService _service;
@@ -20,7 +22,12 @@ class MaintenancePanelController extends ChangeNotifier {
   final String tenant, location, visit;
   final bool canCreate, canCreateFree;
   final VoidCallback? onFreeSaved;
+  final OperationMediaController Function(String? operation)? createMedia;
+  OperationPartsController parts(String id) =>
+      OperationPartsController(_service, tenant, location, visit, id,
+          onSaved: onFreeSaved);
   bool showFree = false;
+  bool photoCreate = false;
   late MaintenanceOperationController operation;
   bool get freeCreateNeedsRefresh =>
       showFree &&
@@ -71,20 +78,21 @@ class MaintenancePanelController extends ChangeNotifier {
     operation.clearProtectedData();
   }
 
-  void newOperation({bool free = false}) {
+  void newOperation({bool free = false, bool photo = false}) {
     if (operation.busy ||
         denied ||
         freeCreateNeedsRefresh ||
         !(free ? canCreateFree : canCreate)) {
       return;
     }
-    _replaceOperation(free: free);
+    _replaceOperation(free: free, photo: photo);
   }
 
-  void _replaceOperation({required bool free}) {
+  void _replaceOperation({required bool free, bool photo = false}) {
     operation.removeListener(_changed);
     operation.dispose();
     showFree = free;
+    photoCreate = photo;
     _newOperationController();
     notifyListeners();
   }
@@ -92,7 +100,18 @@ class MaintenancePanelController extends ChangeNotifier {
   Future<void> selectOperation(MaintenanceOperation selected) async {
     if (operation.busy || denied || _disposed || freeCreateNeedsRefresh) return;
     showFree = selected.isFree;
+    photoCreate = false;
     await operation.load(selected.id, kind: selected.kind);
+  }
+
+  Future<void> openCreatedPhoto(String id) async {
+    if (_disposed || denied || !photoCreate) return;
+    photoCreate = false;
+    await operation.load(id, kind: 'free');
+  }
+
+  void cancelPhoto() {
+    if (photoCreate) _replaceOperation(free: false);
   }
 
   Future<void> refreshAfterFreeCreate() async {

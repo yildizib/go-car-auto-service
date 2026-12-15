@@ -269,11 +269,11 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-307 — Deliver free operations and open-visit updates
 
-**Priority:** P0. **Phase:** C. **Mandatory:** V1. **Status:** In progress. **Issue:** [#32](https://github.com/yildizib/go-car-auto-service/issues/32). **Dependencies:** GE-206. **Flows:** F8. **Details:** [plan](features/ge-307/plan.md), [tasks](features/ge-307/tasks.md), [delivery](features/ge-307/teslim-kaydi.md).
+**Priority:** P0. **Phase:** C. **Mandatory:** V1. **Status:** Closed. **Issue:** [#32](https://github.com/yildizib/go-car-auto-service/issues/32). **Dependencies:** GE-206. **Flows:** F8. **Details:** [PR #115](https://github.com/yildizib/go-car-auto-service/pull/115) delivered note-only free operations. [Delivery evidence](features/ge-307/teslim-kaydi.md).
 
 ### GE-308 — Deliver replaced parts and operation media links
 
-**Priority:** P0. **Phase:** C. **Mandatory:** V1. **Status:** Planned. **Issue:** [#39](https://github.com/yildizib/go-car-auto-service/issues/39). **Dependencies:** GE-207, GE-306, GE-307. **Flows:** F7, F8, F9. **Details:** [plan](features/ge-308/plan.md), [tasks](features/ge-308/tasks.md), [delivery](features/ge-308/teslim-kaydi.md).
+**Priority:** P0. **Phase:** C. **Mandatory:** V1. **Status:** In progress. **Issue:** [#39](https://github.com/yildizib/go-car-auto-service/issues/39). **Dependencies:** GE-207, GE-306, GE-307. **Flows:** F7, F8, F9. **Details:** [plan](features/ge-308/plan.md), [tasks](features/ge-308/tasks.md), [delivery](features/ge-308/teslim-kaydi.md).
 
 ### GE-309 — Complete service-work actor, audit, and restore integration
 

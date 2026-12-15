@@ -199,6 +199,8 @@ void startApp({required bool platform}) {
         )),
         maintenanceTemplates:
             TemplateService(TemplateFacade(facade, transport)),
+        operationMedia:
+            OperationMediaService(VisitMediaFacade(facade, transport)),
       );
       visitMedia = VisitMediaController(
         VisitMediaService(VisitMediaFacade(facade, transport)),

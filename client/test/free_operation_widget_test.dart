@@ -2,14 +2,17 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_electric_client/service/maintenance_operation_service.dart';
+import 'package:go_electric_client/service/visit_media_service.dart';
 import 'package:go_electric_client/service/visit_timeline_service.dart';
 import 'package:go_electric_client/ui/maintenance_panel.dart';
 import 'package:go_electric_client/ui_service/maintenance_panel_controller.dart';
+import 'package:go_electric_client/ui_service/operation_media_controller.dart';
 import 'package:go_electric_client/ui_service/visit_controller.dart';
 import 'package:go_electric_client/ui_service/visit_timeline_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'maintenance_operation_test.dart' as maintenance;
+import 'operation_contribution_widget_test.dart' show Photos;
 import 'visit_test.dart' as visits;
 
 MaintenanceDetail freeDetail({
@@ -44,6 +47,11 @@ class FreeService extends maintenance.FakeService {
   Completer<MaintenanceDetail>? pendingCreate;
   final versions = <String>[];
   bool failCreate = false;
+  @override
+  Future<List<OperationPart>> parts(
+          String tenant, String location, String visit, String operation,
+          {required int offset}) async =>
+      [];
 
   @override
   Future<List<MaintenanceOperation>> list(
@@ -91,6 +99,11 @@ class FreeService extends maintenance.FakeService {
   }
 }
 
+class EmptyOperationMedia extends Photos {
+  @override
+  VisitMediaService gallery(String operationId) => attached;
+}
+
 class TimelineRecorder implements VisitTimelineService {
   final filters = <(String?, String?)>[];
 
@@ -113,6 +126,7 @@ Widget panel(
   bool writable = true,
   String language = 'en',
   Key? key,
+  OperationMediaController Function(String? operation)? media,
 }) =>
     MaterialApp(
       locale: Locale(language),
@@ -127,7 +141,7 @@ Widget panel(
                 key: key,
                 createController: () => MaintenancePanelController(
                     service, maintenance.FakeTemplates(), '1', '2', '3', false,
-                    canCreateFree: true),
+                    canCreateFree: true, createMedia: media),
                 mileage: null,
                 canCreate: false,
                 canCreateFree: true,
@@ -142,6 +156,27 @@ Widget panel(
     );
 
 void main() {
+  testWidgets('selected operation mounts parts and media together',
+      (tester) async {
+    final context = visits.selection();
+    final service = FreeService()..free = freeDetail();
+    await tester.pumpWidget(panel(service,
+        width: 340,
+        media: (operation) => OperationMediaController(
+            EmptyOperationMedia(), context, '3', operation)));
+    await tester.pumpAndSettle();
+    for (final title in ['Cabin repair', 'Maintenance #5']) {
+      final choice = find.text(title).first;
+      await tester.ensureVisible(choice);
+      await tester.tap(choice);
+      await tester.pumpAndSettle();
+      expect(find.text('Replaced parts'), findsOneWidget);
+      expect(find.text('Operation images'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+    context.dispose();
+  });
   test('free content validates trimmed length boundaries', () {
     expect(FreeOperationContent.validate('title', ' \n '), isNull);
     expect(FreeOperationContent.validate(' ', 'note'), isNull);
