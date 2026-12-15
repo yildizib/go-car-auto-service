@@ -47,6 +47,8 @@ import { VisitTimelineService } from "./application/visit-timeline/service";
 import { VisitTimelineModule } from "./adapters/http/visit-timeline/module";
 import { ScopedVisitTimeline } from "./adapters/persistence/visit/visit-timeline.repository";
 import { ScopedVisits } from "./adapters/persistence/visit/scoped-visits";
+import { ServiceHistoryModule } from "./adapters/http/service-history/module";
+import { ScopedServiceHistory } from "./adapters/persistence/history/service-history.repository";
 import { OperationsModule } from "./adapters/http/operations/module";
 import { OperationService } from "./application/operations/service";
 import { ScopedOperations } from "./adapters/persistence/operations/scoped-operations";
@@ -147,6 +149,9 @@ export class AppModule {
           new VisitService(
             new ScopedVisits(contextService, sources.tenant, service),
           ),
+        ),
+        ServiceHistoryModule.register(
+          new ScopedServiceHistory(contextService, sources.tenant),
         ),
         VisitTimelineModule.register(
           new VisitTimelineService(

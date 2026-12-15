@@ -50,6 +50,9 @@ function violations(name: string, source: string): string[] {
   const visitRepository = normalized.endsWith(
     "/src/adapters/persistence/visit/visit.repository.ts",
   );
+  const serviceHistoryRepository = normalized.endsWith(
+    "/src/adapters/persistence/history/service-history.repository.ts",
+  );
   const templateRepository = normalized.endsWith(
     "/src/adapters/persistence/templates/template.repository.ts",
   );
@@ -355,7 +358,16 @@ function violations(name: string, source: string): string[] {
         !auditRepository &&
         !mediaCatalog &&
         !visitMediaScope &&
-        !permissionSecurity
+        !permissionSecurity &&
+        !(
+          serviceHistoryRepository &&
+          node.importClause?.namedBindings &&
+          ts.isNamedImports(node.importClause.namedBindings) &&
+          node.importClause.namedBindings.elements.every(
+            (item) =>
+              (item.propertyName ?? item.name).text === "permissionAllowed",
+          )
+        )
       )
         errors.push("permission capability import");
       if (module.endsWith("orm-media-scope") && !mediaCatalog && !mediaScope)

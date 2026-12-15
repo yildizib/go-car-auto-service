@@ -382,6 +382,43 @@ class StaffHttpTransport implements StaffAuthTransport {
     );
   }
 
+  Future<Map<String, Object?>> sendHistory(
+    String path, {
+    required String bearer,
+    required String tenantId,
+    required String locationId,
+  }) {
+    DecimalId(tenantId);
+    DecimalId(locationId);
+    final uri = Uri.parse(path);
+    final match = RegExp(
+      r'^/api/v1/(customers|vehicles)/([1-9][0-9]*)/history/(visits|associations)$',
+    ).firstMatch(uri.path);
+    final allowed = {
+      'limit',
+      'offset',
+      if (match?.group(3) == 'visits') ...[
+        'locationId',
+        'status',
+        'from',
+        'to'
+      ] else
+        'state',
+    };
+    if (uri.hasScheme ||
+        uri.hasAuthority ||
+        uri.hasFragment ||
+        match == null ||
+        uri.queryParametersAll.entries.any(
+          (entry) => !allowed.contains(entry.key) || entry.value.length != 1,
+        )) {
+      throw ArgumentError('Invalid API operation');
+    }
+    DecimalId(match.group(2)!);
+    return _send('GET', path,
+        bearer: bearer, tenantId: tenantId, locationId: locationId);
+  }
+
   Future<Map<String, Object?>> sendCustomer(
     String method,
     String path, {

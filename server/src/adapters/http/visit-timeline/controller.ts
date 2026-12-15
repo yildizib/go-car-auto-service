@@ -1,16 +1,13 @@
 import {
   BadRequestException,
   Controller,
-  ForbiddenException,
   Get,
   Header,
   Headers,
   Inject,
-  NotFoundException,
   Param,
   Query,
   Res,
-  UnauthorizedException,
 } from "@nestjs/common";
 import {
   ApiBadRequestResponse,
@@ -26,18 +23,16 @@ import {
 } from "@nestjs/swagger";
 import { Response } from "express";
 import { VisitTimelineService } from "../../../application/visit-timeline/service";
-import { VisitFailure, VisitInvalid } from "../../../application/visit/service";
-import { StaffAuthFailure } from "../../../application/staff-auth/service";
-import {
-  StaffContextInputError,
-  StaffContextUnavailable,
-} from "../../../application/staff-context/service";
 import {
   appointmentInstant,
   decimalId,
   pagination,
 } from "../contracts/scalars";
 import { ErrorResponse } from "../contracts/responses";
+import {
+  mapVisitReadErrors,
+  visitReadSelection,
+} from "../contracts/staff-visit-read";
 
 class TimelineEventType {
   @ApiProperty() action!: string;
@@ -76,47 +71,6 @@ class TimelineDetail {
   @ApiProperty({ format: "date-time" }) createdAt!: string;
   @ApiProperty() actorName!: string;
   @ApiProperty({ type: [TimelineEvent] }) events!: TimelineEvent[];
-}
-
-function selection(
-  auth: string,
-  tenant: string,
-  location: string,
-  res: Response,
-) {
-  const token = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(auth ?? "")?.[1];
-  if (!token) throw new UnauthorizedException("Invalid session");
-  const request = res.getHeader("x-request-id");
-  if (typeof request !== "string") throw new Error("Missing server request ID");
-  return {
-    token,
-    tenant: decimalId(tenant),
-    location: decimalId(location),
-    request,
-  };
-}
-async function mapErrors<T>(work: () => Promise<T>): Promise<T> {
-  try {
-    return await work();
-  } catch (error) {
-    if (
-      error instanceof VisitInvalid ||
-      error instanceof StaffContextInputError
-    )
-      throw new BadRequestException();
-    if (error instanceof VisitFailure) {
-      if (error.kind === "forbidden") throw new ForbiddenException();
-      if (error.kind === "not_found") throw new NotFoundException();
-    }
-    if (error instanceof StaffContextUnavailable)
-      throw new ForbiddenException();
-    if (error instanceof StaffAuthFailure) {
-      if (error.kind === "expired" || error.kind === "change_required")
-        throw new ForbiddenException();
-      throw new UnauthorizedException();
-    }
-    throw error;
-  }
 }
 
 @ApiTags("visit timeline")
@@ -165,7 +119,7 @@ export class VisitTimelineController {
     @Param("visitId") visitId: string,
     @Query() query: Record<string, unknown>,
   ) {
-    const s = selection(auth, tenant, location, res);
+    const s = visitReadSelection(auth, tenant, location, res);
     if (
       Object.keys(query).some(
         (key) => !["from", "to", "limit", "cursor"].includes(key),
@@ -183,7 +137,7 @@ export class VisitTimelineController {
       v.replace(/\.(\d+)Z$/, (_, f: string) => `.${f.padEnd(6, "0")}Z`);
     if (start && end && comparable(start) >= comparable(end))
       throw new BadRequestException();
-    return mapErrors(() =>
+    return mapVisitReadErrors(() =>
       this.service.listWithCursor(
         s,
         decimalId(visitId),
@@ -212,9 +166,9 @@ export class VisitTimelineController {
     @Param("visitId") visitId: string,
     @Param("requestId") requestId: string,
   ) {
-    return mapErrors(() =>
+    return mapVisitReadErrors(() =>
       this.service.detail(
-        selection(auth, tenant, location, res),
+        visitReadSelection(auth, tenant, location, res),
         decimalId(visitId),
         requestId,
       ),

@@ -582,6 +582,19 @@ describe("scoped ORM runtime bootstrap", () => {
         customerName: "Boot Strap",
         plate: "BOOT",
       });
+      const history = await call(
+        "get",
+        `/api/v1/customers/${customerId}/history/visits`,
+      ).expect(200);
+      expect(history.body.items).toEqual([
+        expect.objectContaining({
+          id: visit.body.id,
+          customerId,
+          vehicleId,
+          locationId: fixture.a.location,
+          locationName: "primary",
+        }),
+      ]);
       await call("patch", `/api/v1/visits/${visit.body.id}`)
         .send({
           version: detail.body.version,

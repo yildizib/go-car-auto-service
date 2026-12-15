@@ -35,6 +35,8 @@ import 'intake_screen.dart';
 import '../ui_service/visit_controller.dart';
 import '../ui_service/visit_media_controller.dart';
 import 'visit_screen.dart';
+import '../ui_service/service_history_controller.dart';
+import 'service_history_screen.dart';
 
 /// A presentation route contract; the server remains the authorization boundary.
 class AppDestination {
@@ -58,6 +60,7 @@ class FoundationApp extends StatelessWidget {
     this.appointments,
     this.intake,
     this.visits,
+    this.serviceHistory,
     this.visitMedia,
     this.templates,
     this.administration,
@@ -76,6 +79,7 @@ class FoundationApp extends StatelessWidget {
   final AppointmentController? appointments;
   final IntakeController? intake;
   final VisitController? visits;
+  final ServiceHistoryControllerFactory? serviceHistory;
   final VisitMediaController? visitMedia;
   final TemplateController? templates;
   final TenantAdministrationController? administration;
@@ -134,6 +138,41 @@ class FoundationApp extends StatelessWidget {
           ),
         );
 
+    Widget historyAction(HistorySubjectKind kind, String id, String name) {
+      final factory = serviceHistory;
+      final access = administration;
+      if (factory == null || access == null) return const SizedBox.shrink();
+      return ListenableBuilder(
+        listenable: access,
+        builder: (context, _) {
+          final related =
+              kind == HistorySubjectKind.customer ? 'vehicle' : 'customer';
+          if (!access.allows('history.read') ||
+              !access.allows('${kind.name}.read') ||
+              !(access.allows('visit.read') ||
+                  access.allows('$related.read'))) {
+            return const SizedBox.shrink();
+          }
+          return TextButton(
+            onPressed: () {
+              final history = factory.create((kind: kind, id: id));
+              Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => ServiceHistoryScreen(
+                  controller: history,
+                  administration: access,
+                  subjectName: name,
+                  createMaintenance: visits?.hasMaintenance == true
+                      ? (id) => visits!.createMaintenancePanel(id, false)
+                      : null,
+                ),
+              ));
+            },
+            child: Text(serviceHistoryTitle(context)),
+          );
+        },
+      );
+    }
+
     final routes = <String, AppDestination>{
       ...destinations,
       if (controller.isPlatform && platformSupport != null)
@@ -179,13 +218,19 @@ class FoundationApp extends StatelessWidget {
         if (customers != null)
           '/customers': AppDestination(
             requiresSession: true,
-            builder: (_) => CustomerScreen(controller: customers!),
+            builder: (_) => CustomerScreen(
+              controller: customers!,
+              historyAction: (id, name) =>
+                  historyAction(HistorySubjectKind.customer, id, name),
+            ),
           ),
         if (vehicles != null)
           '/vehicles': AppDestination(
             requiresSession: true,
             builder: (_) => VehicleScreen(
               controller: vehicles!,
+              historyAction: (id, name) =>
+                  historyAction(HistorySubjectKind.vehicle, id, name),
               onChangeLocation: staffContext?.start,
               onSignOut: staffAuth?.signOut,
             ),
