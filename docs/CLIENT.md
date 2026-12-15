@@ -41,10 +41,10 @@ python3 tool/test_boundaries.py
 ```
 
 From `client/platform/`, run `flutter pub get --enforce-lockfile` and
-`flutter analyze --no-pub`. Build each affected active target on a supported
-host. Local CI prioritizes the Android debug APK alongside format, analysis,
-widget and boundary tests. Defer iOS, iPadOS and both macOS packages until
-explicitly resumed.
+`flutter analyze --no-pub` for shared source compatibility. Android is the only
+active target. Local CI runs the Android debug APK build alongside format,
+analysis, widget and boundary tests. Defer Windows, Linux, macOS, iOS and
+iPadOS client work until explicitly resumed.
 
 Flutter 3.50.1 uses the Flutter team's `material_ui` package for Material
 widgets as described in the [Material UI migration guide](https://docs.flutter.dev/release/breaking-changes/material-ui-and-cupertino-ui).

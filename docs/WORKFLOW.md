@@ -29,11 +29,13 @@ flowchart LR
 
 - A release branch starts from `develop`. Its PR targets `main`. After the user approves and merges it, tag the merged `main` commit and sync `main` back to `develop`; then remove the temporary release branch.
 - A server release builds a versioned container image, checks migration compatibility, deploys, verifies health and key tenant workflows, and records a rollback path. Database changes must remain compatible with already installed clients during rollout.
-- Build and validate the private Android APK first. Validate supported desktop packages before releasing them. Defer iOS, iPadOS and macOS until explicitly resumed. Signing credentials stay outside the repository.
+- Android is the only active client target. Build and validate the private Android APK. Defer Windows, Linux, macOS, iOS and iPadOS client work until explicitly resumed. Signing credentials stay outside the repository.
 - `/api/v1` remains compatible with the current and previous deployed client minor versions during staggered updates. Breaking changes require an explicit transition and version plan.
 - Build and validate release artifacts locally; publishing or production deployment remains a user decision. Never bypass failed checks to merge or release.
 
 ## Quality gates
+
+When the product owner directs single-agent delivery, perform author verification, review and architecture assessment, behavioral testing, clean-checkout CI, and evidence review as sequential passes. Record the single executor and each pass separately. In this mode the separate passes satisfy the workflow's reviewer, Tester and CI role requirements; they are not independent personnel approvals. The product owner retains acceptance authority and may delegate delivery against the recorded evidence.
 
 Before requesting review, run checks relevant to the change:
 
@@ -82,7 +84,7 @@ python3 tool/test_boundaries.py
 flutter build apk --debug --no-pub
 ```
 
-From `client/platform/`, run `flutter pub get --enforce-lockfile` and `flutter analyze --no-pub`. For mobile workflow changes, run an Android smoke test and identify the emulator or physical device and any simulated services. Run other affected active target builds on suitable hosts; record any that cannot be run. Defer iOS, iPadOS and both macOS packages. An Android result provides no evidence for other targets.
+From `client/platform/`, run `flutter pub get --enforce-lockfile` and `flutter analyze --no-pub` as shared source checks. For mobile workflow changes, run an Android smoke test and identify the emulator or physical device and any simulated services. Only Android builds and device checks apply to current client PRs and releases. Record other targets as deferred. Keep server, data and security gates in force.
 
 From the repository root, run the documentation checks with the lockfile-pinned Mermaid parser:
 

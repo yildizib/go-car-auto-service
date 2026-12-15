@@ -4,10 +4,10 @@ Planned work: [issue #43](https://github.com/yildizib/go-car-auto-service/issues
 
 ## Scope and acceptance
 
-- [ ] Build and validate the private Android APK first, then Windows and Linux service and separate platform desktop packages. Defer macOS packaging and iOS/iPadOS pilot planning until explicitly resumed.
-- [ ] Run actual Android camera/OCR success/correction/failure, intake-to-delivery, staff/admin permissions, three locales, desktop manual intake, platform MFA/support, and responsive/accessibility smoke tests.
+- [ ] Build and validate the private Android APK. Defer all desktop and Apple packages until explicitly resumed.
+- [ ] Run actual Android camera/OCR success/correction/failure, manual intake through delivery, staff and tenant admin permissions, three locales, and responsive/accessibility smoke tests. Retain server-side platform MFA and support checks.
 - [ ] Keep signing credentials out of the repository and record target-specific limitations rather than claiming unsupported builds passed.
-- [ ] Acceptance: each affected target's format/analyze/test/build gate and device/desktop smoke result is recorded.
+- [ ] Record shared source checks, the Android build and Android device results.
 
 ## Dependencies
 

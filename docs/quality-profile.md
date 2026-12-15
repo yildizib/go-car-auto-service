@@ -6,7 +6,7 @@ Updated 2026-12-12. Scope: `yildizib/go-car-auto-service`. [Architect planning v
 | --- | --- |
 | Documentation | Node 22.19.0 locked install, moderate dependency audit, checker fixture suite and link, diagram and planning checks, recorded locally. |
 | Server | From `server/`: run the [local checks](WORKFLOW.md#reproducible-local-checks) with Node.js 22.19.0, disposable PostgreSQL 16.10 and Docker. Record format, lint, unit tests, production and container builds, HTTP/OpenAPI and PostgreSQL security regressions, including the named full-chain suite result from the full integration run. Existing domain/use-case gate: 80% line and 70% branch coverage, excluding generated code. |
-| Client | Flutter 3.50.1 lockfiles, format, analysis of both packages, tests, boundaries, Android APK and Android smoke tests for mobile workflow changes. Defer iOS, iPadOS and both macOS packages. Other packaging and physical-device checks require target-specific evidence. |
+| Client | Flutter 3.50.1 lockfiles, format, analysis of both packages, tests, boundaries, Android APK and Android smoke tests for mobile workflow changes. Only Android is active. All desktop and Apple client targets are deferred. Physical-device checks require device evidence. |
 | Delivery | Record full head and fetched base SHAs, environment, commands, results and evidence. Reviewer with Architect opinion → independent Tester → separate local CI executor → QA evidence review → PO acceptance → PR. Failed or missing applicable mandatory checks block the PR; refresh evidence if head or base changes. |
 | Release | Apply [Workflow](WORKFLOW.md) and the pilot criteria in [Tasks](TASKS.md); record physical-device, deployment and restore evidence where applicable. |
 
@@ -20,7 +20,9 @@ No additional project thresholds are introduced. Where the role-level 80% gate a
 - Basic Memory: `main`, `Projects/go-car-auto-service/`.
 - Root ignore rules verified with `git check-ignore --no-index`; no local tool paths were tracked. Local client settings, skills, caches and state (including `.opencode/`, `.agents/`, `.rtk/` and `.rk/`) stay out of commits. Repeat ignore and staged-path checks for new worktrees.
 
-## Model decisions
+## Historical model decisions
+
+Under the product owner's single-agent instruction, the active agent performs the roles sequentially without delegation or a model change. See [Quality gates](WORKFLOW.md#quality-gates).
 
 Approved by the project owner on 2026-12-12 for OpenCode V2 and `yildizib/go-car-auto-service`. Both model/effort combinations were confirmed in the OpenCode catalog.
 

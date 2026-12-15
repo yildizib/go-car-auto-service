@@ -48,13 +48,13 @@ flowchart LR
 
 ## F4. Plate, VIN, and odometer capture
 
-On Android, camera OCR produces a candidate only. Show it for confirmation or correction before saving. On failure, use manual entry. Desktop uses manual entry and optional image attachment. Keep the source image with the intake record. VIN may be absent with a warning; foreign plates are free text.
+On Android, camera OCR produces a candidate only. Show it for confirmation or correction before saving. On failure, use manual entry. Desktop intake is deferred. Keep the source image with the intake record. VIN may be absent with a warning; foreign plates are free text.
 
 ```mermaid
 flowchart LR
   A["Plate, VIN, or odometer field"] --> B{"Input method"}
   B -->|Mobile camera| C["Capture image and run OCR"]
-  B -->|Manual or desktop| F["Type value"]
+  B -->|Manual| F["Type value"]
   C --> D{"Candidate found?"}
   D -->|Yes| E["Confirm or correct candidate"]
   D -->|No| F
@@ -220,7 +220,7 @@ flowchart LR
 
 ## F16. Platform administration
 
-The separate desktop package signs in with a password and a time-limited, single-use TOTP challenge; failures and revocation return to sign-in. TOTP is not phishing-resistant. Platform Admin creates tenants and their first Tenant Admin. A support session requires tenant, reason, and expiry; it is read-only and every support read is audited. Platform identity is never a tenant role.
+The desktop UI is deferred. Its separate package signs in with a password and a time-limited, single-use TOTP challenge; failures and revocation return to sign-in. TOTP is not phishing-resistant. Platform Admin creates tenants and their first Tenant Admin. A support session requires tenant, reason, and expiry; it is read-only and every support read is audited. Platform identity is never a tenant role.
 
 ```mermaid
 flowchart LR

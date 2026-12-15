@@ -19,7 +19,7 @@ The repository structure is `server/` for NestJS modules (domain, use cases/port
 
 ## Active execution order
 
-**GE-026 — [#110](https://github.com/yildizib/go-car-auto-service/issues/110).** Android takes priority throughout these waves. Defer iOS, iPadOS and macOS work until explicitly resumed. Apply the [current delivery checks](WORKFLOW.md) to existing issue plans.
+**GE-027 — [#112](https://github.com/yildizib/go-car-auto-service/issues/112).** Android is the only active client target throughout these waves. This extends [GE-026](https://github.com/yildizib/go-car-auto-service/pull/111) to defer Windows and Linux alongside iOS, iPadOS and macOS until explicitly resumed. Apply the [current delivery checks](WORKFLOW.md) to existing issues. Keep shared source checks, Android compact and wide layouts, and all server gates.
 
 Use the table for scheduling and the numbered entries below for issue dependencies and status. P0 covers the internal service journey and release gates; P1 completes the mandatory lifecycle and capture scope. Priority never overrides dependencies. Within a wave, start parallel work only after assigning disjoint files; serialize shared edits and merges per [integration rules](WORKFLOW.md#three-lane-integration).
 
