@@ -47,4 +47,18 @@ class VisitFacade {
             locationId: location,
             body: body)));
   }
+
+  Future<Visit> finalize(String tenant, String location, String id,
+      VisitLifecycle action, Map<String, Object?> body) async {
+    final value = DecimalId(id).value;
+    return _auth.authorizedOnce(
+        (token) async => Visit.detailFromJson(await _transport.sendVisit(
+              'POST',
+              '/api/v1/visits/$value/${action.name}',
+              bearer: token,
+              tenantId: tenant,
+              locationId: location,
+              body: body,
+            )));
+  }
 }

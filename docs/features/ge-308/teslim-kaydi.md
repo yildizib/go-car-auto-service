@@ -2,7 +2,7 @@
 
 [Issue #39](https://github.com/yildizib/go-car-auto-service/issues/39) | [Plan](plan.md) | [Tasks](tasks.md) | [Historical ledger](../../TASKS-HISTORY.md#ge-308--deliver-replaced-parts-and-operation-media-links)
 
-Implementation is in progress on the GE-307 merge, `4463f010dce929325acafb2966f6d235c2702950`. Record the fixed candidate, base, test commands, results and limitations in [issue #39](https://github.com/yildizib/go-car-auto-service/issues/39).
+Delivered through [PR #116](https://github.com/yildizib/go-car-auto-service/pull/116), merged as `aeead14864f77f95cb58a63d2154a9d9e4afb32c`. The fixed head, fetched base, test commands, results and limitations are recorded in [issue #39](https://github.com/yildizib/go-car-auto-service/issues/39).
 
 ## Existing contracts
 

@@ -16,7 +16,10 @@ export async function withStaffContextWrite<T>(
   locationId: string,
   requestId: string,
   action: string,
-  work: (manager: EntityManager) => Promise<T>,
+  work: (
+    manager: EntityManager,
+    verifySession: () => Promise<void>,
+  ) => Promise<T>,
 ): Promise<T> {
   const selection = await service.resolve(token, tenantId, locationId);
   const hash = tokenHash(token)!;
@@ -29,8 +32,9 @@ export async function withStaffContextWrite<T>(
       write: { action, locationId: selection.locationId },
     },
     async (manager) => {
-      await assertStaffSession(manager, hash);
-      return work(manager);
+      const verifySession = () => assertStaffSession(manager, hash);
+      await verifySession();
+      return work(manager, verifySession);
     },
   );
 }

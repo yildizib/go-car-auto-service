@@ -8,6 +8,7 @@ import 'visit_timeline_controller.dart';
 import '../service/visit_media_service.dart';
 import 'operation_media_controller.dart';
 import 'maintenance_panel_controller.dart';
+export '../service/visit_service.dart' show Visit, VisitLifecycle;
 
 enum VisitError {
   contextRequired,
@@ -261,6 +262,53 @@ class VisitController extends ChangeNotifier {
       if (_valid(t, l, g)) {
         selected = data;
         reloadId = null;
+      }
+    }, mutation: true, editId: existing.id);
+  }
+
+  Future<bool> finalize(
+      Visit existing, VisitLifecycle action, Map<String, String> fields) {
+    if (!identical(existing, selected) ||
+        existing.status != 'open' ||
+        existing.locationId != activeLocationId ||
+        reloadId != null) {
+      return Future.value(false);
+    }
+    return _run((t, l, g) async {
+      final data = await _service.finalize(t, l, existing.id, action, {
+        ...fields,
+        'version': existing.version,
+      });
+      final pickups = data.handovers
+          ?.where((handover) => handover.kind == 'pickup')
+          .toList();
+      final validOutcome = switch (action) {
+        VisitLifecycle.close => data.status == 'closed' &&
+            data.closedAt != null &&
+            data.resultSummary == fields['resultSummary'] &&
+            data.pendingItemsReason == fields['pendingItemsReason'] &&
+            pickups != null &&
+            pickups.length == 1 &&
+            pickups.single.personName == fields['pickupName'],
+        VisitLifecycle.cancel => data.status == 'canceled' &&
+            data.closedAt == null &&
+            data.cancellationReason == fields['reason'] &&
+            pickups != null &&
+            pickups.isEmpty,
+      };
+      if (data.id != existing.id ||
+          data.locationId != existing.locationId ||
+          data.customerId != existing.customerId ||
+          data.vehicleId != existing.vehicleId ||
+          data.complaint == null ||
+          BigInt.parse(data.version) <= BigInt.parse(existing.version) ||
+          !validOutcome) {
+        throw const FormatException('Invalid visit lifecycle result');
+      }
+      if (_valid(t, l, g)) {
+        selected = data;
+        reloadId = null;
+        timeline?.clear();
       }
     }, mutation: true, editId: existing.id);
   }

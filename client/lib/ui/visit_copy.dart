@@ -49,10 +49,60 @@ enum VisitCopy {
   canceled,
   openVisit,
   dropoff,
-  pickup
+  pickup,
+  closeWithPickup,
+  cancelVisit,
+  pickupName,
+  pendingWarning,
+  reviewLifecycle,
+  confirmClose,
+  confirmCancel,
+  visitClosed,
+  visitCanceled,
 }
 
 const _labels = <VisitCopy, (String, String, String)>{
+  VisitCopy.closeWithPickup: (
+    'Close with pickup',
+    'Teslim et ve kapat',
+    'Cerrar con retiro'
+  ),
+  VisitCopy.cancelVisit: (
+    'Cancel visit',
+    'Servis kaydını iptal et',
+    'Cancelar visita'
+  ),
+  VisitCopy.pickupName: (
+    'Pickup person’s name',
+    'Teslim alan kişinin adı',
+    'Nombre de quien retira'
+  ),
+  VisitCopy.pendingWarning: (
+    'If any checklist items are pending, explain why before closing.',
+    'Bekleyen kontrol listesi maddeleri varsa kapatmadan önce nedenini açıklayın.',
+    'Si quedan elementos pendientes en la lista, explica el motivo antes de cerrar.',
+  ),
+  VisitCopy.reviewLifecycle: ('Review', 'Gözden geçir', 'Revisar'),
+  VisitCopy.confirmClose: (
+    'Confirm pickup and close',
+    'Teslimi onayla ve kapat',
+    'Confirmar retiro y cerrar'
+  ),
+  VisitCopy.confirmCancel: (
+    'Confirm cancellation',
+    'İptali onayla',
+    'Confirmar cancelación'
+  ),
+  VisitCopy.visitClosed: (
+    'Pickup recorded and visit closed.',
+    'Teslim kaydedildi ve servis kaydı kapatıldı.',
+    'Retiro registrado y visita cerrada.'
+  ),
+  VisitCopy.visitCanceled: (
+    'Visit canceled.',
+    'Servis kaydı iptal edildi.',
+    'Visita cancelada.'
+  ),
   VisitCopy.visits: ('Visits', 'Servis kayıtları', 'Visitas'),
   VisitCopy.filter: ('Filters', 'Filtreler', 'Filtros'),
   VisitCopy.allLocations: ('All locations', 'Tüm şubeler', 'Todas las sedes'),

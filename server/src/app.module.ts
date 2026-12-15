@@ -144,7 +144,9 @@ export class AppModule {
           ),
         ),
         VisitModule.register(
-          new VisitService(new ScopedVisits(contextService, sources.tenant)),
+          new VisitService(
+            new ScopedVisits(contextService, sources.tenant, service),
+          ),
         ),
         VisitTimelineModule.register(
           new VisitTimelineService(

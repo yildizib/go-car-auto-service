@@ -87,6 +87,8 @@ class Visit {
   DateTime get localCreatedAt => parseUtcInstant(createdAt).toLocal();
 }
 
+enum VisitLifecycle { close, cancel }
+
 class VisitHandover {
   VisitHandover.fromJson(Map<String, Object?> json)
       : kind = json['kind'] as String,
