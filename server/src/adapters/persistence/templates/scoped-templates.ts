@@ -36,7 +36,10 @@ export class ScopedTemplates implements TemplatesPort {
   private write<T>(
     s: TemplateSelection,
     action: string,
-    work: (manager: EntityManager) => Promise<T>,
+    work: (
+      manager: EntityManager,
+      verifySession: () => Promise<void>,
+    ) => Promise<T>,
   ) {
     return withStaffContextWrite(
       this.context,
@@ -47,6 +50,21 @@ export class ScopedTemplates implements TemplatesPort {
       s.requestId,
       action,
       work,
+    );
+  }
+  listDeletedDrafts(s: TemplateSelection, limit: number, offset: number) {
+    return this.read(s, false, (m) =>
+      repo.listDeletedDrafts(m, s.tenant, s.location, limit, offset),
+    );
+  }
+  deletedDraft(s: TemplateSelection, id: string) {
+    return this.read(s, false, (m) =>
+      repo.deletedDraft(m, s.tenant, s.location, id),
+    );
+  }
+  restoreDraft(s: TemplateSelection, id: string, version: string) {
+    return this.write(s, "template.restore", (m, verifySession) =>
+      repo.restoreDraft(m, s.tenant, s.location, id, version, verifySession),
     );
   }
   list(s: TemplateSelection, limit: number, offset: number) {

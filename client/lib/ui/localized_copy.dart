@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// UI-owned copy only. Never pass names, reasons, or other user data here.
 enum Copy {
+  trash,
   invalidCredentials,
   temporaryExpired,
   sessionExpired,
@@ -172,6 +173,7 @@ const _tr = <Copy, String>{
   Copy.appointments: 'Randevular',
   Copy.templates: 'Bakım şablonları',
   Copy.retryPermissions: 'İzinleri yeniden dene',
+  Copy.trash: 'Çöp kutusu',
   Copy.roles: 'Roller',
   Copy.locations: 'Şubeler',
   Copy.tenantSettings: 'İşletme ayarları',
@@ -284,6 +286,7 @@ const _es = <Copy, String>{
   Copy.appointments: 'Citas',
   Copy.templates: 'Plantillas de mantenimiento',
   Copy.retryPermissions: 'Reintentar permisos',
+  Copy.trash: 'Papelera',
   Copy.roles: 'Roles',
   Copy.locations: 'Sedes',
   Copy.tenantSettings: 'Configuración de la empresa',
@@ -394,6 +397,7 @@ const _en = <Copy, String>{
   Copy.appointments: 'Appointments',
   Copy.templates: 'Maintenance templates',
   Copy.retryPermissions: 'Retry permissions',
+  Copy.trash: 'Trash',
   Copy.roles: 'Roles',
   Copy.locations: 'Locations',
   Copy.tenantSettings: 'Tenant settings',

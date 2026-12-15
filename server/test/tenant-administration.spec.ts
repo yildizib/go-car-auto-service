@@ -20,6 +20,10 @@ it("validates administration input before invoking the scoped port", () => {
     updateLocation: jest.fn(),
     settings: jest.fn(),
     updateSettings: jest.fn(),
+    deleteRole: jest.fn(),
+    deletedRoles: jest.fn(),
+    deletedRole: jest.fn(),
+    restoreRole: jest.fn(),
   };
   const service = new TenantAdministrationService(store);
   const selection = {
@@ -29,6 +33,14 @@ it("validates administration input before invoking the scoped port", () => {
     requestId: "request",
   };
   service.roles(selection);
+  service.deleteRole(selection, "3", "1");
+  service.deletedRoles(selection, 25, 0);
+  service.deletedRole(selection, "3");
+  service.restoreRole(selection, "3", "2");
+  expect(store.deleteRole).toHaveBeenCalledWith(selection, "3", "1");
+  expect(store.deletedRoles).toHaveBeenCalledWith(selection, 25, 0);
+  expect(store.deletedRole).toHaveBeenCalledWith(selection, "3");
+  expect(store.restoreRole).toHaveBeenCalledWith(selection, "3", "2");
   service.permissionCatalog(selection);
   service.effectivePermissions(selection);
   service.role(selection, "1");

@@ -45,6 +45,17 @@ export type RevisionDetail = {
   publishedAt: string | null;
 };
 export interface TemplatesPort {
+  listDeletedDrafts(
+    s: TemplateSelection,
+    limit: number,
+    offset: number,
+  ): Promise<RevisionRecord[]>;
+  deletedDraft(s: TemplateSelection, id: string): Promise<RevisionRecord>;
+  restoreDraft(
+    s: TemplateSelection,
+    id: string,
+    version: string,
+  ): Promise<RevisionRecord>;
   list(
     s: TemplateSelection,
     limit: number,

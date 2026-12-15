@@ -43,8 +43,21 @@ describe("template application service", () => {
       createRevision: jest.fn().mockResolvedValue(record),
       edit: jest.fn().mockResolvedValue(record),
       transition: jest.fn().mockResolvedValue(record),
+      listDeletedDrafts: jest.fn().mockResolvedValue([record]),
+      deletedDraft: jest.fn().mockResolvedValue(record),
+      restoreDraft: jest.fn().mockResolvedValue(record),
     };
     const service = new TemplateService(port);
+    await expect(service.listDeletedDrafts(selection, 25, 0)).resolves.toEqual([
+      record,
+    ]);
+    await expect(service.deletedDraft(selection, "3")).resolves.toEqual(record);
+    await expect(service.restoreDraft(selection, "3", "4")).resolves.toEqual(
+      record,
+    );
+    expect(port.listDeletedDrafts).toHaveBeenCalledWith(selection, 25, 0);
+    expect(port.deletedDraft).toHaveBeenCalledWith(selection, "3");
+    expect(port.restoreDraft).toHaveBeenCalledWith(selection, "3", "4");
     const labels = { tr: "Kontrol", en: "Check", es: "Control" };
     const draft = { title: labels, suggestAtKm: null, items: [labels] };
 

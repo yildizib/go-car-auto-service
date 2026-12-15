@@ -961,7 +961,179 @@ describe("appointment API on restricted PostgreSQL", () => {
     await api("post", `/api/v1/appointments/${id}/cancel`)
       .send({ version: "2" })
       .expect(409);
+    await api("post", `/api/v1/appointments/${id}/delete`)
+      .send({ version: "2" })
+      .expect(409);
     expect(await snapshot()).toEqual(before);
+  });
+  it("restores only eligible deleted appointments at the selected location and audits each mutation once", async () => {
+    const appointments = "/api/v1/appointments";
+    const trash = "/api/v1/trash/appointments";
+    const { owner } = f;
+    const [linkedCustomer] = await owner.query(
+      `INSERT INTO customer (tenant_id,kind,first_name,last_name,phone,status,created_at,created_by)
+       VALUES ($1,'person','Alex','Trash','123','active',now(),$2) RETURNING id`,
+      [f.a.id, f.system],
+    );
+    const [linkedVehicle] = await owner.query(
+      `INSERT INTO vehicle (tenant_id,plate,normalized_plate,status,created_at,created_by)
+       VALUES ($1,'APPT-TRASH','APPT-TRASH','inactive',now(),$2) RETURNING id`,
+      [f.a.id, f.system],
+    );
+    const { body: original } = await api("post", appointments)
+      .send({
+        appointment: {
+          ...appointment,
+          customerId: linkedCustomer.id,
+          vehicleId: linkedVehicle.id,
+        },
+      })
+      .expect(201);
+    const normal = `${appointments}/${original.id}`;
+    const remove = `${normal}/delete`;
+    const detail = `${trash}/${original.id}`;
+    const restore = `${detail}/restore`;
+    const grant = (key: string) =>
+      owner.query(
+        "INSERT INTO role_permission (tenant_id,role_id,permission_key,created_at,created_by) VALUES ($1,$2,$3,now(),$4)",
+        [f.a.id, f.a.customRole, key, f.system],
+      );
+    const anonymous = request(app.getHttpServer());
+    await anonymous.get(trash).expect(401);
+    await anonymous.get(detail).expect(401);
+    await anonymous.post(remove).send({ version: "1" }).expect(401);
+    await anonymous.post(restore).send({ version: "2" }).expect(401);
+    await api("post", remove, readerToken).send({ version: "1" }).expect(403);
+    await grant("trash.read");
+    await api("get", trash, readerToken).expect(403);
+    await grant("appointment.delete");
+    await api("get", detail).expect(404);
+    await api("post", remove).send({ version: 1 }).expect(400);
+    await api("post", remove).send({ version: "2" }).expect(409);
+    await api("post", remove, tokenB, f.b.id, f.b.location)
+      .send({ version: "1" })
+      .expect(404);
+    const wrongLocation = await api(
+      "post",
+      remove,
+      tokenA,
+      f.a.id,
+      f.a.otherLocation,
+    ).send({ version: "1" });
+    expect([403, 404]).toContain(wrongLocation.status);
+
+    const deleted = await api("post", remove, readerToken)
+      .send({ version: "1" })
+      .expect(200, { id: original.id, version: "2" });
+    await api("get", normal).expect(404);
+    await api(
+      "get",
+      `/api/v1/intake/appointments/${original.id}/preview`,
+    ).expect(404);
+    const entry = await api("get", detail, readerToken).expect(200);
+    expect(entry.body).toMatchObject({
+      id: original.id,
+      locationId: f.a.location,
+      status: "scheduled",
+      version: "2",
+      scheduledAt: "2026-11-26T08:30:00.123456Z",
+      deletedAt: expect.stringMatching(/Z$/),
+      deletedBy: f.a.readerActor,
+    });
+    await api("get", `${trash}?limit=1`, readerToken).expect(200, {
+      items: [entry.body],
+    });
+    await api("get", `${trash}?limit=1&offset=1`).expect(200, { items: [] });
+    await api("get", `${trash}?limit=0`).expect(400);
+    await api("get", `${trash}/01`).expect(400);
+    await api("get", trash, tokenA, f.a.id, f.a.otherLocation).expect(200, {
+      items: [],
+    });
+    await api("get", detail, tokenA, f.a.id, f.a.otherLocation).expect(404);
+    await api("get", trash, tokenB, f.b.id, f.b.location).expect(200, {
+      items: [],
+    });
+    await api("get", detail, tokenB, f.b.id, f.b.location).expect(404);
+    await api("post", restore, readerToken).send({ version: "2" }).expect(403);
+    await grant("trash.restore");
+    await api("post", restore, tokenA, f.a.id, f.a.otherLocation)
+      .send({ version: "2" })
+      .expect(404);
+    await api("post", restore, tokenB, f.b.id, f.b.location)
+      .send({ version: "2" })
+      .expect(404);
+    await api("post", restore, readerToken).send({ version: 2 }).expect(400);
+    await api("post", restore, readerToken).send({ version: "1" }).expect(409);
+    for (const [table, id, message] of [
+      ["customer", linkedCustomer.id, "Customer not found"],
+      ["vehicle", linkedVehicle.id, "Vehicle not found"],
+    ] as const) {
+      await owner.query(
+        `UPDATE ${table} SET deleted_at=now(),deleted_by=$1,updated_at=now(),updated_by=$1 WHERE id=$2`,
+        [f.system, id],
+      );
+      const denied = await api("post", restore, readerToken)
+        .send({ version: "2" })
+        .expect(409);
+      expect(denied.body.message).toBe(message);
+      await api("get", detail).expect(200, entry.body);
+      await owner.query(
+        `UPDATE ${table} SET deleted_at=NULL,deleted_by=NULL,updated_at=now(),updated_by=$1 WHERE id=$2`,
+        [f.system, id],
+      );
+    }
+    const responses = await Promise.all(
+      [1, 2].map(() =>
+        api("post", restore, readerToken).send({ version: "2" }),
+      ),
+    );
+    expect(responses.map(({ status }) => status).sort()).toEqual([200, 409]);
+    const restored = responses.find(({ status }) => status === 200)!;
+    expect(restored.body).toEqual({ id: original.id, version: "3" });
+    await api("get", detail).expect(404);
+    const current = await api("get", normal).expect(200);
+    expect(current.body).toEqual({
+      ...original,
+      version: "3",
+      updatedBy: f.a.readerActor,
+      updatedAt: expect.stringMatching(/Z$/),
+    });
+    const events = await owner.query(
+      `SELECT action, created_by, location_id, request_id, before_data, after_data FROM audit_event
+       WHERE tenant_id=$1 AND subject_type='appointment' AND subject_id=$2 AND action IN ('delete','restore') ORDER BY id`,
+      [f.a.id, original.id],
+    );
+    expect(events).toHaveLength(2);
+    expect(events[0]).toMatchObject({
+      action: "delete",
+      created_by: f.a.readerActor,
+      location_id: f.a.location,
+      request_id: deleted.headers["x-request-id"],
+      before_data: { deleted_at: null },
+      after_data: { deleted_at: expect.any(String) },
+    });
+    expect(events[1]).toMatchObject({
+      action: "restore",
+      created_by: f.a.readerActor,
+      location_id: f.a.location,
+      request_id: restored.headers["x-request-id"],
+      before_data: { deleted_at: expect.any(String) },
+      after_data: { deleted_at: null, deleted_by: null },
+    });
+    await api("post", `${normal}/cancel`).send({ version: "3" }).expect(201);
+    await api("post", remove).send({ version: "4" }).expect(409);
+    await api("get", detail).expect(404);
+    const { body: spec } = await anonymous
+      .get("/api/v1/openapi.json")
+      .expect(200);
+    expect(
+      spec.paths[`${appointments}/{id}/delete`].post.responses["200"],
+    ).toBeDefined();
+    expect(spec.paths[trash].get.responses["200"].content).toBeDefined();
+    expect(spec.paths[`${trash}/{id}`].get.responses["404"]).toBeDefined();
+    expect(
+      spec.paths[`${trash}/{id}/restore`].post.responses["409"],
+    ).toBeDefined();
   });
   it("serializes concurrent updates and exposes the OpenAPI routes", async () => {
     const created = await api("post", "/api/v1/appointments")

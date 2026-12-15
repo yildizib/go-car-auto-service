@@ -97,6 +97,32 @@ export function normalizeChecklist(input: ChecklistEdit): ChecklistEdit {
 }
 
 export class OperationService {
+  voidOperation(
+    s: AppointmentSelection,
+    visitId: string,
+    operationId: string,
+    version: string,
+  ) {
+    return this.operations.voidOperation(s, visitId, operationId, version);
+  }
+  listVoidedOperations(s: AppointmentSelection, limit: number, offset: number) {
+    return this.operations.listVoidedOperations(s, limit, offset);
+  }
+  voidedOperation(s: AppointmentSelection, id: string) {
+    return this.operations.voidedOperation(s, id);
+  }
+  restoreOperation(s: AppointmentSelection, id: string, version: string) {
+    return this.operations.restoreOperation(s, id, version);
+  }
+  listVoidedParts(s: AppointmentSelection, limit: number, offset: number) {
+    return this.operations.listVoidedParts(s, limit, offset);
+  }
+  voidedPart(s: AppointmentSelection, id: string) {
+    return this.operations.voidedPart(s, id);
+  }
+  restorePart(s: AppointmentSelection, id: string, version: string) {
+    return this.operations.restorePart(s, id, version);
+  }
   listParts(
     selection: AppointmentSelection,
     visitId: string,

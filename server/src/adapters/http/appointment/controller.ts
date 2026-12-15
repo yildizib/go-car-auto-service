@@ -7,6 +7,7 @@ import {
   Get,
   Header,
   Headers,
+  HttpCode,
   Inject,
   NotFoundException,
   Param,
@@ -94,8 +95,12 @@ export class CreateAppointmentDto {
 export class UpdateAppointmentDto extends CreateAppointmentDto {
   @ApiProperty() @IsString() version!: string;
 }
-export class CancelAppointmentDto {
+class AppointmentVersionBody {
   @ApiProperty() @IsString() version!: string;
+}
+export class CancelAppointmentDto extends AppointmentVersionBody {}
+class AppointmentVersionResponse extends AppointmentVersionBody {
+  @ApiProperty() id!: string;
 }
 export class AppointmentResponse extends AppointmentDto {
   @ApiProperty() id!: string;
@@ -111,6 +116,14 @@ export class AppointmentResponse extends AppointmentDto {
 }
 export class AppointmentListResponse {
   @ApiProperty({ type: [AppointmentResponse] }) items!: AppointmentResponse[];
+}
+class TrashedAppointmentResponse extends AppointmentResponse {
+  @ApiProperty({ format: "date-time" }) deletedAt!: string;
+  @ApiProperty() deletedBy!: string;
+}
+class TrashedAppointmentListResponse {
+  @ApiProperty({ type: [TrashedAppointmentResponse] })
+  items!: TrashedAppointmentResponse[];
 }
 function selection(
   auth: string | undefined,
@@ -292,6 +305,124 @@ export class AppointmentController {
   ) {
     return mapErrors(() =>
       this.service.cancel(
+        selection(auth, tenant, location, res),
+        decimalId(id),
+        decimalId(body.version),
+      ),
+    );
+  }
+  @Post(":id/delete")
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  @ApiOkResponse({
+    type: AppointmentVersionResponse,
+    description:
+      "Requires appointment.read, appointment.delete and a current, unconverted scheduled appointment at the selected location.",
+  })
+  delete(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Param("id") id: string,
+    @Body() body: AppointmentVersionBody,
+  ) {
+    return mapErrors(() =>
+      this.service.delete(
+        selection(auth, tenant, location, res),
+        decimalId(id),
+        decimalId(body.version),
+      ),
+    );
+  }
+}
+
+@ApiTags("trash")
+@ApiBearerAuth("staffAccess")
+@ApiHeader({ name: "X-Tenant-Id", required: true })
+@ApiHeader({ name: "X-Location-Id", required: true })
+@ApiBadRequestResponse({ type: ErrorResponse })
+@ApiUnauthorizedResponse({ type: ErrorResponse })
+@ApiForbiddenResponse({ type: ErrorResponse })
+@Controller("trash/appointments")
+export class AppointmentTrashController {
+  constructor(
+    @Inject(AppointmentService) private readonly service: AppointmentService,
+  ) {}
+
+  @Get()
+  @Header("Cache-Control", "no-store")
+  @ApiQuery({
+    name: "limit",
+    required: false,
+    schema: { type: "integer", minimum: 1, maximum: 100, default: 25 },
+  })
+  @ApiQuery({
+    name: "offset",
+    required: false,
+    schema: { type: "integer", minimum: 0, maximum: 1000000, default: 0 },
+  })
+  @ApiOkResponse({
+    type: TrashedAppointmentListResponse,
+    description:
+      "Deleted appointments at the selected location. Requires appointment.read, appointment.delete and trash.read.",
+  })
+  list(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Query("limit") limit: unknown,
+    @Query("offset") offset: unknown,
+  ) {
+    return mapErrors(async () => {
+      const s = selection(auth, tenant, location, res);
+      const page = pagination(limit, offset);
+      return {
+        items: await this.service.listDeleted(s, page.limit, page.offset),
+      };
+    });
+  }
+
+  @Get(":id")
+  @Header("Cache-Control", "no-store")
+  @ApiOkResponse({ type: TrashedAppointmentResponse })
+  @ApiNotFoundResponse({ type: ErrorResponse })
+  detail(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Param("id") id: string,
+  ) {
+    return mapErrors(() =>
+      this.service.deletedDetail(
+        selection(auth, tenant, location, res),
+        decimalId(id),
+      ),
+    );
+  }
+
+  @Post(":id/restore")
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  @ApiOkResponse({
+    type: AppointmentVersionResponse,
+    description:
+      "Also requires trash.restore, the current version and available linked customer and vehicle records.",
+  })
+  @ApiNotFoundResponse({ type: ErrorResponse })
+  @ApiConflictResponse({ type: ErrorResponse })
+  restore(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Param("id") id: string,
+    @Body() body: AppointmentVersionBody,
+  ) {
+    return mapErrors(() =>
+      this.service.restore(
         selection(auth, tenant, location, res),
         decimalId(id),
         decimalId(body.version),

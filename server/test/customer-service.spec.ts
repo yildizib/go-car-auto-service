@@ -9,6 +9,10 @@ describe("customer use cases", () => {
     create: jest.fn(),
     update: jest.fn(),
     saveContact: jest.fn(),
+    delete: jest.fn(),
+    listDeleted: jest.fn(),
+    deletedDetail: jest.fn(),
+    restore: jest.fn(),
   };
   const service = new CustomerService(operations);
   const selection = {
@@ -18,6 +22,16 @@ describe("customer use cases", () => {
     request: "request",
   };
   beforeEach(() => jest.clearAllMocks());
+  it("passes trash scope, pagination and versions to the customer port", () => {
+    service.delete(selection, "3", "1");
+    service.listDeleted(selection, 25, 0);
+    service.deletedDetail(selection, "3");
+    service.restore(selection, "3", "2");
+    expect(operations.delete).toHaveBeenCalledWith(selection, "3", "1");
+    expect(operations.listDeleted).toHaveBeenCalledWith(selection, 25, 0);
+    expect(operations.deletedDetail).toHaveBeenCalledWith(selection, "3");
+    expect(operations.restore).toHaveBeenCalledWith(selection, "3", "2");
+  });
   it("rejects organizations without a primary contact", () => {
     expect(() =>
       service.create(selection, {

@@ -79,7 +79,12 @@ export class OperationRepository {
     return ctx;
   }
 
-  private async operation(visitId: string, operationId: string, lock = false) {
+  private async operation(
+    visitId: string,
+    operationId: string,
+    lock = false,
+    missing: "not_found" | "conflict" = "not_found",
+  ) {
     const operation = await getVerifiedRepository(
       this.manager,
       ServiceOperationEntity,
@@ -92,7 +97,7 @@ export class OperationRepository {
       },
       ...(lock ? { lock: { mode: "pessimistic_write" as const } } : {}),
     });
-    if (!operation) throw new OperationFailure("not_found");
+    if (!operation) throw new OperationFailure(missing);
     return operation;
   }
 
@@ -177,8 +182,95 @@ export class OperationRepository {
     await this.readPermission();
     return this.view(visitId, operationId);
   }
+  async voidOperation(visitId: string, id: string, version: string) {
+    const ctx = await this.writeVisit(visitId, ["operation.void_open"]);
+    const operation = await this.operation(visitId, id, true);
+    if (operation.version !== version) throw new OperationFailure("conflict");
+    await this.assertWriteSession();
+    operation.deletedAt = ctx.eventTime;
+    operation.deletedBy = ctx.actor;
+    operation.updatedAt = ctx.eventTime;
+    operation.updatedBy = ctx.actor;
+    operation.version = (BigInt(operation.version) + 1n).toString();
+    await getVerifiedRepository(this.manager, ServiceOperationEntity).save(
+      operation,
+    );
+    return { id, version: operation.version };
+  }
+  private scopedOperations() {
+    return this.operationProjection()
+      .innerJoin(
+        ServiceVisitEntity,
+        "v",
+        "v.tenantId = o.tenantId AND v.id = o.visitId",
+      )
+      .addSelect("v.locationId", "locationId")
+      .where("o.tenantId = :tenant AND v.locationId = :location", {
+        tenant: this.tenant,
+        location: this.location,
+      });
+  }
+  async listVoidedOperations(limit: number, offset: number) {
+    await this.requireOperationTrashAccess();
+    return this.scopedOperations()
+      .andWhere("o.deletedAt IS NOT NULL")
+      .orderBy("o.deletedAt", "DESC")
+      .addOrderBy("o.id", "DESC")
+      .limit(limit)
+      .offset(offset)
+      .getRawMany();
+  }
+  async voidedOperation(id: string) {
+    await this.requireOperationTrashAccess();
+    const operation = await this.scopedOperations()
+      .andWhere("o.id = :id AND o.deletedAt IS NOT NULL", { id })
+      .getRawOne();
+    if (!operation) throw new OperationFailure("not_found");
+    return operation;
+  }
+  async restoreOperation(id: string, version: string) {
+    await this.requireOperationTrashAccess();
+    if (
+      !(await permissionAllowed(this.manager, "trash.restore", this.location))
+    )
+      throw new OperationFailure("forbidden");
+    const target = await this.scopedOperations()
+      .andWhere("o.id = :id", { id })
+      .getRawOne<{ visitId: string }>();
+    if (!target) throw new OperationFailure("not_found");
+    const { visitId } = target;
+    const ctx = await this.writeVisit(visitId, [
+      "operation.void_open",
+      "trash.read",
+      "trash.restore",
+    ]);
+    const operations = getVerifiedRepository(
+      this.manager,
+      ServiceOperationEntity,
+    );
+    const operation = await operations.findOne({
+      where: { tenantId: this.tenant, visitId, id },
+      lock: { mode: "pessimistic_write" },
+    });
+    if (!operation?.deletedAt || operation.version !== version)
+      throw new OperationFailure("conflict");
+    if (
+      operation.kind === "free" &&
+      !operation.note?.trim() &&
+      !(await hasOperationImage(this.manager, this.tenant, visitId, id))
+    )
+      throw new OperationFailure("conflict");
+    await this.assertWriteSession();
+    operation.deletedAt = null;
+    operation.deletedBy = null;
+    operation.updatedAt = ctx.eventTime;
+    operation.updatedBy = ctx.actor;
+    operation.version = (BigInt(operation.version) + 1n).toString();
+    await operations.save(operation);
+    return { id, version: operation.version };
+  }
 
-  private activeParts(operationId: string) {
+  private partProjection() {
     return getVerifiedRepository(this.manager, OperationPartEntity)
       .createQueryBuilder("p")
       .select("p.id", "id")
@@ -190,12 +282,95 @@ export class OperationRepository {
       .addSelect(utc("p.created_at"), "createdAt")
       .addSelect("p.createdBy", "createdBy")
       .addSelect(utc("p.updated_at"), "updatedAt")
-      .addSelect("p.updatedBy", "updatedBy")
+      .addSelect("p.updatedBy", "updatedBy");
+  }
+  private activeParts(operationId: string) {
+    return this.partProjection()
       .where("p.tenantId = :tenant AND p.operationId = :operationId", {
         tenant: this.tenant,
         operationId,
       })
       .andWhere("p.deletedAt IS NULL");
+  }
+  private async requireOperationTrashAccess() {
+    await this.readPermission();
+    for (const key of ["trash.read", "operation.void_open"] as const)
+      if (!(await permissionAllowed(this.manager, key, this.location)))
+        throw new OperationFailure("forbidden");
+  }
+  private scopedParts() {
+    return this.partProjection()
+      .innerJoin(
+        ServiceOperationEntity,
+        "o",
+        "o.id = p.operationId AND o.tenantId = p.tenantId",
+      )
+      .innerJoin(
+        ServiceVisitEntity,
+        "v",
+        "v.id = o.visitId AND v.tenantId = o.tenantId",
+      )
+      .addSelect("v.id", "visitId")
+      .addSelect("v.locationId", "locationId")
+      .addSelect(utc("p.deleted_at"), "deletedAt")
+      .addSelect("p.deletedBy", "deletedBy")
+      .where("p.tenantId = :tenant AND v.locationId = :location", {
+        tenant: this.tenant,
+        location: this.location,
+      });
+  }
+  async listVoidedParts(limit: number, offset: number) {
+    await this.requireOperationTrashAccess();
+    return this.scopedParts()
+      .andWhere("p.deletedAt IS NOT NULL")
+      .orderBy("p.deletedAt", "DESC")
+      .addOrderBy("p.id", "DESC")
+      .limit(limit)
+      .offset(offset)
+      .getRawMany();
+  }
+  async voidedPart(id: string) {
+    await this.requireOperationTrashAccess();
+    const part = await this.scopedParts()
+      .andWhere("p.id = :id AND p.deletedAt IS NOT NULL", { id })
+      .getRawOne();
+    if (!part) throw new OperationFailure("not_found");
+    return part;
+  }
+  async restorePart(id: string, version: string) {
+    await this.requireOperationTrashAccess();
+    if (
+      !(await permissionAllowed(this.manager, "trash.restore", this.location))
+    )
+      throw new OperationFailure("forbidden");
+    const target = await this.scopedParts()
+      .andWhere("p.id = :id", { id })
+      .getRawOne<{ visitId: string; operationId: string }>();
+    if (!target) throw new OperationFailure("not_found");
+    const { visitId, operationId } = target;
+    const ctx = await this.writeVisit(visitId, [
+      "trash.read",
+      "trash.restore",
+      "operation.void_open",
+    ]);
+    await this.operation(visitId, operationId, true, "conflict");
+    const parts = getVerifiedRepository(this.manager, OperationPartEntity);
+    const part = await parts.findOne({
+      where: { id, operationId, tenantId: this.tenant },
+      lock: { mode: "pessimistic_write" },
+    });
+    if (!part || !part.deletedAt || part.version !== version)
+      throw new OperationFailure("conflict");
+    await this.assertWriteSession();
+    part.deletedAt = null;
+    part.deletedBy = null;
+    part.updatedAt = ctx.eventTime;
+    part.updatedBy = ctx.actor;
+    part.version = (BigInt(part.version) + 1n).toString();
+    await parts.save(part);
+    return this.activeParts(operationId)
+      .andWhere("p.id = :id", { id })
+      .getRawOne();
   }
 
   async listParts(

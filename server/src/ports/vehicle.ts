@@ -14,6 +14,14 @@ export type VehicleAmendmentPreview = {
 };
 
 export interface VehiclesPort {
+  delete(s: VehicleSelection, id: string, version: string): Promise<unknown>;
+  listDeleted(
+    s: VehicleSelection,
+    limit: number,
+    offset: number,
+  ): Promise<unknown[]>;
+  deletedDetail(s: VehicleSelection, id: string): Promise<unknown>;
+  restore(s: VehicleSelection, id: string, version: string): Promise<unknown>;
   list(
     s: VehicleSelection,
     search: string,

@@ -25,7 +25,9 @@ import 'tenant_administration_screen.dart';
 import '../ui_service/vehicle_controller.dart';
 import 'vehicle_screen.dart';
 import '../ui_service/audit_controller.dart';
+import '../ui_service/tenant_trash_controller.dart';
 import 'audit_screen.dart';
+import 'tenant_trash_screen.dart';
 import '../ui_service/appointment_controller.dart';
 import 'appointment_screen.dart';
 import 'business_copy.dart';
@@ -65,6 +67,7 @@ class FoundationApp extends StatelessWidget {
     this.templates,
     this.administration,
     this.audit,
+    this.trash,
     this.destinations = const {},
   });
   final ShellController controller;
@@ -84,6 +87,7 @@ class FoundationApp extends StatelessWidget {
   final TemplateController? templates;
   final TenantAdministrationController? administration;
   final AuditController? audit;
+  final TenantTrashController? trash;
 
   /// Additional product routes must declare whether they require a session.
   final Map<String, AppDestination> destinations;
@@ -130,8 +134,13 @@ class FoundationApp extends StatelessWidget {
                       ? const CircularProgressIndicator()
                       : Semantics(
                           liveRegion: true,
-                          child: Text(appointmentCopy(
-                              context, AppointmentCopy.accessUnavailable))),
+                          child: Text(
+                            appointmentCopy(
+                              context,
+                              AppointmentCopy.accessUnavailable,
+                            ),
+                          ),
+                        ),
                 ),
               );
             },
@@ -156,16 +165,18 @@ class FoundationApp extends StatelessWidget {
           return TextButton(
             onPressed: () {
               final history = factory.create((kind: kind, id: id));
-              Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => ServiceHistoryScreen(
-                  controller: history,
-                  administration: access,
-                  subjectName: name,
-                  createMaintenance: visits?.hasMaintenance == true
-                      ? (id) => visits!.createMaintenancePanel(id, false)
-                      : null,
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ServiceHistoryScreen(
+                    controller: history,
+                    administration: access,
+                    subjectName: name,
+                    createMaintenance: visits?.hasMaintenance == true
+                        ? (id) => visits!.createMaintenancePanel(id, false)
+                        : null,
+                  ),
                 ),
-              ));
+              );
             },
             child: Text(serviceHistoryTitle(context)),
           );
@@ -272,6 +283,17 @@ class FoundationApp extends StatelessWidget {
               onSignOut: staffAuth?.signOut,
             ),
           ),
+        if (trash != null && administration != null)
+          '/trash': AppDestination(
+            requiresSession: true,
+            builder: (_) => TenantTrashScreen(
+              controller: trash!,
+              administration: administration!,
+              shell: controller,
+              onChangeLocation: staffContext?.start,
+              onSignOut: staffAuth?.signOut,
+            ),
+          ),
         '/intake': AppDestination(
           requiresSession: true,
           builder: (context) => intake == null
@@ -282,7 +304,7 @@ class FoundationApp extends StatelessWidget {
                     steps: [
                       copy(context, Copy.customerVehicle),
                       copy(context, Copy.intakeDetails),
-                      copy(context, Copy.review)
+                      copy(context, Copy.review),
                     ],
                   ),
                 )
@@ -307,6 +329,7 @@ class FoundationApp extends StatelessWidget {
                 administration: administration,
                 showVehicles: vehicles != null,
                 showAudit: audit != null,
+                showTrash: trash != null,
                 showAppointments: appointments != null,
                 showIntake: intake != null,
                 showVisits: visits != null,
@@ -318,7 +341,8 @@ class FoundationApp extends StatelessWidget {
                     ? null
                     : PlatformTenantsScreen(
                         controller: platformTenants!,
-                        showSupport: platformSupport != null),
+                        showSupport: platformSupport != null,
+                      ),
                 signedOutContent: signedOut(),
                 onPlatformSignOut: signOut,
               ),

@@ -1,4 +1,4 @@
-import { EntityManager } from "typeorm";
+import { EntityManager, IsNull } from "typeorm";
 import { StaffContextService } from "../../../application/staff-context/service";
 import {
   TenantAdministrationConflict as AdministrationConflict,
@@ -15,8 +15,10 @@ import {
   TenantLocation,
   TenantRole,
   TenantSettings,
+  TrashedTenantRole,
 } from "../../../ports/tenant-administration";
 import { LocationEntity } from "../orm/location.entity";
+import { MembershipRoleEntity } from "../orm/membership-role.entity";
 import { RolePermissionEntity } from "../orm/role-permission.entity";
 import { ScopedDataSource } from "../orm/runtime-sources";
 import { TenantRoleEntity } from "../orm/tenant-role.entity";
@@ -149,7 +151,10 @@ export class ScopedRolesLocations implements TenantAdministrationPort {
     s: AdministrationSelection,
     permission: PermissionKey,
     action: string,
-    work: (manager: EntityManager) => Promise<T>,
+    work: (
+      manager: EntityManager,
+      verifySession: () => Promise<void>,
+    ) => Promise<T>,
   ): Promise<T> {
     try {
       return await withStaffContextWrite(
@@ -160,12 +165,12 @@ export class ScopedRolesLocations implements TenantAdministrationPort {
         s.locationId,
         s.requestId,
         action,
-        async (manager) => {
+        async (manager, verifySession) => {
           const ctx = await ormPermissionWriteContext(manager);
           await lockOrmTenantAdministration(manager, ctx.tenant);
           if (!(await hasOrmPermission(manager, permission)))
             throw new AdministrationForbidden();
-          return work(manager);
+          return work(manager, verifySession);
         },
       );
     } catch (error) {
@@ -231,6 +236,111 @@ export class ScopedRolesLocations implements TenantAdministrationPort {
   role(s: AdministrationSelection, id: string) {
     return this.read(s, "role.manage", async (manager) =>
       role(await this.findRole(manager, s.tenantId, id)),
+    );
+  }
+  private async requireTrashPermission(
+    manager: EntityManager,
+    permission: "trash.read" | "trash.restore",
+  ) {
+    if (!(await hasOrmPermission(manager, permission)))
+      throw new AdministrationForbidden();
+  }
+  private deletedRoleProjection(manager: EntityManager, tenant: string) {
+    return getVerifiedRepository(manager, TenantRoleEntity)
+      .createQueryBuilder("r")
+      .select("r.id", "id")
+      .addSelect("r.name", "name")
+      .addSelect("r.status", "status")
+      .addSelect("r.version", "version")
+      .addSelect("r.protectedAdmin", "protectedAdmin")
+      .addSelect(
+        `to_char(r.deletedAt AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+        "deletedAt",
+      )
+      .addSelect("r.deletedBy", "deletedBy")
+      .where(
+        "r.tenantId = :tenant AND r.deletedAt IS NOT NULL AND r.protectedAdmin = false",
+        { tenant },
+      );
+  }
+  deletedRoles(s: AdministrationSelection, limit: number, offset: number) {
+    return this.read(s, "role.manage", async (manager) => {
+      await this.requireTrashPermission(manager, "trash.read");
+      return this.deletedRoleProjection(manager, s.tenantId)
+        .orderBy("r.deletedAt", "DESC")
+        .addOrderBy("r.id", "DESC")
+        .limit(limit)
+        .offset(offset)
+        .getRawMany<TrashedTenantRole>();
+    });
+  }
+  deletedRole(s: AdministrationSelection, id: string) {
+    return this.read(s, "role.manage", async (manager) => {
+      await this.requireTrashPermission(manager, "trash.read");
+      const row = await this.deletedRoleProjection(manager, s.tenantId)
+        .andWhere("r.id = :id", { id })
+        .getRawOne<TrashedTenantRole>();
+      if (!row) throw new AdministrationNotFound();
+      return row;
+    });
+  }
+  deleteRole(s: AdministrationSelection, id: string, version: string) {
+    return this.changeRoleDeletion(s, id, version, true);
+  }
+  restoreRole(s: AdministrationSelection, id: string, version: string) {
+    return this.changeRoleDeletion(s, id, version, false);
+  }
+  private changeRoleDeletion(
+    s: AdministrationSelection,
+    id: string,
+    version: string,
+    deleted: boolean,
+  ) {
+    return this.write(
+      s,
+      "role.manage",
+      deleted ? "role.delete" : "role.restore",
+      async (manager, verifySession) => {
+        if (!deleted) {
+          await this.requireTrashPermission(manager, "trash.read");
+          await this.requireTrashPermission(manager, "trash.restore");
+        }
+        const repository = getVerifiedRepository(manager, TenantRoleEntity);
+        const current = await repository.findOne({
+          where: { tenantId: s.tenantId, id },
+          lock: { mode: "pessimistic_write" },
+        });
+        if (!current) throw new AdministrationNotFound();
+        // The protected role carries the last-admin invariant; membership grants are separate records.
+        if (
+          current.protectedAdmin ||
+          current.version !== version ||
+          Boolean(current.deletedAt) === deleted
+        )
+          throw new AdministrationConflict();
+        if (
+          await getVerifiedRepository(manager, MembershipRoleEntity).existsBy({
+            tenantId: s.tenantId,
+            roleId: id,
+            deletedAt: IsNull(),
+          })
+        )
+          throw new AdministrationConflict();
+        const ctx = await ormPermissionWriteContext(manager);
+        await verifySession();
+        const nextVersion = (BigInt(current.version) + 1n).toString();
+        await repository.update(
+          { tenantId: ctx.tenant, id },
+          {
+            deletedAt: deleted ? ctx.eventTime : null,
+            deletedBy: deleted ? ctx.actor : null,
+            updatedAt: ctx.eventTime,
+            updatedBy: ctx.actor,
+            version: nextVersion,
+          },
+        );
+        return { id, version: nextVersion };
+      },
     );
   }
 

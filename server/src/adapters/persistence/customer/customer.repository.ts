@@ -8,6 +8,10 @@ import {
 } from "../../../domain/customer/customer";
 import { CustomerEntity } from "../orm/customer.entity";
 import { CustomerContactEntity } from "../orm/customer-contact.entity";
+import { AppointmentEntity } from "../orm/appointment.entity";
+import { ServiceVisitEntity } from "../orm/service-visit.entity";
+import { VehicleCustomerEntity } from "../orm/vehicle-customer.entity";
+import { VehicleEntity } from "../orm/vehicle.entity";
 import { getVerifiedRepository } from "../orm/tenant-scope";
 import {
   lockTenantAdministration,
@@ -19,6 +23,7 @@ export class CustomerRepository {
   constructor(
     private readonly manager: EntityManager,
     private readonly locationId: string,
+    private readonly verifySession?: () => Promise<void>,
   ) {}
 
   private customers() {
@@ -27,7 +32,9 @@ export class CustomerRepository {
   private contacts() {
     return getVerifiedRepository(this.manager, CustomerContactEntity);
   }
-  private async authorizeWrite(key: "customer.create" | "customer.update") {
+  private async authorizeWrite(
+    key: "customer.create" | "customer.update" | "customer.delete",
+  ) {
     const context = await permissionWriteContext(this.manager);
     await lockTenantAdministration(this.manager, context.tenant);
     if (!(await permissionAllowed(this.manager, key, this.locationId)))
@@ -37,6 +44,150 @@ export class CustomerRepository {
   async authorizeRead() {
     if (!(await permissionAllowed(this.manager, "customer.read")))
       throw new CustomerFailure("forbidden", "Permission denied");
+  }
+  private async requireLocationPermission(
+    key: "customer.delete" | "trash.read" | "trash.restore",
+  ) {
+    if (!(await permissionAllowed(this.manager, key, this.locationId)))
+      throw new CustomerFailure("forbidden", "Permission denied");
+  }
+  private async authorizeTrashRead() {
+    await this.authorizeRead();
+    await this.requireLocationPermission("customer.delete");
+    await this.requireLocationPermission("trash.read");
+  }
+  private deletedCustomers() {
+    return getVerifiedRepository(this.manager, CustomerEntity)
+      .createQueryBuilder("customer")
+      .addSelect(
+        `to_char(customer.deleted_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+        "deletedAtUtc",
+      )
+      .where("customer.deletedAt IS NOT NULL");
+  }
+  async listDeleted(limit: number, offset: number) {
+    await this.authorizeTrashRead();
+    const { entities, raw } = await this.deletedCustomers()
+      .orderBy("customer.deletedAt", "DESC")
+      .addOrderBy("customer.id", "DESC")
+      .take(limit)
+      .skip(offset)
+      .getRawAndEntities<{ deletedAtUtc: string }>();
+    return entities.map((customer, index) => ({
+      ...publicCustomer(customer),
+      deletedAt: raw[index].deletedAtUtc,
+      deletedBy: customer.deletedBy,
+    }));
+  }
+  async deletedDetail(id: string) {
+    await this.authorizeTrashRead();
+    const {
+      entities: [customer],
+      raw: [metadata],
+    } = await this.deletedCustomers()
+      .andWhere("customer.id = :id", { id })
+      .getRawAndEntities<{ deletedAtUtc: string }>();
+    if (!customer) throw new CustomerFailure("not_found", "Customer not found");
+    return {
+      ...publicCustomer(customer),
+      deletedAt: metadata.deletedAtUtc,
+      deletedBy: customer.deletedBy,
+      contacts: await this.publicContacts(id),
+    };
+  }
+  private async requireUnreferenced(customer: CustomerEntity) {
+    const reference = { tenantId: customer.tenantId, customerId: customer.id };
+    const currentVehicle = await getVerifiedRepository(
+      this.manager,
+      VehicleCustomerEntity,
+    )
+      .createQueryBuilder("association")
+      .innerJoin(
+        VehicleEntity,
+        "vehicle",
+        "vehicle.tenantId = association.tenantId AND vehicle.id = association.vehicleId",
+      )
+      .where(
+        "association.tenantId = :tenantId AND association.customerId = :customerId",
+        reference,
+      )
+      .andWhere("association.validTo IS NULL AND vehicle.deletedAt IS NULL")
+      .getExists();
+    if (
+      currentVehicle ||
+      (await getVerifiedRepository(this.manager, AppointmentEntity).existsBy({
+        ...reference,
+        status: "scheduled",
+        deletedAt: IsNull(),
+      })) ||
+      (await getVerifiedRepository(this.manager, ServiceVisitEntity).existsBy({
+        ...reference,
+        status: "open",
+      }))
+    )
+      throw new CustomerFailure(
+        "conflict",
+        "Customer has active service references",
+      );
+  }
+  async delete(id: string, version: string) {
+    const context = await this.authorizeWrite("customer.delete");
+    await this.authorizeRead();
+    const customer = await this.customers().findOne({
+      where: { id, deletedAt: IsNull() },
+      lock: { mode: "pessimistic_write" },
+    });
+    if (!customer) throw new CustomerFailure("not_found", "Customer not found");
+    if (customer.version !== version)
+      throw new CustomerFailure("conflict", "Version conflict");
+    // Other customer-reference writers also hold the tenant administration lock.
+    await this.requireUnreferenced(customer);
+    return this.saveDeletion(customer, context, true);
+  }
+  async restore(id: string, version: string) {
+    const context = await this.authorizeWrite("customer.delete");
+    await this.authorizeRead();
+    await this.requireLocationPermission("trash.read");
+    await this.requireLocationPermission("trash.restore");
+    const customer = await this.customers().findOne({
+      where: { id },
+      lock: { mode: "pessimistic_write" },
+    });
+    if (!customer) throw new CustomerFailure("not_found", "Customer not found");
+    if (!customer.deletedAt || customer.version !== version)
+      throw new CustomerFailure(
+        "conflict",
+        "Customer state or version changed",
+      );
+    if (customer.kind === "organization" && !(await this.hasPrimaryContact(id)))
+      throw new CustomerFailure(
+        "conflict",
+        "Organization requires a primary contact",
+      );
+    return this.saveDeletion(customer, context, false);
+  }
+  private async saveDeletion(
+    customer: CustomerEntity,
+    context: Awaited<ReturnType<typeof permissionWriteContext>>,
+    deleted: boolean,
+  ) {
+    if (!this.verifySession)
+      throw new Error("Write session assertion required");
+    await this.verifySession();
+    customer.deletedAt = deleted ? context.eventTime : null;
+    customer.deletedBy = deleted ? context.actor : null;
+    customer.updatedAt = context.eventTime;
+    customer.updatedBy = context.actor;
+    customer.version = (BigInt(customer.version) + 1n).toString();
+    await this.customers().save(customer);
+    return { id: customer.id, version: customer.version };
+  }
+  private async hasPrimaryContact(id: string) {
+    return this.contacts().findOneBy({
+      customerId: id,
+      isPrimary: true,
+      deletedAt: IsNull(),
+    });
   }
   async list(search: string, limit: number, offset: number) {
     await this.authorizeRead();
@@ -71,14 +222,17 @@ export class CustomerRepository {
       deletedAt: IsNull(),
     });
     if (!customer) throw new CustomerFailure("not_found", "Customer not found");
+    return {
+      ...publicCustomer(customer),
+      contacts: await this.publicContacts(id),
+    };
+  }
+  private async publicContacts(id: string) {
     const contacts = await this.contacts().find({
       where: { customerId: id, deletedAt: IsNull() },
       order: { id: "ASC" },
     });
-    return {
-      ...publicCustomer(customer),
-      contacts: contacts.map(publicContact),
-    };
+    return contacts.map(publicContact);
   }
   async create(input: CustomerInput, primaryContact?: ContactInput) {
     const value = normalizeCustomer(input);
@@ -124,11 +278,7 @@ export class CustomerRepository {
     if (input.nationalId === undefined) value.nationalId = customer.nationalId;
     if (input.taxId === undefined) value.taxId = customer.taxId;
     if (value.kind === "organization") {
-      const primary = await this.contacts().findOneBy({
-        customerId: id,
-        isPrimary: true,
-        deletedAt: IsNull(),
-      });
+      const primary = await this.hasPrimaryContact(id);
       if (!primary)
         throw new CustomerFailure(
           "conflict",

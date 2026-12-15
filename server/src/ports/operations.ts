@@ -18,6 +18,37 @@ export type OperationPartChange =
   | { kind: "void"; id: string; version: string };
 
 export interface OperationPort {
+  voidOperation(
+    selection: AppointmentSelection,
+    visitId: string,
+    operationId: string,
+    version: string,
+  ): Promise<unknown>;
+  listVoidedOperations(
+    selection: AppointmentSelection,
+    limit: number,
+    offset: number,
+  ): Promise<unknown>;
+  voidedOperation(
+    selection: AppointmentSelection,
+    id: string,
+  ): Promise<unknown>;
+  restoreOperation(
+    selection: AppointmentSelection,
+    id: string,
+    version: string,
+  ): Promise<unknown>;
+  listVoidedParts(
+    selection: AppointmentSelection,
+    limit: number,
+    offset: number,
+  ): Promise<unknown>;
+  voidedPart(selection: AppointmentSelection, id: string): Promise<unknown>;
+  restorePart(
+    selection: AppointmentSelection,
+    id: string,
+    version: string,
+  ): Promise<unknown>;
   listParts(
     selection: AppointmentSelection,
     visitId: string,

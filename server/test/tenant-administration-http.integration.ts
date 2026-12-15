@@ -49,6 +49,10 @@ describe("tenant administration HTTP contract", () => {
     updateLocation: jest.fn(),
     settings: jest.fn(),
     updateSettings: jest.fn(),
+    deleteRole: jest.fn(),
+    deletedRoles: jest.fn(),
+    deletedRole: jest.fn(),
+    restoreRole: jest.fn(),
   };
   const base = "/api/v1/staff/administration";
   const auth = {

@@ -69,6 +69,44 @@ export class ScopedOperations implements OperationPort {
   detail(s: AppointmentSelection, visitId: string, operationId: string) {
     return this.read(s, (repo) => repo.detail(visitId, operationId));
   }
+  voidOperation(
+    s: AppointmentSelection,
+    visitId: string,
+    operationId: string,
+    version: string,
+  ) {
+    return this.write(s, "operation.void_open", (m) =>
+      new OperationRepository(m, s.tenant, s.location, () =>
+        assertStaffSession(m, tokenHash(s.token)!),
+      ).voidOperation(visitId, operationId, version),
+    );
+  }
+  listVoidedOperations(s: AppointmentSelection, limit: number, offset: number) {
+    return this.read(s, (repo) => repo.listVoidedOperations(limit, offset));
+  }
+  voidedOperation(s: AppointmentSelection, id: string) {
+    return this.read(s, (repo) => repo.voidedOperation(id));
+  }
+  restoreOperation(s: AppointmentSelection, id: string, version: string) {
+    return this.write(s, "operation.restore", (m) =>
+      new OperationRepository(m, s.tenant, s.location, () =>
+        assertStaffSession(m, tokenHash(s.token)!),
+      ).restoreOperation(id, version),
+    );
+  }
+  listVoidedParts(s: AppointmentSelection, limit: number, offset: number) {
+    return this.read(s, (repo) => repo.listVoidedParts(limit, offset));
+  }
+  voidedPart(s: AppointmentSelection, id: string) {
+    return this.read(s, (repo) => repo.voidedPart(id));
+  }
+  restorePart(s: AppointmentSelection, id: string, version: string) {
+    return this.write(s, "operation.part.restore", (manager) =>
+      new OperationRepository(manager, s.tenant, s.location, () =>
+        assertStaffSession(manager, tokenHash(s.token)!),
+      ).restorePart(id, version),
+    );
+  }
   listParts(
     s: AppointmentSelection,
     visitId: string,

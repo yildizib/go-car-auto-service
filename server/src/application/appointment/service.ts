@@ -19,6 +19,18 @@ export class AppointmentFailure extends Error {
 
 export class AppointmentService {
   constructor(private readonly operations: AppointmentOperations) {}
+  delete(s: AppointmentSelection, id: string, version: string) {
+    return this.operations.delete(s, id, version);
+  }
+  listDeleted(s: AppointmentSelection, limit: number, offset: number) {
+    return this.operations.listDeleted(s, limit, offset);
+  }
+  deletedDetail(s: AppointmentSelection, id: string) {
+    return this.operations.deletedDetail(s, id);
+  }
+  restore(s: AppointmentSelection, id: string, version: string) {
+    return this.operations.restore(s, id, version);
+  }
   list(selection: AppointmentSelection, filter: AppointmentFilter) {
     return this.operations.list(selection, filter);
   }

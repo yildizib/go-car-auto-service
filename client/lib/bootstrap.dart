@@ -37,8 +37,11 @@ import 'facade/vehicle_facade.dart';
 import 'service/vehicle_service.dart';
 import 'ui_service/vehicle_controller.dart';
 import 'facade/audit_facade.dart';
+import 'facade/tenant_trash_facade.dart';
 import 'service/audit_service.dart';
+import 'service/tenant_trash_service.dart';
 import 'ui_service/audit_controller.dart';
+import 'ui_service/tenant_trash_controller.dart';
 import 'facade/platform_tenants_facade.dart';
 import 'service/platform_tenants_service.dart';
 import 'ui_service/platform_tenants_controller.dart';
@@ -140,6 +143,7 @@ void startApp({required bool platform}) {
   TemplateController? templates;
   TenantAdministrationController? administration;
   AuditController? audit;
+  TenantTrashController? trash;
   if (!platform) {
     const apiBase = String.fromEnvironment('GO_ELECTRIC_API_BASE_URL');
     const allowLoopback = bool.fromEnvironment(
@@ -190,8 +194,9 @@ void startApp({required bool platform}) {
         ),
       );
       final visitService = VisitService(VisitFacade(facade, transport));
-      final visitTimelineService =
-          VisitTimelineService(VisitTimelineFacade(facade, transport));
+      final visitTimelineService = VisitTimelineService(
+        VisitTimelineFacade(facade, transport),
+      );
       serviceHistory = ServiceHistoryControllerFactory(
         ServiceHistoryService(ServiceHistoryFacade(facade, transport)),
         visitService,
@@ -201,19 +206,22 @@ void startApp({required bool platform}) {
       visits = VisitController(
         visitService,
         staffContext,
-        timeline: VisitTimelineController(
-          visitTimelineService,
-          staffContext,
+        timeline: VisitTimelineController(visitTimelineService, staffContext),
+        maintenance: MaintenanceOperationService(
+          MaintenanceOperationFacade(
+            facade,
+            MaintenanceOperationTransport(
+              Uri.parse(apiBase),
+              allowInsecureLoopback: allowLoopback,
+            ),
+          ),
         ),
-        maintenance: MaintenanceOperationService(MaintenanceOperationFacade(
-          facade,
-          MaintenanceOperationTransport(Uri.parse(apiBase),
-              allowInsecureLoopback: allowLoopback),
-        )),
-        maintenanceTemplates:
-            TemplateService(TemplateFacade(facade, transport)),
-        operationMedia:
-            OperationMediaService(VisitMediaFacade(facade, transport)),
+        maintenanceTemplates: TemplateService(
+          TemplateFacade(facade, transport),
+        ),
+        operationMedia: OperationMediaService(
+          VisitMediaFacade(facade, transport),
+        ),
       );
       visitMedia = VisitMediaController(
         VisitMediaService(VisitMediaFacade(facade, transport)),
@@ -232,6 +240,10 @@ void startApp({required bool platform}) {
       );
       audit = AuditController(
         AuditService(AuditFacade(facade, transport)),
+        staffContext,
+      );
+      trash = TenantTrashController(
+        TenantTrashService(TenantTrashFacade(facade, transport)),
         staffContext,
       );
       staffAuth.resume();
@@ -256,6 +268,7 @@ void startApp({required bool platform}) {
       templates: templates,
       administration: administration,
       audit: audit,
+      trash: trash,
     ),
   );
 }

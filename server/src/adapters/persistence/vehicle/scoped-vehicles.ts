@@ -52,7 +52,11 @@ export class ScopedVehicles implements VehiclesPort {
     } catch (error) {
       const failure = error as { code?: string; message?: string };
       if (
-        action === "vehicle.amend_delivered" &&
+        [
+          "vehicle.amend_delivered",
+          "vehicle.delete",
+          "vehicle.restore",
+        ].includes(action) &&
         failure?.code === "P0001" &&
         failure.message === "staff session or selection unavailable"
       ) {
@@ -75,6 +79,22 @@ export class ScopedVehicles implements VehiclesPort {
   }
   detail(s: VehicleSelection, id: string) {
     return this.read(s, (repo) => repo.detail(id));
+  }
+  delete(s: VehicleSelection, id: string, version: string) {
+    return this.write(s, "vehicle.delete", (repo, verifySession) =>
+      repo.delete(id, version, verifySession),
+    );
+  }
+  listDeleted(s: VehicleSelection, limit: number, offset: number) {
+    return this.read(s, (repo) => repo.listDeleted(limit, offset));
+  }
+  deletedDetail(s: VehicleSelection, id: string) {
+    return this.read(s, (repo) => repo.deletedDetail(id));
+  }
+  restore(s: VehicleSelection, id: string, version: string) {
+    return this.write(s, "vehicle.restore", (repo, verifySession) =>
+      repo.restore(id, version, verifySession),
+    );
   }
   create(s: VehicleSelection, input: VehicleInput, customerId: string) {
     return this.write(s, "vehicle.create", (repo) =>

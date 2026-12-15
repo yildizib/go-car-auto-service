@@ -8,6 +8,14 @@ export type CustomerSelection = {
 };
 
 export interface CustomerOperations {
+  delete(s: CustomerSelection, id: string, version: string): Promise<unknown>;
+  listDeleted(
+    s: CustomerSelection,
+    limit: number,
+    offset: number,
+  ): Promise<unknown[]>;
+  deletedDetail(s: CustomerSelection, id: string): Promise<unknown>;
+  restore(s: CustomerSelection, id: string, version: string): Promise<unknown>;
   list(
     s: CustomerSelection,
     search: string,

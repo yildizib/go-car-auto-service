@@ -261,7 +261,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-305 — Deliver tenant trash and restoration
 
-**Priority:** P1. **Phase:** C. **Mandatory:** V1. **Status:** Planned. **Issue:** [#40](https://github.com/yildizib/go-car-auto-service/issues/40). **Dependencies:** GE-104, GE-203, GE-301, GE-306, GE-307, GE-308. **Flows:** F9, F13, F17. **Details:** [plan](features/ge-305/plan.md), [tasks](features/ge-305/tasks.md), [delivery](features/ge-305/teslim-kaydi.md).
+**Priority:** P1. **Phase:** C. **Mandatory:** V1. **Status:** In progress. **Issue:** [#40](https://github.com/yildizib/go-car-auto-service/issues/40). **Dependencies:** GE-104, GE-203, GE-301, GE-306, GE-307, GE-308. **Flows:** F9, F13, F17. **Details:** [plan](features/ge-305/plan.md), [tasks](features/ge-305/tasks.md), [delivery](features/ge-305/teslim-kaydi.md).
 
 ### GE-306 — Deliver maintenance operation and checklist
 
