@@ -1,4 +1,5 @@
 import '../core/vehicle.dart';
+import '../core/amendment_preview.dart';
 import 'staff_auth_facade.dart';
 import 'staff_auth_transport.dart';
 
@@ -49,5 +50,26 @@ class VehicleFacade {
       throw const FormatException('Missing delivery state');
     }
     return result;
+  }
+
+  Future<AmendmentPreview> previewAmendment(String tenant, String location,
+      String id, Map<String, Object?> body) async {
+    final result = await request(
+        'POST', '/api/v1/vehicles/$id/amend/preview', tenant, location,
+        body: body);
+    return AmendmentPreview.vehicle(result);
+  }
+
+  Future<Vehicle> amend(String tenant, String location, String id,
+      Map<String, Object?> body) async {
+    final result = await _auth.authorizedOnce((token) => _transport.sendVehicle(
+          'POST',
+          '/api/v1/vehicles/$id/amend',
+          bearer: token,
+          tenantId: tenant,
+          locationId: location,
+          body: body,
+        ));
+    return Vehicle.fromJson(result);
   }
 }

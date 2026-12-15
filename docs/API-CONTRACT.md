@@ -84,9 +84,15 @@ The `/api/v1/vehicles` routes require an active staff bearer token and verified 
 | `GET /{id}` | Return vehicle detail, `delivered` state and effective-dated customer associations ordered newest first. |
 | `POST /` | Create a vehicle and its first primary-customer association atomically. |
 | `PATCH /{id}` | Update vehicle master data before its first delivered visit. |
+| `POST /{id}/amend/preview` | Compare current and proposed master data for a delivered vehicle. |
+| `POST /{id}/amend` | Amend the delivered vehicle's master data with a mandatory reason. |
 | `POST /{id}/customer` | End the current association and create the new one in the same transaction. |
 
-Creation accepts `vehicle` (plate, optional plate country, VIN, make and model, active/inactive status) and `customerId`. Updates accept the current vehicle `version` and `vehicle`; reassociation accepts `version` and `customerId`. Plates are free text and nonunique. VIN is optional; nondeleted VIN conflicts return `409`. Search supplies possible matches without merging, ignoring case for plate and VIN and whitespace in VIN. The association history includes decimal-string IDs, customer IDs, UTC `validFrom` and nullable `validTo` with six fractional digits; a null end identifies the current customer. Association transitions must advance the effective time and are atomic with version checks and audit events. Once a committed pickup exists at any tenant location, `delivered` is true and both ordinary mutations return `409`. Reasoned vehicle amendments remain GE-211.
+Creation accepts `vehicle` (plate, optional plate country, VIN, make and model, active/inactive status) and `customerId`. Updates accept the current vehicle `version` and `vehicle`; reassociation accepts `version` and `customerId`. Plates are free text and nonunique. VIN is optional; nondeleted VIN conflicts return `409`. Search supplies possible matches without merging, ignoring case for plate and VIN and whitespace in VIN. The association history includes decimal-string IDs, customer IDs, UTC `validFrom` and nullable `validTo` with six fractional digits; a null end identifies the current customer. Association transitions must advance the effective time and are atomic with version checks and audit events. Once a committed pickup exists at any tenant location, `delivered` is true and ordinary updates and reassociations return `409`.
+
+Both delivered-vehicle amendment routes require `vehicle.read` and `vehicle.amend_delivered` in an assigned active location of the vehicle's tenant. Delivery can have occurred at another location. Send the current decimal-string `version` and the full `vehicle` master-data object, as with ordinary update. Preview returns `200` with `{ id, version, currentVehicle, proposedVehicle }` and `Cache-Control: no-store`. It neither writes nor reserves the version. Both routes reject unchanged or invalid proposals with `400`, missing permission or assignment with `403`, an invisible vehicle with `404`, and stale or undelivered vehicles with `409`.
+
+Submit also requires a nonblank `reason` of at most 5,000 code points after trimming. It rechecks the version and delivered state under the vehicle lock, returns `200` with the updated vehicle and incremented version, and writes the before/after audit event in the same transaction. VIN uniqueness is enforced on submit. Customer associations and historical visit snapshots are preserved.
 
 The vehicle mutation transaction locks the vehicle row before checking delivered history. GE-208/209 delivery must acquire the same vehicle lock before locking the visit or inserting pickup, hold it through commit and recheck visit and vehicle/customer invariants after waiting. That future workflow must verify pickup-versus-edit concurrency before it is delivered.
 
@@ -130,6 +136,8 @@ The `/api/v1/visits` routes use staff bearer authentication and verified `X-Tena
 | `GET /{id}` | Read visit and handover detail. |
 | `PATCH /{id}` | Update open intake complaint and odometer information using the expected decimal-string `version`; return updated detail. |
 | `POST /{id}/close` | Record pickup and close an open visit; return updated detail. Requires `visit.close`. |
+| `POST /{id}/amend/preview` | Compare the existing and proposed result summary without changing the visit. Requires `visit.amend_closed`. |
+| `POST /{id}/amend` | Correct the result summary of a closed visit with a reason; return updated detail. Requires `visit.amend_closed`. |
 | `POST /{id}/transfer` | Close the source and open a linked visit at a distinct destination in one transaction; return `{ source, destination }` with HTTP `200`. |
 | `POST /{id}/cancel` | Cancel an open visit with a reason; return updated detail. Requires `visit.cancel`. |
 
@@ -138,6 +146,14 @@ List responses contain `items` with `id`, `version`, `locationId`, `customerId`,
 Detail adds nullable `appointmentId`, `previousVisitId`, `odometerKm`, `odometerUnavailableReason`, `resultSummary`, `pendingItemsReason`, `cancellationReason`, `transferReason`, `updatedAt`, and the `complaint` and `handovers` fields. Handovers project only `kind`, `personName`, nullable `personPhone` and `createdAt`; national ID, email, internal actor IDs and raw audit fields are excluded. Operation, media and timeline presentation are completed by their owning issues.
 
 Visit detail also returns `locationName` for the visit's actual location and `nextVisitIds`, an array of decimal-string IDs ordered by ID (empty when no visit points to this one). Use `previousVisitId` and `nextVisitIds` to open linked details with the same selected staff context, including from a filtered customer or vehicle history page.
+
+### Closed visit result amendments
+
+`POST /api/v1/visits/{id}/amend/preview` accepts the current decimal-string `version` and proposed `resultSummary` (nonblank after trimming, at most 5,000 code points). It requires `visit.read` and `visit.amend_closed` with the visit's actual location selected and assigned. It returns `200` with `{ id, version, currentResultSummary, proposedResultSummary }` and `Cache-Control: no-store`. The current summary is nullable for older records. The preview rejects an unchanged summary, a stale version or a non-closed visit, and never changes the visit or writes an audit event. A reason is required only when submitting the amendment. Preview does not reserve the version: submit rechecks access, state and version.
+
+`POST /api/v1/visits/{id}/amend` accepts `version` (the current decimal-string version), `resultSummary`, and `reason`. Both text fields must be nonblank after trimming and at most 5,000 code points. The request requires `visit.read` and `visit.amend_closed` with the visit's actual location selected and assigned. The server returns `200` with updated visit detail and the existing request ID header. Status, location, original closure time, and handovers are preserved; the version advances. The trigger records the old and new row values, reason, actor, and request ID in the same transaction.
+
+Invalid input or an unchanged result summary returns `400`, a missing session `401`, missing permission or wrong location `403`, an invisible visit `404`, and a stale version or non-closed visit `409`. Ordinary visit edits remain limited to open visits.
 
 ### Transfers between locations
 

@@ -1,7 +1,9 @@
 import '../core/api_contract.dart';
+import '../core/amendment_preview.dart';
 import '../facade/vehicle_facade.dart';
 import '../core/vehicle.dart';
 export '../core/vehicle.dart';
+export '../core/amendment_preview.dart';
 
 class VehicleException implements Exception {
   const VehicleException(this.statusCode);
@@ -36,4 +38,12 @@ class VehicleService {
     Map<String, Object?> body,
   ) =>
       _run(() => _facade.request(method, path, tenant, location, body: body));
+
+  Future<AmendmentPreview> previewAmendment(String tenant, String location,
+          String id, Map<String, Object?> body) =>
+      _run(() => _facade.previewAmendment(tenant, location, id, body));
+
+  Future<Vehicle> amend(String tenant, String location, String id,
+          Map<String, Object?> body) =>
+      _run(() => _facade.amend(tenant, location, id, body));
 }

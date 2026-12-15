@@ -229,6 +229,7 @@ class FoundationApp extends StatelessWidget {
             requiresSession: true,
             builder: (_) => VehicleScreen(
               controller: vehicles!,
+              administration: administration,
               historyAction: (id, name) =>
                   historyAction(HistorySubjectKind.vehicle, id, name),
               onChangeLocation: staffContext?.start,

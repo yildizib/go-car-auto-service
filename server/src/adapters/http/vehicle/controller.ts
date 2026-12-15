@@ -7,6 +7,7 @@ import {
   Get,
   Header,
   Headers,
+  HttpCode,
   Inject,
   NotFoundException,
   Param,
@@ -100,6 +101,14 @@ export class UpdateVehicleDto {
   @Type(() => VehicleDto)
   vehicle!: VehicleDto;
 }
+class AmendDeliveredVehicleDto extends UpdateVehicleDto {
+  @ApiProperty({
+    description:
+      "Mandatory amendment reason, up to 5000 code points after trimming",
+  })
+  @IsString()
+  reason!: string;
+}
 export class AssociateDto {
   @ApiProperty() @IsString() version!: string;
   @ApiProperty() @IsString() customerId!: string;
@@ -107,6 +116,12 @@ export class AssociateDto {
 export class VehicleResponse extends VehicleDto {
   @ApiProperty() id!: string;
   @ApiProperty() version!: string;
+}
+class VehicleAmendmentPreviewResponse {
+  @ApiProperty() id!: string;
+  @ApiProperty() version!: string;
+  @ApiProperty({ type: VehicleDto }) currentVehicle!: VehicleDto;
+  @ApiProperty({ type: VehicleDto }) proposedVehicle!: VehicleDto;
 }
 export class AssociationResponse {
   @ApiProperty() id!: string;
@@ -260,6 +275,57 @@ export class VehicleController {
         decimalId(id),
         decimalId(body.version),
         body.vehicle,
+      ),
+    );
+  }
+  @Post(":id/amend/preview")
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  @ApiOkResponse({
+    type: VehicleAmendmentPreviewResponse,
+    description:
+      "Requires vehicle.read and vehicle.amend_delivered in an assigned active location. Does not update or audit the vehicle.",
+  })
+  previewAmendDelivered(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Param("id") id: string,
+    @Body() body: UpdateVehicleDto,
+  ) {
+    return mapErrors(() =>
+      this.service.previewAmendDelivered(
+        selection(auth, tenant, location, res),
+        decimalId(id),
+        decimalId(body.version),
+        body.vehicle,
+      ),
+    );
+  }
+  @Post(":id/amend")
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  @ApiOkResponse({
+    type: VehicleResponse,
+    description:
+      "Requires vehicle.read and vehicle.amend_delivered in an assigned active location. Updates master data and audits the reason.",
+  })
+  amendDelivered(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Param("id") id: string,
+    @Body() body: AmendDeliveredVehicleDto,
+  ) {
+    return mapErrors(() =>
+      this.service.amendDelivered(
+        selection(auth, tenant, location, res),
+        decimalId(id),
+        decimalId(body.version),
+        body.vehicle,
+        body.reason,
       ),
     );
   }

@@ -20,6 +20,16 @@ export type VisitClose = {
   pickupName: string;
   pendingItemsReason?: string | null;
 };
+export type VisitAmendment = {
+  resultSummary: string;
+  reason: string;
+};
+export type VisitAmendmentPreview = {
+  id: string;
+  version: string;
+  currentResultSummary: string | null;
+  proposedResultSummary: string;
+};
 export type VisitLifecycle =
   | ({ kind: "close" } & VisitClose)
   | { kind: "cancel"; reason: string };
@@ -50,4 +60,16 @@ export interface VisitOperations {
     version: string,
     input: VisitTransfer,
   ): Promise<unknown>;
+  amendClosed(
+    selection: AppointmentSelection,
+    id: string,
+    version: string,
+    input: VisitAmendment,
+  ): Promise<unknown>;
+  previewAmendClosed(
+    selection: AppointmentSelection,
+    id: string,
+    version: string,
+    resultSummary: string,
+  ): Promise<VisitAmendmentPreview>;
 }

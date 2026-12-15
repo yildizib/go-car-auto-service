@@ -47,9 +47,9 @@ class StaffHttpTransport implements StaffAuthTransport {
     final uri = Uri.parse(path);
     final list = uri.path == '/api/v1/visits';
     final detail = RegExp(r'^/api/v1/visits/[1-9][0-9]*$').hasMatch(uri.path);
-    final lifecycle =
-        RegExp(r'^/api/v1/visits/[1-9][0-9]*/(?:close|cancel|transfer)$')
-            .hasMatch(uri.path);
+    final lifecycle = RegExp(
+            r'^/api/v1/visits/[1-9][0-9]*/(?:close|cancel|transfer|amend(?:/preview)?)$')
+        .hasMatch(uri.path);
     final timelineList =
         RegExp(r'^/api/v1/visits/[1-9][0-9]*/timeline$').hasMatch(uri.path);
     final timelineDetail = RegExp(
@@ -474,11 +474,16 @@ class StaffHttpTransport implements StaffAuthTransport {
     final detail = RegExp(r'^/api/v1/vehicles/[1-9][0-9]*$').hasMatch(uri.path);
     final association =
         RegExp(r'^/api/v1/vehicles/[1-9][0-9]*/customer$').hasMatch(uri.path);
+    final amendment =
+        RegExp(r'^/api/v1/vehicles/[1-9][0-9]*/amend(?:/preview)?$')
+            .hasMatch(uri.path);
     final allowed = !uri.hasAuthority &&
         !uri.hasScheme &&
         !uri.hasFragment &&
         ((method == 'GET' && (list || detail) && (list || !uri.hasQuery)) ||
-            (method == 'POST' && !uri.hasQuery && (list || association)) ||
+            (method == 'POST' &&
+                !uri.hasQuery &&
+                (list || association || amendment)) ||
             (method == 'PATCH' && !uri.hasQuery && detail));
     if (!allowed) throw ArgumentError('Invalid API operation');
     return _send(

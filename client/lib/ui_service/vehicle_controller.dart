@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../service/customer_service.dart';
 import '../service/vehicle_service.dart';
 import 'staff_context_controller.dart';
+export '../service/vehicle_service.dart' show AmendmentPreview, Vehicle;
 
 enum VehicleError {
   contextRequired,
@@ -12,6 +13,8 @@ enum VehicleError {
   unavailable,
   customerForbidden,
   customersUnavailable,
+  invalidAmendment,
+  unknownAmendmentOutcome,
 }
 
 class VehicleController extends ChangeNotifier {
@@ -74,7 +77,7 @@ class VehicleController extends ChangeNotifier {
       _context.selection?.location.id == location;
 
   Future<bool> _run(Future<void> Function(String, String, int) work,
-      {String? conflictId}) async {
+      {String? conflictId, bool amendment = false}) async {
     final selection = _context.selection;
     if (selection == null) {
       error = VehicleError.contextRequired;
@@ -92,16 +95,17 @@ class VehicleController extends ChangeNotifier {
       if (generation != _generation) return false;
       if (e.statusCode == 401 || e.statusCode == 403) {
         _clearProtected();
-      } else if (e.statusCode == 409 && conflictId != null) {
-        selected = null;
-        matches = [];
-        customers = [];
-        reloadId = conflictId;
+      } else if (conflictId != null &&
+          (e.statusCode == 409 ||
+              amendment && (e.statusCode == 404 || e.statusCode >= 500))) {
+        _requireReload(conflictId);
       }
       error = switch (e.statusCode) {
         403 => VehicleError.forbidden,
         409 => VehicleError.conflict,
         401 => VehicleError.sessionExpired,
+        400 when amendment => VehicleError.invalidAmendment,
+        >= 500 when amendment => VehicleError.unknownAmendmentOutcome,
         _ => VehicleError.unavailable,
       };
     } on CustomerException catch (e) {
@@ -114,7 +118,10 @@ class VehicleController extends ChangeNotifier {
       };
     } catch (_) {
       if (generation != _generation) return false;
-      error = VehicleError.unavailable;
+      if (amendment && conflictId != null) _requireReload(conflictId);
+      error = amendment
+          ? VehicleError.unknownAmendmentOutcome
+          : VehicleError.unavailable;
     } finally {
       if (generation == _generation) {
         busy = false;
@@ -122,6 +129,13 @@ class VehicleController extends ChangeNotifier {
       }
     }
     return false;
+  }
+
+  void _requireReload(String id) {
+    selected = null;
+    matches = [];
+    customers = [];
+    reloadId = id;
   }
 
   Future<void> search(String query) async {
@@ -251,5 +265,58 @@ class VehicleController extends ChangeNotifier {
         reloadId = null;
       }
     }, conflictId: current.id);
+  }
+
+  bool _canAmend(Vehicle vehicle) =>
+      identical(vehicle, selected) &&
+      vehicle.delivered == true &&
+      reloadId == null &&
+      !busy;
+
+  Future<AmendmentPreview?> previewAmendment(
+      Vehicle vehicle, Map<String, Object?> fields) async {
+    if (!_canAmend(vehicle)) return null;
+    AmendmentPreview? preview;
+    final ok = await _run((tenant, location, _) async {
+      final data =
+          await _service.previewAmendment(tenant, location, vehicle.id, {
+        'version': vehicle.version,
+        'vehicle': fields,
+      });
+      if (data.id != vehicle.id || data.version != vehicle.version) {
+        throw const FormatException('Mismatched vehicle amendment preview');
+      }
+      preview = data;
+    }, conflictId: vehicle.id);
+    return ok ? preview : null;
+  }
+
+  Future<bool> amend(Vehicle vehicle, AmendmentPreview preview, String reason) {
+    if (!_canAmend(vehicle) ||
+        preview.id != vehicle.id ||
+        preview.version != vehicle.version) {
+      return Future.value(false);
+    }
+    return _run((tenant, location, generation) async {
+      final saved = await _service.amend(tenant, location, vehicle.id, {
+        'version': preview.version,
+        'vehicle': preview.proposed,
+        'reason': reason,
+      });
+      if (!_matches(tenant, location, generation)) return;
+      if (saved.id != vehicle.id || saved.version == vehicle.version) {
+        throw const FormatException('Invalid amended vehicle');
+      }
+      _requireReload(vehicle.id);
+      final updated = await _service.detail(tenant, location, vehicle.id);
+      if (!_matches(tenant, location, generation)) return;
+      if (updated.id != vehicle.id ||
+          updated.delivered != true ||
+          BigInt.parse(updated.version) < BigInt.parse(saved.version)) {
+        throw const FormatException('Invalid updated vehicle detail');
+      }
+      selected = updated;
+      reloadId = null;
+    }, conflictId: vehicle.id, amendment: true);
   }
 }

@@ -1,5 +1,6 @@
 import { AppointmentSelection } from "../../ports/appointment";
 import {
+  VisitAmendment,
   VisitEdit,
   VisitClose,
   VisitFilter,
@@ -123,5 +124,29 @@ export class VisitService {
         dropOffPhone: lifecycleText(input.intake.dropOffPhone, 500),
       },
     });
+  }
+  amendClosed(
+    selection: AppointmentSelection,
+    id: string,
+    version: string,
+    input: VisitAmendment,
+  ) {
+    return this.operations.amendClosed(selection, id, version, {
+      resultSummary: lifecycleText(input.resultSummary, 5000),
+      reason: lifecycleText(input.reason, 5000),
+    });
+  }
+  previewAmendClosed(
+    selection: AppointmentSelection,
+    id: string,
+    version: string,
+    resultSummary: string,
+  ) {
+    return this.operations.previewAmendClosed(
+      selection,
+      id,
+      version,
+      lifecycleText(resultSummary, 5000),
+    );
   }
 }

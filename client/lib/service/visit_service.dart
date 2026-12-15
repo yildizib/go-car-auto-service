@@ -1,7 +1,9 @@
 import '../core/api_contract.dart';
+import '../core/amendment_preview.dart';
 import '../core/visit.dart';
 import '../facade/visit_facade.dart';
 export '../core/visit.dart';
+export '../core/amendment_preview.dart';
 
 class VisitException implements Exception {
   const VisitException(this.statusCode);
@@ -44,4 +46,12 @@ class VisitService {
   Future<({Visit source, Visit destination})> transfer(String tenant,
           String location, String id, Map<String, Object?> body) =>
       _run(() => _facade.transfer(tenant, location, id, body));
+
+  Future<AmendmentPreview> previewAmendment(String tenant, String location,
+          String id, Map<String, Object?> body) =>
+      _run(() => _facade.previewAmendment(tenant, location, id, body));
+
+  Future<Visit> amend(String tenant, String location, String id,
+          Map<String, Object?> body) =>
+      _run(() => _facade.amend(tenant, location, id, body));
 }

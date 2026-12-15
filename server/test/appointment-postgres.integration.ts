@@ -1086,7 +1086,7 @@ describe("appointment API on restricted PostgreSQL", () => {
       .expect(400);
   });
 
-  it("authorizes both transfer locations, rolls back a failed destination, and commits only one successor", async () => {
+  async function createIntakeVisit(plate: string) {
     const [reference] = await f.owner.manager.transaction(async (manager) => {
       await manager.query(
         "SELECT set_config('app.actor_id',$1,true),set_config('app.tenant_id',$2,true),set_config('app.request_id',$3,true),set_config('app.event_time',$4,true),set_config('app.action','fixture',true)",
@@ -1098,15 +1098,15 @@ describe("appointment API on restricted PostgreSQL", () => {
            VALUES ($1,'person','Linked','Visit','123','active',now(),$2) RETURNING id
          ), vehicle AS (
            INSERT INTO vehicle(tenant_id,plate,normalized_plate,status,created_at,created_by)
-           VALUES ($1,'GE209','GE209','active',now(),$2) RETURNING id
+           VALUES ($1,$3,$3,'active',now(),$2) RETURNING id
          )
          INSERT INTO vehicle_customer(tenant_id,vehicle_id,customer_id,valid_from,created_at,created_by)
          SELECT $1,vehicle.id,customer.id,now(),now(),$2 FROM vehicle,customer
          RETURNING customer_id, vehicle_id`,
-        [f.a.id, f.system],
+        [f.a.id, f.system, plate],
       );
     });
-    const source = (
+    return (
       await api("post", "/api/v1/intake")
         .send({
           customerId: reference.customer_id,
@@ -1117,6 +1117,10 @@ describe("appointment API on restricted PostgreSQL", () => {
         })
         .expect(201)
     ).body;
+  }
+
+  it("authorizes both transfer locations, rolls back a failed destination, and commits only one successor", async () => {
+    const source = await createIntakeVisit("GE209");
     const path = `/api/v1/visits/${source.id}/transfer`;
     const payload = {
       version: source.version,
@@ -1331,5 +1335,218 @@ describe("appointment API on restricted PostgreSQL", () => {
         "application/json"
       ].schema.$ref,
     ).toBe("#/components/schemas/VisitTransferResult");
+  });
+
+  it("previews a versioned closed result without changing the visit or audit history", async () => {
+    const visit = await createIntakeVisit("GE211PREVIEW");
+    const path = `/api/v1/visits/${visit.id}`;
+    const previewPath = `${path}/amend/preview`;
+    const proposal = { resultSummary: "  Bearing replaced  " };
+    await api("post", previewPath)
+      .send({ ...proposal, version: visit.version })
+      .expect(409);
+    const { body: closed } = await api("post", `${path}/close`)
+      .send({
+        version: visit.version,
+        resultSummary: "Bearing inspected",
+        pickupName: "Driver",
+      })
+      .expect(200);
+    const payload = { ...proposal, version: closed.version };
+    const visitAudit = () =>
+      f.owner.query(
+        "SELECT id FROM audit_event WHERE visit_id=$1 ORDER BY id",
+        [visit.id],
+      );
+    const before = await visitAudit();
+    expect(before.length).toBeGreaterThan(0);
+
+    await f.owner.query(
+      `INSERT INTO role_permission(tenant_id,role_id,permission_key,created_at,created_by)
+       VALUES ($1,$2,'visit.read',now(),$3) ON CONFLICT DO NOTHING`,
+      [f.a.id, f.a.customRole, f.system],
+    );
+    await api("get", path, readerToken).expect(200);
+    await api("post", previewPath, readerToken).send(payload).expect(403);
+    await api("post", previewPath, tokenA, f.a.id, f.a.otherLocation)
+      .send(payload)
+      .expect(403);
+    await api("post", previewPath, tokenB, f.b.id, f.b.location)
+      .send(payload)
+      .expect(404);
+    await request(app.getHttpServer())
+      .post(previewPath)
+      .send(payload)
+      .expect(401);
+    await api("post", previewPath)
+      .send({ ...payload, version: visit.version })
+      .expect(409);
+    await api("post", previewPath).send(proposal).expect(400);
+    await api("post", previewPath)
+      .send({ ...payload, resultSummary: " " })
+      .expect(400);
+    await api("post", previewPath)
+      .send({ ...payload, resultSummary: closed.resultSummary })
+      .expect(400);
+
+    const previews = await Promise.all([
+      api("post", previewPath).send(payload).expect(200),
+      api("post", previewPath).send(payload).expect(200),
+    ]);
+    for (const preview of previews) {
+      expect(preview.headers["cache-control"]).toBe("no-store");
+      expect(preview.body).toEqual({
+        id: visit.id,
+        version: closed.version,
+        currentResultSummary: "Bearing inspected",
+        proposedResultSummary: "Bearing replaced",
+      });
+      const requestId = preview.headers["x-request-id"];
+      expect(requestId).toEqual(expect.any(String));
+      expect(
+        await f.owner.query("SELECT id FROM audit_event WHERE request_id=$1", [
+          requestId,
+        ]),
+      ).toEqual([]);
+    }
+    expect((await api("get", path).expect(200)).body).toEqual(closed);
+    expect(await visitAudit()).toEqual(before);
+
+    const { body: spec } = await request(app.getHttpServer())
+      .get("/api/v1/openapi.json")
+      .expect(200);
+    const operation = spec.paths["/api/v1/visits/{id}/amend/preview"].post;
+    expect(operation.requestBody.content["application/json"].schema.$ref).toBe(
+      "#/components/schemas/AmendClosedVisitPreviewDto",
+    );
+    expect(
+      operation.responses["200"].content["application/json"].schema.$ref,
+    ).toBe("#/components/schemas/VisitAmendmentPreviewResult");
+  });
+
+  it("amends a closed result once, keeping closure and recording the complete audit event", async () => {
+    const visit = await createIntakeVisit("GE211");
+    const path = `/api/v1/visits/${visit.id}`;
+    const amendment = {
+      reason: "  Correct inspection result  ",
+      resultSummary: "  Bearing inspected and replaced  ",
+    };
+    await api("post", `${path}/amend`)
+      .send({ ...amendment, version: visit.version })
+      .expect(409);
+    const { body: closed } = await api("post", `${path}/close`)
+      .send({
+        version: visit.version,
+        resultSummary: "Bearing inspected",
+        pickupName: "Driver",
+      })
+      .expect(200);
+    const payload = { ...amendment, version: closed.version };
+
+    await f.owner.query(
+      `INSERT INTO role_permission(tenant_id,role_id,permission_key,created_at,created_by)
+       VALUES ($1,$2,'visit.read',now(),$3) ON CONFLICT DO NOTHING`,
+      [f.a.id, f.a.customRole, f.system],
+    );
+    await api("get", path, readerToken).expect(200);
+    await api("post", `${path}/amend`, readerToken).send(payload).expect(403);
+    await api("post", `${path}/amend`, tokenA, f.a.id, f.a.otherLocation)
+      .send(payload)
+      .expect(403);
+    await api("post", `${path}/amend`, tokenB, f.b.id, f.b.location)
+      .send(payload)
+      .expect(404);
+    await request(app.getHttpServer())
+      .post(`${path}/amend`)
+      .send(payload)
+      .expect(401);
+    await api("post", `${path}/amend`)
+      .send({ version: closed.version, resultSummary: amendment.resultSummary })
+      .expect(400);
+    await api("post", `${path}/amend`)
+      .send({ ...payload, reason: " " })
+      .expect(400);
+    await api("post", `${path}/amend`)
+      .send({ ...payload, closedAt: "2026-01-01T00:00:00Z" })
+      .expect(400);
+    await api("post", `${path}/amend`)
+      .send({ ...payload, resultSummary: closed.resultSummary })
+      .expect(400);
+    await api("patch", path)
+      .send({
+        version: closed.version,
+        complaint: "Ordinary edit",
+        odometerKm: 10,
+      })
+      .expect(409);
+    await api("post", `${path}/amend`)
+      .send({ ...payload, version: visit.version })
+      .expect(409);
+    expect((await api("get", path).expect(200)).body).toEqual(closed);
+
+    await f.owner.query(`
+      CREATE FUNCTION reject_visit_amendment_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'injected amendment audit failure'; END $$;
+      CREATE TRIGGER reject_visit_amendment_audit BEFORE INSERT ON audit_event
+      FOR EACH ROW WHEN (NEW.action = 'visit.amend_closed')
+      EXECUTE FUNCTION reject_visit_amendment_audit();
+    `);
+    try {
+      await api("post", `${path}/amend`).send(payload).expect(500);
+    } finally {
+      await f.owner.query(`
+        DROP TRIGGER reject_visit_amendment_audit ON audit_event;
+        DROP FUNCTION reject_visit_amendment_audit();
+      `);
+    }
+    expect((await api("get", path).expect(200)).body).toEqual(closed);
+
+    const amended = await api("post", `${path}/amend`)
+      .send(payload)
+      .expect(200);
+    expect(amended.headers["cache-control"]).toBe("no-store");
+    expect(amended.body).toMatchObject({
+      id: visit.id,
+      locationId: closed.locationId,
+      status: "closed",
+      closedAt: closed.closedAt,
+      version: (BigInt(closed.version) + 1n).toString(),
+      resultSummary: "Bearing inspected and replaced",
+      handovers: closed.handovers,
+    });
+    await api("post", `${path}/amend`).send(payload).expect(409);
+    const requestId = amended.headers["x-request-id"];
+    expect(requestId).toEqual(expect.any(String));
+    const events = await f.owner.query(
+      `SELECT subject_type, subject_id, location_id, created_by, request_id,
+              reason, before_data, after_data
+       FROM audit_event WHERE visit_id=$1 AND action='visit.amend_closed'`,
+      [visit.id],
+    );
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      subject_type: "service_visit",
+      subject_id: visit.id,
+      location_id: f.a.location,
+      created_by: f.a.actor,
+      request_id: requestId,
+      reason: "Correct inspection result",
+      before_data: { status: "closed", result_summary: "Bearing inspected" },
+      after_data: {
+        status: "closed",
+        result_summary: "Bearing inspected and replaced",
+      },
+    });
+    expect(events[0].after_data.closed_at).toBe(
+      events[0].before_data.closed_at,
+    );
+    const { body: spec } = await request(app.getHttpServer())
+      .get("/api/v1/openapi.json")
+      .expect(200);
+    expect(
+      spec.paths["/api/v1/visits/{id}/amend"].post.requestBody.content[
+        "application/json"
+      ].schema.$ref,
+    ).toBe("#/components/schemas/AmendClosedVisitDto");
   });
 });

@@ -1,4 +1,8 @@
-import { normalizeVehicle, VehicleInput } from "../../domain/vehicle/vehicle";
+import {
+  normalizeVehicle,
+  VehicleInput,
+  VehicleValidationError,
+} from "../../domain/vehicle/vehicle";
 import { VehicleSelection, VehiclesPort } from "../../ports/vehicle";
 
 export class VehicleFailure extends Error {
@@ -28,6 +32,42 @@ export class VehicleService {
     input: VehicleInput,
   ) {
     return this.port.update(s, id, version, normalizeVehicle(input));
+  }
+  previewAmendDelivered(
+    s: VehicleSelection,
+    id: string,
+    version: string,
+    input: VehicleInput,
+  ) {
+    return this.port.previewAmendDelivered(
+      s,
+      id,
+      version,
+      normalizeVehicle(input),
+    );
+  }
+  amendDelivered(
+    s: VehicleSelection,
+    id: string,
+    version: string,
+    input: VehicleInput,
+    reason: string,
+  ) {
+    if (typeof reason !== "string") throw new VehicleValidationError();
+    const normalizedReason = reason.trim();
+    if (
+      !normalizedReason ||
+      normalizedReason.includes("\0") ||
+      [...normalizedReason].length > 5000
+    )
+      throw new VehicleValidationError();
+    return this.port.amendDelivered(
+      s,
+      id,
+      version,
+      normalizeVehicle(input),
+      normalizedReason,
+    );
   }
   associate(
     s: VehicleSelection,
