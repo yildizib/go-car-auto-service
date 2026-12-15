@@ -1,13 +1,19 @@
 import 'package:flutter/foundation.dart';
 import '../service/maintenance_operation_service.dart';
 
+export '../service/maintenance_operation_service.dart'
+    show FreeOperationContent;
+
 class MaintenanceOperationController extends ChangeNotifier {
   MaintenanceOperationController(
-      this._service, this.tenant, this.location, this.visit);
+      this._service, this.tenant, this.location, this.visit,
+      {this.onFreeSaved});
   final MaintenanceOperationService _service;
+  final VoidCallback? onFreeSaved;
   final String tenant, location, visit;
   MaintenanceDetail? detail;
   String? selectedOperationId;
+  String? _selectedKind;
   bool busy = false, stale = false, reloadRequired = false;
   int? error;
   bool _disposed = false;
@@ -17,15 +23,18 @@ class MaintenanceOperationController extends ChangeNotifier {
     _generation++;
     detail = null;
     selectedOperationId = null;
+    _selectedKind = null;
     busy = false;
     reloadRequired = false;
     stale = false;
     _notify();
   }
 
-  Future<void> load(String operation) async {
+  Future<void> load(String operation, {String? kind}) async {
+    if (_disposed) return;
     final generation = ++_generation;
     selectedOperationId = operation;
+    _selectedKind = kind;
     detail = null;
     reloadRequired = false;
     stale = false;
@@ -35,11 +44,12 @@ class MaintenanceOperationController extends ChangeNotifier {
     try {
       final result = await _service.detail(tenant, location, visit, operation);
       if (_disposed || generation != _generation) return;
-      if (result.operation.id != operation) {
+      if (!_matchesSelection(result)) {
         error = 0;
         return;
       }
       detail = result;
+      _selectedKind = result.operation.kind;
       reloadRequired = false;
     } on ApiFailure catch (e) {
       if (_disposed || generation != _generation) return;
@@ -63,60 +73,87 @@ class MaintenanceOperationController extends ChangeNotifier {
     }
   }
 
+  Future<void> reload() async {
+    final id = selectedOperationId;
+    if (id != null && !busy) await load(id, kind: _selectedKind);
+  }
+
   Future<void> create(String revision, String? note) async {
     if (selectedOperationId != null) return;
-    await _write(
+    await _write('maintenance',
         () => _service.create(tenant, location, visit, revision, note));
+  }
+
+  Future<void> createFree(FreeOperationContent content) async {
+    if (selectedOperationId != null) return;
+    await _write(
+        'free', () => _service.createFree(tenant, location, visit, content));
+  }
+
+  Future<void> saveFree(FreeOperationContent content) async {
+    final current = detail?.operation;
+    if (current == null || !current.isFree) return;
+    await _write(
+        'free',
+        () => _service.updateFree(
+            tenant, location, visit, current.id, current.version, content));
   }
 
   Future<void> saveNote(String? note) async {
     final current = detail;
-    if (current == null) return;
-    await _write(() => _service.update(tenant, location, visit,
-        current.operation.id, current.operation.version, note));
+    if (current == null || current.operation.isFree) return;
+    await _write(
+        'maintenance',
+        () => _service.update(tenant, location, visit, current.operation.id,
+            current.operation.version, note));
   }
 
   Future<void> saveItem(
       MaintenanceItem item, String state, String? reason) async {
     final current = detail;
-    if (current == null) return;
+    if (current == null || current.operation.isFree) return;
     if (state == 'not_applicable' &&
         (reason == null || reason.trim().isEmpty)) {
       error = 400;
       _notify();
       return;
     }
-    await _write(() => _service.updateItem(
-        tenant,
-        location,
-        visit,
-        current.operation.id,
-        current.operation.version,
-        item.id,
-        item.version,
-        state,
-        reason));
+    await _write(
+        'maintenance',
+        () => _service.updateItem(tenant, location, visit, current.operation.id,
+            current.operation.version, item.id, item.version, state, reason));
   }
 
-  Future<void> _write(Future<MaintenanceDetail> Function() action) async {
+  bool _matchesSelection(MaintenanceDetail result, {String? kind}) {
+    final operation = result.operation;
+    final expectedKind = kind ?? _selectedKind;
+    return operation.visitId == visit &&
+        (selectedOperationId == null || operation.id == selectedOperationId) &&
+        (expectedKind == null || operation.kind == expectedKind);
+  }
+
+  Future<void> _write(
+      String kind, Future<MaintenanceDetail> Function() action) async {
     if (busy || reloadRequired || _disposed) return;
     final generation = ++_generation;
     busy = true;
     stale = false;
     error = null;
     _notify();
+    var saved = false;
     try {
       final result = await action();
       if (_disposed || generation != _generation) return;
-      if (selectedOperationId != null &&
-          result.operation.id != selectedOperationId) {
+      if (!_matchesSelection(result, kind: kind)) {
         detail = null;
         reloadRequired = true;
         error = 0;
         return;
       }
       selectedOperationId = result.operation.id;
+      _selectedKind = result.operation.kind;
       detail = result;
+      saved = true;
     } on ApiFailure catch (e) {
       if (_disposed || generation != _generation) return;
       if (e.statusCode == 409 && detail != null) {
@@ -126,7 +163,7 @@ class MaintenanceOperationController extends ChangeNotifier {
           final result = await _service.detail(
               tenant, location, visit, detail!.operation.id);
           if (_disposed || generation != _generation) return;
-          if (result.operation.id != selectedOperationId) {
+          if (!_matchesSelection(result, kind: kind)) {
             detail = null;
             error = 0;
             return;
@@ -169,6 +206,9 @@ class MaintenanceOperationController extends ChangeNotifier {
         busy = false;
         _notify();
       }
+    }
+    if (saved && kind == 'free' && !_disposed && generation == _generation) {
+      onFreeSaved?.call();
     }
   }
 

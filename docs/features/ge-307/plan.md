@@ -1,6 +1,6 @@
 # GE-307 — Deliver free operations and open-visit updates
 
-Planned work: [issue #32](https://github.com/yildizib/go-car-auto-service/issues/32); [ledger](../../TASKS.md#ge-307--deliver-free-operations-and-open-visit-updates); [historical scope](../../TASKS-HISTORY.md#ge-307--deliver-free-operations-and-open-visit-updates). No implementation or acceptance is implied.
+In progress: [issue #32](https://github.com/yildizib/go-car-auto-service/issues/32); [ledger](../../TASKS.md#ge-307--deliver-free-operations-and-open-visit-updates); [historical scope](../../TASKS-HISTORY.md#ge-307--deliver-free-operations-and-open-visit-updates). See the [delivery record](teslim-kaydi.md) for the contract and verification status.
 
 ## Scope and acceptance
 

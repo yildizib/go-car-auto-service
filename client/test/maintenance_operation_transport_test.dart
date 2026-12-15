@@ -18,6 +18,52 @@ class FakeAuth implements StaffAuthFacade {
 }
 
 void main() {
+  test('free create and update use the shared wire contract', () async {
+    final calls = <String>[];
+    final transport = MaintenanceOperationTransport(
+        Uri.parse('https://example.test'), client: MockClient((request) async {
+      calls.add('${request.method} ${request.url.path}');
+      final common = {'title': 'Repair', 'note': 'Adjusted the latch'};
+      expect(
+          jsonDecode(request.body),
+          request.method == 'POST'
+              ? {'kind': 'free', ...common}
+              : {'version': '19', ...common});
+      return http.Response(
+          jsonEncode({
+            'operation': {
+              'id': '5',
+              'visitId': '3',
+              'version': request.method == 'POST' ? '19' : '20',
+              'kind': 'free',
+              'templateRevisionId': null,
+              ...common,
+              'createdBy': '7',
+              'createdAt': '2026-01-01T00:00:00Z',
+            },
+            'items': [],
+          }),
+          200);
+    }));
+    final service = MaintenanceOperationService(
+        MaintenanceOperationFacade(FakeAuth(), transport));
+    addTearDown(service.close);
+    final content =
+        FreeOperationContent.validate('  Repair ', '\nAdjusted the latch  ')!;
+    final created = await service.createFree('1', '2', '3', content);
+    final updated = await service.updateFree('1', '2', '3',
+        created.operation.id, created.operation.version, content);
+    expect(created.operation.isFree, isTrue);
+    expect(created.operation.revisionId, isNull);
+    expect(updated.operation.title, 'Repair');
+    expect(updated.operation.version, '20');
+    expect(updated.items, isEmpty);
+    expect(calls, [
+      'POST /api/v1/visits/3/operations',
+      'PATCH /api/v1/visits/3/operations/5',
+    ]);
+  });
+
   test('facade and service preserve paths, versions and snapshot responses',
       () async {
     final calls = <String>[];

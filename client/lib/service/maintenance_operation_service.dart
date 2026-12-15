@@ -22,6 +22,17 @@ class MaintenanceOperationService {
   Future<MaintenanceDetail> update(String tenant, String location, String visit,
           String operation, String version, String? note) =>
       _facade.update(tenant, location, visit, operation, version, note);
+  Future<MaintenanceDetail> createFree(String tenant, String location,
+          String visit, FreeOperationContent content) =>
+      _facade.createFree(tenant, location, visit, content);
+  Future<MaintenanceDetail> updateFree(
+          String tenant,
+          String location,
+          String visit,
+          String operation,
+          String version,
+          FreeOperationContent content) =>
+      _facade.updateFree(tenant, location, visit, operation, version, content);
   Future<MaintenanceDetail> updateItem(
           String tenant,
           String location,

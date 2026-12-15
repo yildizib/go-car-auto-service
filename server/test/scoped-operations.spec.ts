@@ -21,6 +21,7 @@ jest.mock(
       list: jest.fn().mockResolvedValue("list"),
       detail: jest.fn().mockResolvedValue("detail"),
       create: jest.fn().mockResolvedValue("create"),
+      createFree: jest.fn().mockResolvedValue("free"),
       update: jest.fn().mockResolvedValue("update"),
       updateItem: jest.fn().mockResolvedValue("item"),
     })),
@@ -50,6 +51,9 @@ it("routes each operation through the staff transaction with its audit action", 
   expect(await scoped.list(selection, "3")).toBe("list");
   expect(await scoped.detail(selection, "3", "4")).toBe("detail");
   expect(await scoped.create(selection, "3", "5", {})).toBe("create");
+  expect(
+    await scoped.createFree(selection, "3", { title: "Repair", note: "Done" }),
+  ).toBe("free");
   expect(await scoped.update(selection, "3", "4", "1", {})).toBe("update");
   expect(
     await scoped.updateItem(selection, "3", "4", "1", "6", "1", {
@@ -57,6 +61,7 @@ it("routes each operation through the staff transaction with its audit action", 
     }),
   ).toBe("item");
   expect(write.mock.calls.map((call) => call[6])).toEqual([
+    "operation.create",
     "operation.create",
     "operation.update_open",
     "checklist.update",

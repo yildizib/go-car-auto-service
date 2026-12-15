@@ -106,9 +106,7 @@ class _MaintenanceOperationWidgetState
           if ((controller.reloadRequired || detail == null) &&
               controller.selectedOperationId != null)
             TextButton(
-                onPressed: controller.busy
-                    ? null
-                    : () => controller.load(controller.selectedOperationId!),
+                onPressed: controller.busy ? null : controller.reload,
                 child: Text(text(MaintenanceCopy.reload))),
           if (detail == null &&
               controller.selectedOperationId == null &&

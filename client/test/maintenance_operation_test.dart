@@ -47,6 +47,21 @@ class FakeService implements MaintenanceOperationService {
   bool networkFailure = false;
   String? selectedRevision;
   @override
+  Future<MaintenanceDetail> createFree(String tenant, String location,
+          String visit, FreeOperationContent content) =>
+      throw UnimplementedError();
+
+  @override
+  Future<MaintenanceDetail> updateFree(
+          String tenant,
+          String location,
+          String visit,
+          String operation,
+          String version,
+          FreeOperationContent content) =>
+      throw UnimplementedError();
+
+  @override
   Future<MaintenanceDetail> create(String tenant, String location, String visit,
       String revision, String? note) async {
     creates++;
