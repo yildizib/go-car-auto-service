@@ -20,11 +20,13 @@ class VisitMediaFacade {
     return Map<String, Object?>.from(value);
   }
 
-  Future<List<VisitMedia>> list(String tenant, String location, String visit) =>
+  Future<List<VisitMedia>> list(String tenant, String location, String visit,
+          {String? operation}) =>
       _auth.authorized((token) async {
         final data = _object(await _transport.sendVisitMedia(
           method: 'GET',
           visitId: visit,
+          operationId: operation,
           bearer: token,
           tenantId: tenant,
           locationId: location,
@@ -35,17 +37,25 @@ class VisitMediaFacade {
           if (item is! Map<String, dynamic>) {
             throw const FormatException('Invalid media item');
           }
-          return VisitMedia.fromJson(Map<String, Object?>.from(item), visit);
+          final link =
+              VisitMedia.fromJson(Map<String, Object?>.from(item), visit);
+          if (link.operationId != operation) {
+            throw const FormatException('Media operation mismatch');
+          }
+          return link;
         }).toList(growable: false);
       });
 
   Future<VisitMedia> upload(String tenant, String location, String visit,
-          Uint8List image, String key) =>
+          Uint8List image, String key,
+          {String? operation, String? freeTitle}) =>
       _auth.authorizedOnce((token) async {
         final result = VisitMedia.fromJson(
             _object(await _transport.sendVisitMedia(
               method: 'POST',
               visitId: visit,
+              operationId: operation,
+              freeTitle: freeTitle,
               bearer: token,
               tenantId: tenant,
               locationId: location,
@@ -53,7 +63,9 @@ class VisitMediaFacade {
               key: key,
             )),
             visit);
-        if (result.sizeBytes != image.length ||
+        if ((freeTitle == null && result.operationId != operation) ||
+            (freeTitle != null && result.operationId == null) ||
+            result.sizeBytes != image.length ||
             result.mimeType != imageMime(image) ||
             result.sha256 != sha256.convert(image).toString()) {
           throw const FormatException('Uploaded media mismatch');
@@ -70,6 +82,7 @@ class VisitMediaFacade {
         final bytes = await _transport.sendVisitMedia(
           method: 'GET',
           visitId: visit,
+          operationId: link.operationId,
           linkId: link.id,
           bearer: token,
           tenantId: tenant,
@@ -81,5 +94,23 @@ class VisitMediaFacade {
           throw const FormatException('Media content mismatch');
         }
         return bytes;
+      });
+
+  Future<void> changeOperationMedia(String tenant, String location,
+          String visit, String operation, String link,
+          {String? version}) =>
+      _auth.authorizedOnce((token) async {
+        final result = await _transport.changeOperationMedia(
+            visitId: visit,
+            operationId: operation,
+            bearer: token,
+            tenantId: tenant,
+            locationId: location,
+            linkId: link,
+            version: version);
+        if (result['id'] is! String ||
+            (version != null && result['id'] != link)) {
+          throw const FormatException('Media link mismatch');
+        }
       });
 }

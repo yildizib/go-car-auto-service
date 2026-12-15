@@ -76,6 +76,8 @@ class StaffHttpTransport implements StaffAuthTransport {
     required String method,
     required String visitId,
     String? linkId,
+    String? operationId,
+    String? freeTitle,
     required String bearer,
     required String tenantId,
     required String locationId,
@@ -86,6 +88,15 @@ class StaffHttpTransport implements StaffAuthTransport {
     DecimalId(tenantId);
     DecimalId(locationId);
     if (linkId != null) DecimalId(linkId);
+    if (operationId != null) DecimalId(operationId);
+    if (freeTitle != null &&
+        (operationId != null ||
+            method != 'POST' ||
+            freeTitle.trim().isEmpty ||
+            freeTitle.runes.length > 120 ||
+            freeTitle.contains('\u0000'))) {
+      throw ArgumentError('Invalid photo-only operation');
+    }
     if (!((method == 'GET' && image == null && key == null) ||
         (method == 'POST' &&
             linkId == null &&
@@ -97,6 +108,8 @@ class StaffHttpTransport implements StaffAuthTransport {
       throw ArgumentError('Invalid media operation');
     }
     final path = '/api/v1/visits/$visitId/media'
+        '${freeTitle == null ? '' : '/free-operation'}'
+        '${operationId == null ? '' : '/operations/$operationId'}'
         '${linkId == null ? '' : '/$linkId/content'}';
     try {
       final request = http.Request(method, _base.resolve(path))
@@ -109,6 +122,9 @@ class StaffHttpTransport implements StaffAuthTransport {
       if (image != null) {
         request.headers[HttpHeaders.contentTypeHeader] = imageMime(image);
         request.headers['Idempotency-Key'] = key!;
+        if (freeTitle != null) {
+          request.headers['X-Operation-Title'] = Uri.encodeComponent(freeTitle);
+        }
         request.bodyBytes = image;
       }
       final response =
@@ -160,6 +176,32 @@ class StaffHttpTransport implements StaffAuthTransport {
     } on TimeoutException {
       throw const StaffNetworkException();
     }
+  }
+
+  Future<Map<String, Object?>> changeOperationMedia({
+    required String visitId,
+    required String operationId,
+    required String bearer,
+    required String tenantId,
+    required String locationId,
+    required String linkId,
+    String? version,
+  }) {
+    final visit = DecimalId(visitId).value;
+    final operation = DecimalId(operationId).value;
+    final link = DecimalId(linkId).value;
+    DecimalId(tenantId);
+    DecimalId(locationId);
+    return _send(
+        'POST',
+        '/api/v1/visits/$visit/media/operations/$operation'
+            '${version == null ? '/link' : '/$link/void'}',
+        bearer: bearer,
+        tenantId: tenantId,
+        locationId: locationId,
+        body: version == null
+            ? {'sourceLinkId': link}
+            : {'version': DecimalId(version).value});
   }
 
   Future<Map<String, Object?>> sendIntake(

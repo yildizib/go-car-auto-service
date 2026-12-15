@@ -7,8 +7,30 @@ export type ChecklistEdit = {
 };
 export type OperationEdit = { title?: string; note?: string | null };
 export type FreeOperationEdit = { title: string; note: string };
+export type OperationPartEdit = {
+  name: string;
+  code?: string | null;
+  quantity: string;
+};
+export type OperationPartChange =
+  | { kind: "add"; value: OperationPartEdit }
+  | { kind: "edit"; id: string; version: string; value: OperationPartEdit }
+  | { kind: "void"; id: string; version: string };
 
 export interface OperationPort {
+  listParts(
+    selection: AppointmentSelection,
+    visitId: string,
+    operationId: string,
+    limit: number,
+    offset: number,
+  ): Promise<unknown>;
+  changePart(
+    selection: AppointmentSelection,
+    visitId: string,
+    operationId: string,
+    change: OperationPartChange,
+  ): Promise<unknown>;
   list(selection: AppointmentSelection, visitId: string): Promise<unknown>;
   detail(
     selection: AppointmentSelection,

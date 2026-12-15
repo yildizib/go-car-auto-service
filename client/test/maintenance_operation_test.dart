@@ -41,6 +41,17 @@ MaintenanceDetail makeDetail(
 
 class FakeService implements MaintenanceOperationService {
   @override
+  Future<List<OperationPart>> parts(
+          String tenant, String location, String visit, String operation,
+          {required int offset}) async =>
+      [];
+
+  @override
+  Future<void> changePart(String tenant, String location, String visit,
+      String operation, OperationPartInput? input,
+      {OperationPart? existing}) async {}
+
+  @override
   void close() {}
   int creates = 0, updates = 0, reads = 0, itemWrites = 0;
   bool conflict = false;

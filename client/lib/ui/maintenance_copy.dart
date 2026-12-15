@@ -27,6 +27,25 @@ enum MaintenanceCopy {
   saveFailed,
   checkOperationList,
   verifyFreeSave,
+  parts,
+  addPart,
+  editPart,
+  removePart,
+  partName,
+  partQuantity,
+  partCode,
+  invalidPart,
+  partError,
+  previousParts,
+  nextParts,
+  photoOnlyOperation,
+  operationImages,
+  voidImage,
+  uploadOperationImages,
+  linkIntakeImage,
+  linkImage,
+  imageConflict,
+  imageError,
   reload,
   published,
   suggested,
@@ -128,6 +147,77 @@ const _copy = <MaintenanceCopy, (String, String, String)>{
     'Kayıt değişti. Yeniden yüklenemedi.',
     'El registro cambió. Falló la recarga.'
   ),
+  MaintenanceCopy.photoOnlyOperation: (
+    'Add free operation with a photo',
+    'Fotoğrafla serbest işlem ekle',
+    'Añadir operación libre con foto'
+  ),
+  MaintenanceCopy.operationImages: (
+    'Operation images',
+    'İşlem görselleri',
+    'Imágenes de la operación'
+  ),
+  MaintenanceCopy.voidImage: (
+    'Remove image link',
+    'Görsel bağlantısını kaldır',
+    'Retirar vínculo de la imagen'
+  ),
+  MaintenanceCopy.uploadOperationImages: (
+    'Upload selected images',
+    'Seçilen görselleri yükle',
+    'Subir imágenes seleccionadas'
+  ),
+  MaintenanceCopy.linkIntakeImage: (
+    'Link a visit image',
+    'Servis görselini bağla',
+    'Vincular una imagen de la visita'
+  ),
+  MaintenanceCopy.linkImage: ('Link image', 'Görseli bağla', 'Vincular imagen'),
+  MaintenanceCopy.imageConflict: (
+    'Image change rejected. Reload and keep a note or image on free operations.',
+    'Görsel değişikliği reddedildi. Yenileyin ve serbest işlemde bir not veya görsel bırakın.',
+    'Se rechazó el cambio. Recarga y conserva una nota o imagen en la operación libre.'
+  ),
+  MaintenanceCopy.imageError: (
+    'Could not change operation images.',
+    'İşlem görselleri değiştirilemedi.',
+    'No se pudieron modificar las imágenes de la operación.'
+  ),
+  MaintenanceCopy.parts: (
+    'Replaced parts',
+    'Değiştirilen parçalar',
+    'Piezas sustituidas'
+  ),
+  MaintenanceCopy.addPart: ('Add part', 'Parça ekle', 'Añadir pieza'),
+  MaintenanceCopy.editPart: ('Edit part', 'Parçayı düzenle', 'Editar pieza'),
+  MaintenanceCopy.removePart: (
+    'Remove part',
+    'Parçayı kaldır',
+    'Retirar pieza'
+  ),
+  MaintenanceCopy.partName: ('Part name', 'Parça adı', 'Nombre de la pieza'),
+  MaintenanceCopy.partQuantity: ('Quantity', 'Miktar', 'Cantidad'),
+  MaintenanceCopy.partCode: (
+    'Part code (optional)',
+    'Parça kodu (isteğe bağlı)',
+    'Código de pieza (opcional)'
+  ),
+  MaintenanceCopy.invalidPart: (
+    'Enter a part name and a positive quantity. Check text length.',
+    'Parça adı ve pozitif miktar girin. Metin uzunluğunu kontrol edin.',
+    'Introduce un nombre y una cantidad positiva. Comprueba la longitud del texto.'
+  ),
+  MaintenanceCopy.partError: (
+    'Unable to load or update parts.',
+    'Parçalar yüklenemedi veya güncellenemedi.',
+    'No se pudieron cargar o actualizar las piezas.'
+  ),
+  MaintenanceCopy.previousParts: (
+    'Previous parts',
+    'Önceki parçalar',
+    'Piezas anteriores'
+  ),
+  MaintenanceCopy.nextParts: ('More parts', 'Diğer parçalar', 'Más piezas'),
   MaintenanceCopy.checkOperationList: (
     'Refresh operation list',
     'İşlem listesini yenile',

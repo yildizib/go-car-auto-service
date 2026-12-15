@@ -3,6 +3,8 @@ import '../ui_service/maintenance_panel_controller.dart';
 import 'free_operation_widget.dart';
 import 'maintenance_operation_widget.dart';
 import 'maintenance_copy.dart';
+import 'operation_parts_widget.dart';
+import 'operation_media_widget.dart';
 
 class MaintenancePanel extends StatefulWidget {
   const MaintenancePanel({
@@ -11,6 +13,9 @@ class MaintenancePanel extends StatefulWidget {
     required this.mileage,
     required this.canCreate,
     this.canCreateFree = false,
+    this.canVoidPart = false,
+    this.canAddImages = false,
+    this.canVoidImages = false,
     required this.canUpdateOperation,
     required this.canUpdateChecklist,
     required this.writable,
@@ -19,6 +24,8 @@ class MaintenancePanel extends StatefulWidget {
   final int? mileage;
   final bool canCreate, canCreateFree, canUpdateOperation, canUpdateChecklist;
   final bool writable;
+  final bool canVoidPart;
+  final bool canAddImages, canVoidImages;
 
   @override
   State<MaintenancePanel> createState() => _MaintenancePanelState();
@@ -26,6 +33,7 @@ class MaintenancePanel extends StatefulWidget {
 
 class _MaintenancePanelState extends State<MaintenancePanel> {
   late final MaintenancePanelController controller;
+  String? _operationWithImages;
   @override
   void initState() {
     super.initState();
@@ -47,6 +55,8 @@ class _MaintenancePanelState extends State<MaintenancePanel> {
       listenable: controller,
       builder: (context, _) {
         final c = controller;
+        final operation = c.operation.detail?.operation;
+        final media = c.createMedia;
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(text(MaintenanceCopy.operations)),
           if (c.loading || c.operation.busy) const LinearProgressIndicator(),
@@ -66,7 +76,10 @@ class _MaintenancePanelState extends State<MaintenancePanel> {
                       overflow: TextOverflow.ellipsis,
                     )
                   : Text(operation.note ?? ''),
-              onTap: c.loading || c.operation.busy || c.freeCreateNeedsRefresh
+              onTap: c.loading ||
+                      c.operation.busy ||
+                      c.freeCreateNeedsRefresh ||
+                      c.photoCreate
                   ? null
                   : () => c.selectOperation(operation),
             ),
@@ -75,7 +88,10 @@ class _MaintenancePanelState extends State<MaintenancePanel> {
               onPressed: c.loading ? null : c.refreshAfterFreeCreate,
               child: Text(text(MaintenanceCopy.checkOperationList)),
             ),
-          if (widget.writable && !c.denied && !c.freeCreateNeedsRefresh)
+          if (widget.writable &&
+              !c.denied &&
+              !c.freeCreateNeedsRefresh &&
+              !c.photoCreate)
             Wrap(children: [
               if (widget.canCreate && c.choiceError != 403)
                 TextButton(
@@ -89,6 +105,13 @@ class _MaintenancePanelState extends State<MaintenancePanel> {
                         ? null
                         : () => c.newOperation(free: true),
                     child: Text(text(MaintenanceCopy.newFreeOperation))),
+              if (widget.canCreateFree && widget.canAddImages && media != null)
+                TextButton(
+                  onPressed: c.loading || c.operation.busy
+                      ? null
+                      : () => c.newOperation(free: true, photo: true),
+                  child: Text(text(MaintenanceCopy.photoOnlyOperation)),
+                ),
             ]),
           if (c.choiceError != null)
             Text(
@@ -97,12 +120,26 @@ class _MaintenancePanelState extends State<MaintenancePanel> {
             TextButton(
                 onPressed: c.loadingChoices ? null : c.loadChoices,
                 child: Text(text(MaintenanceCopy.moreChoices))),
-          if (!c.denied && c.showFree)
+          if (!c.denied &&
+              c.photoCreate &&
+              media != null &&
+              widget.canAddImages &&
+              widget.writable)
+            PhotoOnlyOperation(
+              key: ObjectKey(c.operation),
+              createController: () => media(null),
+              onCreated: c.openCreatedPhoto,
+              onCancel: c.cancelPhoto,
+            ),
+          if (!c.denied && c.showFree && !c.photoCreate)
             FreeOperationWidget(
               key: ObjectKey(c.operation.detail ?? c.operation),
               controller: c.operation,
               canCreate: widget.canCreateFree && widget.writable,
               canUpdate: widget.canUpdateOperation && widget.writable,
+              allowEmptyNote: operation != null &&
+                  (_operationWithImages == operation.id ||
+                      operation.note == null),
             ),
           if (!c.denied && !c.showFree)
             MaintenanceOperationWidget(
@@ -119,6 +156,26 @@ class _MaintenancePanelState extends State<MaintenancePanel> {
               canUpdateChecklist: widget.canUpdateChecklist && !c.denied,
               visitOpen: widget.writable,
               mileageKm: widget.mileage,
+            ),
+          if (!c.denied && operation != null)
+            OperationParts(
+              key: ValueKey((c.operation, operation.id)),
+              createController: () => c.parts(operation.id),
+              canEdit: widget.writable && widget.canUpdateOperation,
+              canVoid: widget.writable && widget.canVoidPart,
+            ),
+          if (!c.denied && operation != null && media != null)
+            OperationImages(
+              key: ValueKey((c.operation, operation.id)),
+              createController: () => media(operation.id),
+              canAdd: widget.writable && widget.canAddImages,
+              canVoid: widget.writable && widget.canVoidImages,
+              onImages: (hasImages) {
+                final id = hasImages ? operation.id : null;
+                if (_operationWithImages != id) {
+                  setState(() => _operationWithImages = id);
+                }
+              },
             ),
         ]);
       },

@@ -5,6 +5,8 @@ import '../service/maintenance_operation_service.dart';
 import '../service/template_service.dart';
 import 'staff_context_controller.dart';
 import 'visit_timeline_controller.dart';
+import '../service/visit_media_service.dart';
+import 'operation_media_controller.dart';
 import 'maintenance_panel_controller.dart';
 
 enum VisitError {
@@ -20,7 +22,10 @@ enum VisitError {
 
 class VisitController extends ChangeNotifier {
   VisitController(this._service, this._context,
-      {this.timeline, this.maintenance, this.maintenanceTemplates}) {
+      {this.timeline,
+      this.maintenance,
+      this.maintenanceTemplates,
+      this.operationMedia}) {
     _context.addListener(_changed);
   }
   final VisitService _service;
@@ -28,6 +33,7 @@ class VisitController extends ChangeNotifier {
   final VisitTimelineController? timeline;
   final MaintenanceOperationService? maintenance;
   final TemplateService? maintenanceTemplates;
+  final OperationMediaService? operationMedia;
   List<Visit> items = [];
   Visit? selected;
   VisitError? error;
@@ -50,9 +56,7 @@ class VisitController extends ChangeNotifier {
       throw StateError('Maintenance context unavailable');
     }
     final panelRevision = revision;
-    return MaintenancePanelController(maintenance!, maintenanceTemplates!,
-        selection.tenant.id, selection.location.id, visit, canCreate,
-        canCreateFree: canCreateFree, onFreeSaved: () {
+    void refreshTimeline() {
       final currentTimeline = timeline;
       if (!_disposed &&
           revision == panelRevision &&
@@ -61,7 +65,17 @@ class VisitController extends ChangeNotifier {
         currentTimeline!
             .list(visit, start: currentTimeline.from, end: currentTimeline.to);
       }
-    });
+    }
+
+    final media = operationMedia;
+    return MaintenancePanelController(maintenance!, maintenanceTemplates!,
+        selection.tenant.id, selection.location.id, visit, canCreate,
+        canCreateFree: canCreateFree,
+        onFreeSaved: refreshTimeline,
+        createMedia: media == null
+            ? null
+            : (id) => OperationMediaController(media, _context, visit, id,
+                onSaved: refreshTimeline));
   }
 
   List<ContextOption> get locations => _context.locations;

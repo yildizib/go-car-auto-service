@@ -54,8 +54,13 @@ class FreeOperationContent {
         trimmed.runes.length <= limit;
   }
 
-  static FreeOperationContent? validate(String title, String note) {
-    if (!isValid(title, titleLimit) || !isValid(note, noteLimit)) return null;
+  static FreeOperationContent? validate(String title, String note,
+      {bool allowEmptyNote = false}) {
+    if (!isValid(title, titleLimit) ||
+        !(isValid(note, noteLimit) ||
+            (allowEmptyNote && note.trim().isEmpty))) {
+      return null;
+    }
     return FreeOperationContent._(title.trim(), note.trim());
   }
 }

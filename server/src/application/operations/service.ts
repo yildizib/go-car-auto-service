@@ -3,6 +3,8 @@ import {
   ChecklistEdit,
   FreeOperationEdit,
   OperationEdit,
+  OperationPartChange,
+  OperationPartEdit,
   OperationPort,
 } from "../../ports/operations";
 
@@ -15,6 +17,8 @@ export class OperationFailure extends Error {
 
 export const freeOperationTitleLimit = 120;
 export const operationNoteLimit = 5000;
+export const partTextLimit = 120;
+export const partQuantityPattern = "^[0-9]{1,18}(\\.[0-9]{1,6})?$";
 
 export function normalizeOperation(input: OperationEdit): {
   note: string | null;
@@ -38,12 +42,40 @@ function requiredText(input: unknown, limit: number): string {
   return value;
 }
 
+export function normalizeOperationPart(input: OperationPartEdit) {
+  const name = requiredText(input.name, partTextLimit);
+  const code = input.code?.trim() || null;
+  if (code !== null) requiredText(code, partTextLimit);
+  if (
+    typeof input.quantity !== "string" ||
+    !new RegExp(partQuantityPattern).test(input.quantity) ||
+    !/[1-9]/.test(input.quantity)
+  ) {
+    throw new OperationInvalid();
+  }
+  return { name, code, quantity: input.quantity };
+}
+
 export function normalizeFreeOperation(
   input: OperationEdit,
 ): FreeOperationEdit {
   return {
-    title: requiredText(input?.title, freeOperationTitleLimit),
+    title: normalizeFreeOperationTitle(input?.title),
     note: requiredText(input?.note, operationNoteLimit),
+  };
+}
+
+export function normalizeFreeOperationTitle(title: unknown): string {
+  return requiredText(title, freeOperationTitleLimit);
+}
+
+export function normalizeFreeOperationUpdate(input: OperationEdit) {
+  if (input.note === undefined) throw new OperationInvalid();
+  return {
+    title: normalizeFreeOperationTitle(input.title),
+    note: input.note?.trim()
+      ? requiredText(input.note, operationNoteLimit)
+      : null,
   };
 }
 
@@ -65,6 +97,37 @@ export function normalizeChecklist(input: ChecklistEdit): ChecklistEdit {
 }
 
 export class OperationService {
+  listParts(
+    selection: AppointmentSelection,
+    visitId: string,
+    operationId: string,
+    limit: number,
+    offset: number,
+  ) {
+    return this.operations.listParts(
+      selection,
+      visitId,
+      operationId,
+      limit,
+      offset,
+    );
+  }
+
+  changePart(
+    selection: AppointmentSelection,
+    visitId: string,
+    operationId: string,
+    change: OperationPartChange,
+  ) {
+    return this.operations.changePart(
+      selection,
+      visitId,
+      operationId,
+      change.kind === "void"
+        ? change
+        : { ...change, value: normalizeOperationPart(change.value) },
+    );
+  }
   constructor(private readonly operations: OperationPort) {}
   list(s: AppointmentSelection, visitId: string) {
     return this.operations.list(s, visitId);
@@ -106,7 +169,7 @@ export class OperationService {
       version,
       input?.title === undefined
         ? normalizeOperation(input)
-        : normalizeFreeOperation(input),
+        : normalizeFreeOperationUpdate(input),
     );
   }
   updateItem(

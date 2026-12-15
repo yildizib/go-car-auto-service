@@ -41,9 +41,13 @@ Widget _image(BuildContext context, Uint8List bytes,
 
 class VisitMediaGallery extends StatefulWidget {
   const VisitMediaGallery(
-      {super.key, required this.controller, required this.visitId});
+      {super.key,
+      required this.controller,
+      required this.visitId,
+      this.actions});
   final VisitMediaController controller;
   final String visitId;
+  final Widget? Function(VisitMedia)? actions;
 
   @override
   State<VisitMediaGallery> createState() => _VisitMediaGalleryState();
@@ -97,11 +101,14 @@ class _VisitMediaGalleryState extends State<VisitMediaGallery> {
                   Text(_text(context, 'No images.', 'Görsel yok.',
                       'No hay imágenes.')),
                 for (final item in controller.items)
-                  TextButton(
-                    onPressed: () => controller.view(visitId, item),
-                    child: Text(
-                        '${_text(context, 'View image', 'Görseli göster', 'Ver imagen')} #${item.id}'),
-                  ),
+                  Wrap(children: [
+                    TextButton(
+                      onPressed: () => controller.view(visitId, item),
+                      child: Text(
+                          '${_text(context, 'View image', 'Görseli göster', 'Ver imagen')} #${item.id}'),
+                    ),
+                    if (widget.actions?.call(item) case final action?) action,
+                  ]),
                 if (controller.viewing) const LinearProgressIndicator(),
                 if (controller.viewedImage case final bytes?)
                   _image(context, bytes,
@@ -134,15 +141,14 @@ class IntakeMediaSelection extends StatelessWidget {
             if (visitId == null)
               Text(_text(
                   context,
-                  'Up to 3 images, 10 MiB total.',
-                  'En fazla 3 görsel, toplam 10 MiB.',
-                  'Hasta 3 imágenes, 10 MiB en total.')),
+                  'Up to ${controller.selectionLimit} images, 10 MiB total.',
+                  'En fazla ${controller.selectionLimit} görsel, toplam 10 MiB.',
+                  'Hasta ${controller.selectionLimit} imágenes, 10 MiB en total.')),
             if (visitId == null)
               TextButton(
                 onPressed: enabled &&
                         !controller.picking &&
-                        controller.selected.length <
-                            VisitMediaController.maxSelectedImages
+                        controller.selected.length < controller.selectionLimit
                     ? controller.pick
                     : null,
                 child: Text(_text(
@@ -153,9 +159,9 @@ class IntakeMediaSelection extends StatelessWidget {
                   liveRegion: true,
                   child: Text(_text(
                       context,
-                      'Could not select image. Maximum 3 JPEG/PNG images, 10 MiB total.',
-                      'Görsel seçilemedi. En fazla 3 JPEG/PNG görsel, toplam 10 MiB.',
-                      'No se pudo seleccionar la imagen. Máximo 3 imágenes JPEG/PNG, 10 MiB en total.'))),
+                      'Could not select image. Maximum ${controller.selectionLimit} JPEG/PNG images, 10 MiB total.',
+                      'Görsel seçilemedi. En fazla ${controller.selectionLimit} JPEG/PNG görsel, toplam 10 MiB.',
+                      'No se pudo seleccionar la imagen. Máximo ${controller.selectionLimit} imágenes JPEG/PNG, 10 MiB en total.'))),
             for (final image in controller.selected)
               Row(children: [
                 _image(context, image.bytes,

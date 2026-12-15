@@ -2,7 +2,7 @@
 
 [Issue #32](https://github.com/yildizib/go-car-auto-service/issues/32) | [Plan](plan.md) | [Tasks](tasks.md) | [Historical ledger](../../TASKS-HISTORY.md#ge-307--deliver-free-operations-and-open-visit-updates)
 
-Branch `codex/feature/free-operations-32`. The [issue evidence thread](https://github.com/yildizib/go-car-auto-service/issues/32) records the fixed candidate, integrated base, local commands, results, verification limits and acceptance after each gate. No acceptance is implied by this change.
+Accepted and merged by [PR #115](https://github.com/yildizib/go-car-auto-service/pull/115) at `4463f010dce929325acafb2966f6d235c2702950`. The [issue evidence thread](https://github.com/yildizib/go-car-auto-service/issues/32) records the fixed candidate, integrated base, local commands, results, verification limits and acceptance.
 
 ## Contract to verify
 

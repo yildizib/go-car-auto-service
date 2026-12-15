@@ -3,15 +3,23 @@ import { PermissionKey } from "../../../domain/permissions/catalog";
 import {
   normalizeChecklist,
   normalizeFreeOperation,
+  normalizeFreeOperationUpdate,
   normalizeOperation,
   OperationFailure,
+  OperationInvalid,
 } from "../../../application/operations/service";
-import { ChecklistEdit, OperationEdit } from "../../../ports/operations";
+import {
+  ChecklistEdit,
+  OperationEdit,
+  OperationPartChange,
+} from "../../../ports/operations";
 import { ServiceVisitEntity } from "../orm/service-visit.entity";
+import { hasOperationImage } from "../media/operation-media.repository";
 import { getVerifiedRepository } from "../orm/tenant-scope";
 import {
   ChecklistTemplateEntity,
   OperationChecklistItemEntity,
+  OperationPartEntity,
   ServiceOperationEntity,
   TemplateItemEntity,
   TemplateRevisionEntity,
@@ -170,6 +178,98 @@ export class OperationRepository {
     return this.view(visitId, operationId);
   }
 
+  private activeParts(operationId: string) {
+    return getVerifiedRepository(this.manager, OperationPartEntity)
+      .createQueryBuilder("p")
+      .select("p.id", "id")
+      .addSelect("p.operationId", "operationId")
+      .addSelect("p.partName", "name")
+      .addSelect("p.partCode", "code")
+      .addSelect("p.quantity", "quantity")
+      .addSelect("p.version", "version")
+      .addSelect(utc("p.created_at"), "createdAt")
+      .addSelect("p.createdBy", "createdBy")
+      .addSelect(utc("p.updated_at"), "updatedAt")
+      .addSelect("p.updatedBy", "updatedBy")
+      .where("p.tenantId = :tenant AND p.operationId = :operationId", {
+        tenant: this.tenant,
+        operationId,
+      })
+      .andWhere("p.deletedAt IS NULL");
+  }
+
+  async listParts(
+    visitId: string,
+    operationId: string,
+    limit: number,
+    offset: number,
+  ) {
+    await this.readPermission();
+    await this.operation(visitId, operationId);
+    return this.activeParts(operationId)
+      .orderBy("p.id", "ASC")
+      .limit(limit)
+      .offset(offset)
+      .getRawMany();
+  }
+
+  async changePart(
+    visitId: string,
+    operationId: string,
+    change: OperationPartChange,
+  ) {
+    const permission =
+      change.kind === "void" ? "operation.void_open" : "operation.update_open";
+    const ctx = await this.writeVisit(visitId, [permission]);
+    await this.operation(visitId, operationId, true);
+    const parts = getVerifiedRepository(this.manager, OperationPartEntity);
+    await this.assertWriteSession();
+    if (change.kind === "add") {
+      const part = await parts.save(
+        parts.create({
+          tenantId: this.tenant,
+          operationId,
+          partName: change.value.name,
+          partCode: change.value.code ?? null,
+          quantity: change.value.quantity,
+          createdAt: ctx.eventTime,
+          createdBy: ctx.actor,
+        }),
+      );
+      return this.activeParts(operationId)
+        .andWhere("p.id = :id", { id: part.id })
+        .getRawOne();
+    }
+
+    const part = await parts.findOne({
+      where: {
+        id: change.id,
+        operationId,
+        tenantId: this.tenant,
+        deletedAt: IsNull(),
+      },
+      lock: { mode: "pessimistic_write" },
+    });
+    if (!part) throw new OperationFailure("not_found");
+    if (part.version !== change.version) throw new OperationFailure("conflict");
+    part.version = (BigInt(part.version) + 1n).toString();
+    part.updatedAt = ctx.eventTime;
+    part.updatedBy = ctx.actor;
+    if (change.kind === "void") {
+      part.deletedAt = ctx.eventTime;
+      part.deletedBy = ctx.actor;
+      await parts.save(part);
+      return { id: part.id, version: part.version };
+    }
+    part.partName = change.value.name;
+    part.partCode = change.value.code ?? null;
+    part.quantity = change.value.quantity;
+    await parts.save(part);
+    return this.activeParts(operationId)
+      .andWhere("p.id = :id", { id: part.id })
+      .getRawOne();
+  }
+
   async create(visitId: string, revisionId: string, input: OperationEdit) {
     const value = normalizeOperation(input);
     const ctx = await this.writeVisit(visitId, [
@@ -275,8 +375,20 @@ export class OperationRepository {
     if (operation.version !== version) throw new OperationFailure("conflict");
     const value =
       operation.kind === "free"
-        ? normalizeFreeOperation(input)
+        ? normalizeFreeOperationUpdate(input)
         : normalizeOperation(input);
+    if (
+      operation.kind === "free" &&
+      value.note === null &&
+      !(await hasOperationImage(
+        this.manager,
+        this.tenant,
+        visitId,
+        operationId,
+      ))
+    ) {
+      throw new OperationInvalid();
+    }
     await this.assertWriteSession();
     Object.assign(operation, value);
     operation.version = (BigInt(operation.version) + 1n).toString();

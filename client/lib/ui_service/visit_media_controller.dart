@@ -5,6 +5,8 @@ import '../service/visit_media_service.dart';
 import '../service/media_picker_service.dart';
 import 'staff_context_controller.dart';
 
+export '../service/visit_media_service.dart' show VisitMedia;
+
 enum MediaUploadState { selected, uploading, uploaded, failed, unknown }
 
 class SelectedImage {
@@ -26,13 +28,14 @@ String _uuid() {
 
 class VisitMediaController extends ChangeNotifier {
   VisitMediaController(this._service, this._context,
-      {MediaPickerService? picker})
+      {MediaPickerService? picker, this.selectionLimit = maxSelectedImages})
       : _picker = picker ?? MediaPickerService() {
     _context.addListener(clear);
   }
   final VisitMediaService _service;
   final StaffContextController _context;
   final MediaPickerService _picker;
+  final int selectionLimit;
   // At most three selected files and 10 MiB combined, plus one picker result.
   static const maxSelectedImages = 3;
   static const maxSelectedBytes = 10 * 1024 * 1024;
@@ -83,7 +86,7 @@ class VisitMediaController extends ChangeNotifier {
   void add(Uint8List bytes) {
     if (!_canWrite ||
         _context.selection == null ||
-        selected.length >= maxSelectedImages ||
+        selected.length >= selectionLimit ||
         selected.fold<int>(0, (sum, image) => sum + image.bytes.length) +
                 bytes.length >
             maxSelectedBytes) {
@@ -99,7 +102,7 @@ class VisitMediaController extends ChangeNotifier {
     if (!_canWrite ||
         _context.selection == null ||
         picking ||
-        selected.length >= maxSelectedImages) {
+        selected.length >= selectionLimit) {
       return;
     }
     final generation = _generation;
@@ -131,7 +134,29 @@ class VisitMediaController extends ChangeNotifier {
     }
   }
 
+  void removeUploaded() {
+    selected.removeWhere((image) => image.state == MediaUploadState.uploaded);
+    notifyListeners();
+  }
+
   Future<void> upload(String visit, SelectedImage image) async {
+    await _upload(
+        visit,
+        image,
+        (tenant, location) =>
+            _service.upload(tenant, location, visit, image.bytes, image.key));
+  }
+
+  Future<VisitMedia?> uploadFree(String visit, SelectedImage image,
+          String title, OperationMediaService media) =>
+      _upload(
+          visit,
+          image,
+          (tenant, location) => media.createFree(
+              tenant, location, visit, title, image.bytes, image.key));
+
+  Future<VisitMedia?> _upload(String visit, SelectedImage image,
+      Future<VisitMedia> Function(String, String) send) async {
     final selection = _context.selection;
     if (selection == null ||
         !_canWrite ||
@@ -139,20 +164,21 @@ class VisitMediaController extends ChangeNotifier {
         !selected.contains(image) ||
         image.state == MediaUploadState.uploading ||
         image.state == MediaUploadState.uploaded) {
-      return;
+      return null;
     }
     final generation = _generation;
     image.state = MediaUploadState.uploading;
     image.statusCode = null;
     notifyListeners();
     try {
-      await _service.upload(selection.tenant.id, selection.location.id, visit,
-          image.bytes, image.key);
-      if (generation != _generation) return;
+      final result = await send(selection.tenant.id, selection.location.id);
+      if (generation != _generation || _disposed) return null;
       image.state = MediaUploadState.uploaded;
       // The gallery is loaded separately and never trusts upload state as a list.
+      notifyListeners();
+      return result;
     } catch (e) {
-      if (generation != _generation) return;
+      if (generation != _generation || _disposed) return null;
       final status = e is VisitMediaException ? e.statusCode : 0;
       image.statusCode = status;
       image.state = status == 0 || status >= 500
@@ -160,10 +186,11 @@ class VisitMediaController extends ChangeNotifier {
           : MediaUploadState.failed;
       if (status == 401 || status == 403) {
         clear();
-        return;
+        return null;
       }
     }
     if (!_disposed && generation == _generation) notifyListeners();
+    return null;
   }
 
   Future<void> load(String visit) async {

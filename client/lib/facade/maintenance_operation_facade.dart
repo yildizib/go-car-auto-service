@@ -1,5 +1,6 @@
 import '../core/api_contract.dart';
 import '../core/maintenance_operation.dart';
+import '../core/operation_part.dart';
 import 'staff_auth_facade.dart';
 import 'maintenance_operation_transport.dart';
 
@@ -80,4 +81,42 @@ class MaintenanceOperationFacade {
               tenantId: tenant,
               locationId: location,
               body: body)));
+
+  Future<List<OperationPart>> parts(
+      String tenant, String location, String visit, String operation,
+      {required int offset}) async {
+    final data = await _auth.authorized((token) => _transport.send(
+        'GET', '${_path(visit, operation)}/parts?limit=25&offset=$offset',
+        bearer: token, tenantId: tenant, locationId: location));
+    return (data['items'] as List)
+        .map((entry) => OperationPart.fromJson(
+            Map<String, Object?>.from(entry as Map), operation))
+        .toList(growable: false);
+  }
+
+  Future<void> changePart(String tenant, String location, String visit,
+      String operation, OperationPartInput? input,
+      {OperationPart? existing}) async {
+    final base = '${_path(visit, operation)}/parts';
+    final path = existing == null
+        ? base
+        : '$base/${existing.id}${input == null ? '/void' : ''}';
+    final data = await _auth.authorizedOnce((token) => _transport.send(
+            existing != null && input != null ? 'PATCH' : 'POST', path,
+            bearer: token,
+            tenantId: tenant,
+            locationId: location,
+            body: {
+              if (existing != null) 'version': existing.version,
+              if (input != null) ...input.toJson(),
+            }));
+    if (input != null) {
+      final written = OperationPart.fromJson(data, operation);
+      if (existing != null && written.id != existing.id) {
+        throw const FormatException('Part update mismatch');
+      }
+    } else if (data['id'] != existing?.id) {
+      throw const FormatException('Part removal mismatch');
+    }
+  }
 }
