@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'core/context.dart';
@@ -52,7 +54,9 @@ import 'facade/platform_support_facade.dart';
 import 'service/platform_support_service.dart';
 import 'ui_service/platform_support_controller.dart';
 import 'facade/intake_facade.dart';
+import 'facade/media_picker_facade.dart';
 import 'service/intake_service.dart';
+import 'service/intake_camera_service.dart';
 import 'ui_service/intake_controller.dart';
 import 'facade/visit_facade.dart';
 import 'service/visit_service.dart';
@@ -188,6 +192,19 @@ void startApp({required bool platform}) {
         CustomerService(CustomerFacade(facade, transport)),
         VehicleService(VehicleFacade(facade, transport)),
         staffContext,
+        camera: !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+            ? IntakeCameraService(
+                picker: MediaPickerFacade(recognize: (path) async {
+                  try {
+                    return await const MethodChannel(
+                            'go_electric/intake_capture')
+                        .invokeMethod<String>('recognize', {'path': path});
+                  } on PlatformException {
+                    return null;
+                  }
+                }),
+              )
+            : null,
         media: VisitMediaController(
           VisitMediaService(VisitMediaFacade(facade, transport)),
           staffContext,

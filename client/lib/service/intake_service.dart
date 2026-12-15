@@ -1,7 +1,9 @@
 import '../core/api_contract.dart';
 import '../core/intake.dart';
+import '../core/intake_capture.dart';
 import '../facade/intake_facade.dart';
 export '../core/intake.dart';
+export '../core/intake_capture.dart';
 
 class IntakeException implements Exception {
   const IntakeException(this.statusCode);
@@ -30,4 +32,8 @@ class IntakeService {
     Map<String, Object?> body,
   ) =>
       _run(() => _facade.create(tenant, location, body));
+  Future<void> confirmCapture(String tenant, String location, String visit,
+          IntakeCaptureValue capture, String? assetId) =>
+      _run(() =>
+          _facade.confirmCapture(tenant, location, visit, capture, assetId));
 }

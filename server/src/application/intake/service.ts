@@ -1,5 +1,11 @@
 import { AppointmentSelection } from "../../ports/appointment";
-import { IntakeInput, IntakePort } from "../../ports/intake";
+import {
+  intakeCaptureDecisions,
+  intakeCaptureFields,
+  IntakeCaptureInput,
+  IntakeInput,
+  IntakePort,
+} from "../../ports/intake";
 
 export class IntakeInvalid extends Error {}
 export class IntakeFailure extends Error {
@@ -52,5 +58,45 @@ export class IntakeService {
     )
       throw new IntakeInvalid();
     return this.port.create(s, value);
+  }
+  confirmCapture(
+    s: AppointmentSelection,
+    visitId: string,
+    input: IntakeCaptureInput,
+  ) {
+    if (
+      !id(visitId) ||
+      !input ||
+      !intakeCaptureFields.includes(input.fieldName) ||
+      !intakeCaptureDecisions.includes(input.decision) ||
+      !required(input.confirmedValue, 500) ||
+      (input.ocrCandidate != null && !required(input.ocrCandidate, 500)) ||
+      (input.assetId != null && !id(input.assetId))
+    )
+      throw new IntakeInvalid();
+    const confirmedValue = input.confirmedValue.trim();
+    const ocrCandidate = input.ocrCandidate?.trim() ?? null;
+    const assetId = input.assetId ?? null;
+    if (
+      confirmedValue.includes("\0") ||
+      ocrCandidate?.includes("\0") ||
+      (input.fieldName === "odometer" &&
+        (!/^(0|[1-9][0-9]{0,9})$/.test(confirmedValue) ||
+          Number(confirmedValue) > 2147483647)) ||
+      (input.decision === "manual"
+        ? ocrCandidate !== null
+        : ocrCandidate === null ||
+          assetId === null ||
+          (input.decision === "confirmed") !==
+            (ocrCandidate === confirmedValue))
+    )
+      throw new IntakeInvalid();
+    return this.port.confirmCapture(s, visitId, {
+      fieldName: input.fieldName,
+      decision: input.decision,
+      confirmedValue,
+      ocrCandidate,
+      assetId,
+    });
   }
 }

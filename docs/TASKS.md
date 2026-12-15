@@ -35,7 +35,7 @@ Use the table for scheduling and the numbered entries below for issue dependenci
 | 7 | GE-402 packages and devices | GE-403 infrastructure and restore | Both follow GE-401 and must pass for M4. |
 | 8 | GE-404 pilot | — | Confirm GE-401 through GE-403 and pilot authorization before M5. |
 
-For one implementer, follow GE-024 → GE-110 → GE-307 → GE-308 → GE-208 → GE-210 → GE-209 → GE-211 → GE-305 → GE-309 → GE-204 → GE-401 → GE-402 → GE-403 → GE-404. GE-308 before GE-208 is a scheduling choice, not a new issue dependency.
+For one implementer, follow GE-024 → GE-110 → GE-307 → GE-308 → GE-208 → GE-210 → GE-209 → GE-211 → GE-305 → GE-309 → GE-204 → GE-401 → GE-402 → GE-403 → GE-404 → GE-405. GE-308 before GE-208 is a scheduling choice, not a new issue dependency.
 
 ## Parallel work plan and merge gates
 
@@ -211,7 +211,9 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-204 — Deliver plate, VIN, and odometer capture
 
-**Priority:** P1. **Phase:** B. **Mandatory:** V1. **Status:** Ready. **Issue:** [#28](https://github.com/yildizib/go-car-auto-service/issues/28). **Dependencies:** GE-202, GE-207. **Flows:** F4. **Details:** [plan](features/F-204-intake-capture/plan.md), [tasks](features/F-204-intake-capture/tasks.md), [delivery](features/F-204-intake-capture/teslim-kaydi.md).
+**Priority:** P1. **Phase:** B. **Mandatory:** V1. **Status:** In progress. **Issue:** [#28](https://github.com/yildizib/go-car-auto-service/issues/28). **Dependencies:** GE-202, GE-207. **Flows:** F4. **Details:** [plan](features/F-204-intake-capture/plan.md), [tasks](features/F-204-intake-capture/tasks.md), [delivery](features/F-204-intake-capture/teslim-kaydi.md).
+
+Android OCR and private intake confirmation passed an emulator smoke test with a synthetic image. Physical Android camera acceptance moved to [GE-405 / #123](https://github.com/yildizib/go-car-auto-service/issues/123) after GE-404 and does not gate GE-204.
 
 ### GE-205 — Deliver appointment arrival and walk-in intake
 
@@ -277,7 +279,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-309 — Complete service-work actor, audit, and restore integration
 
-**Priority:** P1. **Phase:** C. **Mandatory:** V1. **Status:** In progress. **Issue:** [#41](https://github.com/yildizib/go-car-auto-service/issues/41). **Dependencies:** GE-303, GE-305, GE-306, GE-307, GE-308. **Flows:** F7–F9, F15, F17. **Details:** [plan](features/ge-309/plan.md), [tasks](features/ge-309/tasks.md), [delivery](features/ge-309/teslim-kaydi.md).
+**Priority:** P1. **Phase:** C. **Mandatory:** V1. **Status:** Closed. **Issue:** [#41](https://github.com/yildizib/go-car-auto-service/issues/41). **Dependencies:** GE-303, GE-305, GE-306, GE-307, GE-308. **Flows:** F7–F9, F15, F17. **Details:** [PR #122](https://github.com/yildizib/go-car-auto-service/pull/122), [fixed-candidate evidence](https://github.com/yildizib/go-car-auto-service/issues/41#issuecomment-7744821643), [delivery](features/ge-309/teslim-kaydi.md).
 
 ## Epic 4 — Integration, operations, and pilot readiness
 
@@ -301,6 +303,8 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 **Priority:** P0. **Phase:** 4. **Mandatory:** V1. **Status:** Planned. **Issue:** [#45](https://github.com/yildizib/go-car-auto-service/issues/45). **Dependencies:** GE-401, GE-402, GE-403. **Flows:** F1–F17. **Details:** [plan](features/ge-404/plan.md), [tasks](features/ge-404/tasks.md), [delivery](features/ge-404/teslim-kaydi.md).
 
+### GE-405 — Validate vehicle intake on a physical Android device
+**Status:** Planned. **Issue:** [#123](https://github.com/yildizib/go-car-auto-service/issues/123). **Order:** After GE-404. Verify real-camera capture, draft preservation, confirmation/correction, permission denial, and failed-read manual fallback.
 ## Coverage index
 
 | Flow | Primary tasks | Tables or persistent source |

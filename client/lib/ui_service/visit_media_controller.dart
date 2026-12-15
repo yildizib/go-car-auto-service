@@ -15,6 +15,7 @@ class SelectedImage {
   final String key;
   MediaUploadState state = MediaUploadState.selected;
   int? statusCode;
+  String? uploadedAssetId;
 }
 
 String _uuid() {
@@ -83,7 +84,7 @@ class VisitMediaController extends ChangeNotifier {
     clearGallery();
   }
 
-  void add(Uint8List bytes) {
+  SelectedImage add(Uint8List bytes) {
     if (!_canWrite ||
         _context.selection == null ||
         selected.length >= selectionLimit ||
@@ -94,8 +95,10 @@ class VisitMediaController extends ChangeNotifier {
     }
     imageMime(bytes);
     error = null;
-    selected.add(SelectedImage(Uint8List.fromList(bytes), _uuid()));
+    final image = SelectedImage(Uint8List.fromList(bytes), _uuid());
+    selected.add(image);
     notifyListeners();
+    return image;
   }
 
   Future<void> pick() async {
@@ -174,6 +177,7 @@ class VisitMediaController extends ChangeNotifier {
       final result = await send(selection.tenant.id, selection.location.id);
       if (generation != _generation || _disposed) return null;
       image.state = MediaUploadState.uploaded;
+      image.uploadedAssetId = result.assetId;
       // The gallery is loaded separately and never trusts upload state as a list.
       notifyListeners();
       return result;

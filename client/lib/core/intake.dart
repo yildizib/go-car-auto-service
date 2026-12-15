@@ -32,9 +32,11 @@ class IntakeResolution {
         vehicleId = DecimalId(json['vehicleId'] as String).value,
         locationId = DecimalId(json['locationId'] as String).value,
         customerName = json['customerName'] as String,
-        plate = json['plate'] as String;
+        plate = json['plate'] as String,
+        vin = json['vin'] as String?;
 
   final String customerId, vehicleId, locationId, customerName, plate;
+  final String? vin;
 }
 
 class IntakeCreated {

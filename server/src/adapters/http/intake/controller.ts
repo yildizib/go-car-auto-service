@@ -7,6 +7,7 @@ import {
   Get,
   Header,
   Headers,
+  HttpCode,
   Inject,
   NotFoundException,
   Param,
@@ -32,6 +33,7 @@ import {
 import { Type } from "class-transformer";
 import {
   IsDefined,
+  IsIn,
   IsInt,
   IsObject,
   IsOptional,
@@ -46,6 +48,11 @@ import {
   IntakeService,
 } from "../../../application/intake/service";
 import { StaffAuthFailure } from "../../../application/staff-auth/service";
+import {
+  intakeCaptureDecisions,
+  intakeCaptureFields,
+  IntakeCaptureInput,
+} from "../../../ports/intake";
 import {
   StaffContextInputError,
   StaffContextUnavailable,
@@ -115,6 +122,7 @@ class WalkInPreview {
   @ApiProperty() vehicleId!: string;
   @ApiProperty() customerName!: string;
   @ApiProperty() plate!: string;
+  @ApiProperty({ type: String, nullable: true }) vin!: string | null;
   @ApiProperty() locationId!: string;
 }
 class Created {
@@ -126,6 +134,36 @@ class Created {
   @ApiProperty({ type: String, nullable: true }) appointmentId!: string | null;
   @ApiProperty({ enum: ["open"] }) status!: string;
   @ApiProperty({ format: "date-time" }) createdAt!: string;
+}
+class CaptureInput implements IntakeCaptureInput {
+  @ApiProperty({ enum: intakeCaptureFields })
+  @IsIn(intakeCaptureFields)
+  fieldName!: IntakeCaptureInput["fieldName"];
+  @ApiProperty({ enum: intakeCaptureDecisions })
+  @IsIn(intakeCaptureDecisions)
+  decision!: IntakeCaptureInput["decision"];
+  @ApiProperty({ maxLength: 500 })
+  @IsString()
+  @MaxLength(500)
+  confirmedValue!: string;
+  @ApiPropertyOptional({ nullable: true, maxLength: 500 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  ocrCandidate?: string | null;
+  @ApiPropertyOptional({
+    nullable: true,
+    description: "Asset from this visit's intake media upload.",
+  })
+  @IsOptional()
+  @IsString()
+  assetId?: string | null;
+}
+class CaptureResponse extends CaptureInput {
+  @ApiProperty() id!: string;
+  @ApiProperty() visitId!: string;
+  @ApiProperty({ format: "date-time" }) createdAt!: string;
+  @ApiProperty() createdBy!: string;
 }
 function selection(
   auth: string,
@@ -220,6 +258,30 @@ export class IntakeController {
   ) {
     return map(() =>
       this.service.create(selection(auth, tenant, location, res), body),
+    );
+  }
+  @Post(":visitId/captures")
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  @ApiOkResponse({
+    type: CaptureResponse,
+    description:
+      "Confirms provenance for an existing intake value. An exact replay by the same actor returns the original confirmation.",
+  })
+  confirmCapture(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Param("visitId") visitId: string,
+    @Body() body: CaptureInput,
+  ) {
+    return map(() =>
+      this.service.confirmCapture(
+        selection(auth, tenant, location, res),
+        visitId,
+        body,
+      ),
     );
   }
 }

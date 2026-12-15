@@ -30,4 +30,8 @@ All 281 Flutter tests passed, including localized checklist status, versioned op
 
 The Android 17 Pixel 10a emulator read the two-event checklist update group from another location against real HTTP and PostgreSQL 16.10. It displayed the actual worker's name and Turkish status values without the private reason. On the operation's own location, the emulator confirmed void through the Android screen. HTTP trash detail returned the same operation with version `2`, and PostgreSQL recorded exactly one `delete` event for the authenticated actor. The disposable database was removed. No physical device was used.
 
-Before PR: record the fixed head and fetched base, the sequential Reviewer, Tester, local CI and QA passes, and acceptance under the [workflow](../../WORKFLOW.md).
+### Delivery
+
+[PR #122](https://github.com/yildizib/go-car-auto-service/pull/122) merged into `develop` at `e25287187a79978b868ce7f31124c128e4b98265`. GitHub #41 and Beads `ge-309` closed. The merge has base `b736c5ceb6ddeed0907208dc35cf5078c1e72a4e` and head `45038b7dbc77d570f0c16d09ba8e71de13289f77` as its parents and the candidate's exact tree.
+
+The [clean-checkout evidence](https://github.com/yildizib/go-car-auto-service/issues/41#issuecomment-7744821643) records the sequential Reviewer, Tester, local CI and QA passes, 301 PostgreSQL tests, 172 server unit tests, 281 Flutter tests, Android APK, Docker image and documentation checks.

@@ -78,7 +78,128 @@ class _IntakeScreenState extends State<IntakeScreen> {
   }
 
   void accessChanged() {
-    widget.controller.media?.setAccess(read: mediaRead, write: mediaWrite);
+    final controller = widget.controller;
+    controller.media?.setAccess(read: mediaRead, write: mediaWrite);
+    controller.setCaptureAccess(
+        confirm: allowed && mediaRead, photograph: mediaWrite);
+  }
+
+  IntakeCopy _captureLabel(IntakeCaptureField field) => switch (field) {
+        IntakeCaptureField.plate => IntakeCopy.capturePlate,
+        IntakeCaptureField.vin => IntakeCopy.captureVin,
+        IntakeCaptureField.odometer => IntakeCopy.captureOdometer,
+      };
+
+  Future<void> _capture(IntakeCaptureField field) async {
+    final controller = widget.controller;
+    final originalRevision = revision;
+    final photo = await controller.photograph(field);
+    if (!mounted || originalRevision != revision || !controller.canPhotograph) {
+      return;
+    }
+    if (photo == null) {
+      if (controller.error != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text(intakeCopy(context, IntakeCopy.cameraFallback))),
+        );
+      }
+      return;
+    }
+    final form = GlobalKey<FormState>();
+    var value = photo.candidate ?? '';
+    final confirmed = await showDialog<String>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(intakeCopy(dialog, _captureLabel(field))),
+        content: SingleChildScrollView(
+          child: Form(
+            key: form,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Image.memory(photo.bytes, height: 180, fit: BoxFit.contain),
+                if (photo.candidate == null)
+                  Text(intakeCopy(dialog, IntakeCopy.cameraFallback)),
+                TextFormField(
+                  initialValue: value,
+                  decoration: InputDecoration(
+                    labelText: intakeCopy(dialog, IntakeCopy.captureValue),
+                  ),
+                  keyboardType: field == IntakeCaptureField.odometer
+                      ? TextInputType.number
+                      : TextInputType.text,
+                  onChanged: (text) => value = text,
+                  validator: (input) {
+                    final text = input?.trim() ?? '';
+                    if (field == IntakeCaptureField.odometer) {
+                      final number = int.tryParse(text);
+                      if (!RegExp(r'^[0-9]+$').hasMatch(text) ||
+                          number == null ||
+                          number > 2147483647) {
+                        return intakeCopy(dialog, IntakeCopy.invalid);
+                      }
+                    }
+                    return text.isEmpty || text.length > 500
+                        ? intakeCopy(dialog, IntakeCopy.invalid)
+                        : null;
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: Text(MaterialLocalizations.of(dialog).cancelButtonLabel),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (form.currentState?.validate() != true) return;
+              final text = value.trim();
+              Navigator.pop(
+                dialog,
+                field == IntakeCaptureField.odometer
+                    ? '${int.parse(text)}'
+                    : text,
+              );
+            },
+            child: Text(intakeCopy(dialog, IntakeCopy.useCapture)),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        originalRevision != revision ||
+        confirmed == null ||
+        !controller.stageCapture(
+            field, confirmed, photo.candidate, photo.bytes)) {
+      return;
+    }
+    if (field == IntakeCaptureField.odometer) {
+      odometer.text = confirmed;
+      unavailable.clear();
+    } else {
+      vehicleQuery.text = confirmed;
+      await controller.findVehicles(confirmed);
+    }
+  }
+
+  Widget _captureControl(IntakeCaptureField field, bool blocked) {
+    final controller = widget.controller;
+    final staged = controller.capturedValue(field);
+    if (staged != null) {
+      return TextButton(
+        onPressed: blocked ? null : () => controller.discardCapture(field),
+        child:
+            Text('${intakeCopy(context, IntakeCopy.discardCapture)}: $staged'),
+      );
+    }
+    return TextButton(
+      onPressed: blocked ? null : () => _capture(field),
+      child: Text(intakeCopy(context, _captureLabel(field))),
+    );
   }
 
   Future<void> loadPreview() async {
@@ -189,7 +310,7 @@ class _IntakeScreenState extends State<IntakeScreen> {
               (c.media?.picking ?? false) || (c.media?.uploading ?? false);
           final blocked = c.busy || c.mutating || c.uncertain || mediaBusy;
           return PopScope(
-            canPop: !c.mutating && !mediaBusy,
+            canPop: !c.mutating && !c.confirmingCaptures && !mediaBusy,
             child: Scaffold(
               appBar: AppBar(
                 title: Text(intakeCopy(context, IntakeCopy.title)),
@@ -224,6 +345,8 @@ class _IntakeScreenState extends State<IntakeScreen> {
                                     IntakeError.forbidden =>
                                       IntakeCopy.forbidden,
                                     IntakeError.conflict => IntakeCopy.conflict,
+                                    IntakeError.captureMismatch =>
+                                      IntakeCopy.captureMismatch,
                                     IntakeError.unknownOutcome =>
                                       IntakeCopy.unknownOutcome,
                                     IntakeError.unavailable =>
@@ -235,6 +358,17 @@ class _IntakeScreenState extends State<IntakeScreen> {
                         else if (c.createdId != null) ...[
                           Text(
                               '${intakeCopy(context, IntakeCopy.visitOpened)}: ${c.createdId}'),
+                          if (c.hasPendingCaptures) ...[
+                            Text(
+                                intakeCopy(context, IntakeCopy.capturePending)),
+                            TextButton(
+                              onPressed: c.busy || mediaBusy
+                                  ? null
+                                  : c.confirmCaptures,
+                              child: Text(
+                                  intakeCopy(context, IntakeCopy.retryCapture)),
+                            ),
+                          ],
                           if (widget.showVisits &&
                               (widget.administration?.allows('visit.read') ??
                                   true))
@@ -294,6 +428,8 @@ class _IntakeScreenState extends State<IntakeScreen> {
                               '${intakeCopy(context, IntakeCopy.customer)}: ${c.resolution!.customerName} #${c.resolution!.customerId}'),
                           Text(
                               '${intakeCopy(context, IntakeCopy.vehicle)}: ${c.resolution!.plate} #${c.resolution!.vehicleId}'),
+                          if (c.resolution!.vin == null)
+                            Text(intakeCopy(context, IntakeCopy.vinAbsent)),
                           Text(
                               '${intakeCopy(context, IntakeCopy.complaint)}: ${complaint.text}'),
                           Text(
@@ -391,6 +527,12 @@ class _IntakeScreenState extends State<IntakeScreen> {
                             child: Text(
                                 intakeCopy(context, IntakeCopy.searchVehicles)),
                           ),
+                          if (c.canPhotograph)
+                            Wrap(children: [
+                              _captureControl(
+                                  IntakeCaptureField.plate, blocked),
+                              _captureControl(IntakeCaptureField.vin, blocked),
+                            ]),
                           for (final item in c.vehicles)
                             ListTile(
                               title: Text(item.plate),
@@ -440,6 +582,9 @@ class _IntakeScreenState extends State<IntakeScreen> {
                                   intakeCopy(context, IntakeCopy.odometerKm),
                             ),
                           ),
+                          if (c.canPhotograph)
+                            _captureControl(
+                                IntakeCaptureField.odometer, blocked),
                           TextField(
                             controller: unavailable,
                             decoration: InputDecoration(

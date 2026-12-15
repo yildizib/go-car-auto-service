@@ -227,7 +227,11 @@ class StaffHttpTransport implements StaffAuthTransport {
       DecimalId(resolution.group(1)!);
       DecimalId(resolution.group(2)!);
     }
-    final allowed = method == 'POST' && path == '/api/v1/intake' ||
+    final capture = RegExp(r'^/api/v1/intake/([1-9][0-9]{0,18})/captures$')
+        .firstMatch(path);
+    if (capture != null) DecimalId(capture.group(1)!);
+    final allowed = method == 'POST' &&
+            (path == '/api/v1/intake' || capture != null) ||
         method == 'GET' && resolution != null ||
         method == 'GET' &&
             RegExp(r'^/api/v1/intake/appointments/[1-9][0-9]{0,18}/preview$')
