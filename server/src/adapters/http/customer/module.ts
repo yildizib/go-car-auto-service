@@ -1,13 +1,13 @@
 import { DynamicModule, Module } from "@nestjs/common";
 import { CustomerService } from "../../../application/customer/service";
-import { CustomerController } from "./controller";
+import { CustomerController, CustomerTrashController } from "./controller";
 
 @Module({})
 export class CustomerModule {
   static register(service: CustomerService): DynamicModule {
     return {
       module: CustomerModule,
-      controllers: [CustomerController],
+      controllers: [CustomerController, CustomerTrashController],
       providers: [{ provide: CustomerService, useValue: service }],
     };
   }

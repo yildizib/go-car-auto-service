@@ -12,6 +12,10 @@ describe("appointment service", () => {
     create: jest.fn(),
     update: jest.fn(),
     cancel: jest.fn(),
+    delete: jest.fn(),
+    listDeleted: jest.fn(),
+    deletedDetail: jest.fn(),
+    restore: jest.fn(),
   };
   const service = new AppointmentService(port);
   const selection = {
@@ -26,6 +30,16 @@ describe("appointment service", () => {
     reason: " Service ",
     scheduledAt: "2026-11-26T08:30:00.123456Z",
   };
+  it("forwards trash scope, pagination and expected versions", () => {
+    service.delete(selection, "3", "1");
+    service.listDeleted(selection, 25, 0);
+    service.deletedDetail(selection, "3");
+    service.restore(selection, "3", "2");
+    expect(port.delete).toHaveBeenCalledWith(selection, "3", "1");
+    expect(port.listDeleted).toHaveBeenCalledWith(selection, 25, 0);
+    expect(port.deletedDetail).toHaveBeenCalledWith(selection, "3");
+    expect(port.restore).toHaveBeenCalledWith(selection, "3", "2");
+  });
   it("normalizes booking writes and preserves the request scope and instant", () => {
     service.create(selection, input);
     service.update(selection, "3", "4", input);

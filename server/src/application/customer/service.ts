@@ -18,6 +18,18 @@ export class CustomerFailure extends Error {
 
 export class CustomerService {
   constructor(private readonly operations: CustomerOperations) {}
+  delete(s: CustomerSelection, id: string, version: string) {
+    return this.operations.delete(s, id, version);
+  }
+  listDeleted(s: CustomerSelection, limit: number, offset: number) {
+    return this.operations.listDeleted(s, limit, offset);
+  }
+  deletedDetail(s: CustomerSelection, id: string) {
+    return this.operations.deletedDetail(s, id);
+  }
+  restore(s: CustomerSelection, id: string, version: string) {
+    return this.operations.restore(s, id, version);
+  }
 
   list(s: CustomerSelection, search: string, limit: number, offset: number) {
     return this.operations.list(s, search, limit, offset);

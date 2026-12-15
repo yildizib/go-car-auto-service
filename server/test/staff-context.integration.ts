@@ -991,6 +991,256 @@ describe("authenticated tenant and location context", () => {
       .expect(200);
   });
 
+  it("restores only eligible nonprotected roles and keeps the sole administrator and revoked assignments intact", async () => {
+    const session = await signIn();
+    const headers = {
+      Authorization: `Bearer ${session.accessToken}`,
+      "X-Tenant-Id": f.a.id,
+      "X-Location-Id": f.a.location,
+    };
+    const otherHeaders = {
+      ...headers,
+      "X-Tenant-Id": f.b.id,
+      "X-Location-Id": f.b.location,
+    };
+    const server = request(app.getHttpServer());
+    const base = "/api/v1/staff/administration";
+    const roles = `${base}/roles`;
+    const trash = "/api/v1/trash/roles";
+    const [admin] = await f.owner.query(
+      `SELECT m.id AS membership, m.version AS membership_version, r.id AS role, r.version AS role_version
+       FROM tenant_role r JOIN membership_role mr
+         ON mr.tenant_id=r.tenant_id AND mr.role_id=r.id AND mr.deleted_at IS NULL
+       JOIN tenant_membership m ON m.tenant_id=mr.tenant_id AND m.id=mr.membership_id
+       WHERE r.tenant_id=$1 AND r.protected_admin AND m.status='active'`,
+      [f.a.id],
+    );
+    const readAdmin = () =>
+      f.owner.query(
+        `SELECT g.membership_id, r.version, r.deleted_at
+       FROM tenant_role r JOIN membership_role g ON g.tenant_id=r.tenant_id AND g.role_id=r.id
+       JOIN tenant_membership m ON m.tenant_id=g.tenant_id AND m.id=g.membership_id
+       JOIN app_user u ON u.id=m.user_id
+       WHERE r.tenant_id=$1 AND r.protected_admin AND r.status='active'
+         AND g.deleted_at IS NULL AND m.status='active' AND u.status='active'`,
+        [f.a.id],
+      );
+    expect(await readAdmin()).toEqual([
+      {
+        membership_id: admin.membership,
+        version: admin.role_version,
+        deleted_at: null,
+      },
+    ]);
+    await server
+      .post(`${roles}/${admin.role}/delete`)
+      .set(headers)
+      .send({ version: admin.role_version })
+      .expect(409);
+    await server.get(`${trash}/${admin.role}`).set(headers).expect(404);
+    await server
+      .post(`${trash}/${admin.role}/restore`)
+      .set(headers)
+      .send({ version: admin.role_version })
+      .expect(409);
+
+    const name = "Trash lifecycle role";
+    const { body: created } = await server
+      .post(roles)
+      .set(headers)
+      .send({ name })
+      .expect(200);
+    const normal = `${roles}/${created.id}`;
+    const remove = `${normal}/delete`;
+    const detail = `${trash}/${created.id}`;
+    const restore = `${detail}/restore`;
+    await server.get(trash).expect(401);
+    await server.get(detail).expect(401);
+    await server.post(remove).send({ version: "1" }).expect(401);
+    await server.post(restore).send({ version: "2" }).expect(401);
+    await server
+      .post(remove)
+      .set(otherHeaders)
+      .send({ version: "1" })
+      .expect(403);
+    await server.get(trash).set(otherHeaders).expect(403);
+    const [otherMembership] = await f.owner.query(
+      `SELECT m.id FROM tenant_membership m JOIN actor a ON a.app_user_id=m.user_id
+       WHERE a.id=$1 AND m.tenant_id=$2`,
+      [f.a.actor, f.b.id],
+    );
+    await f.owner.query("SELECT set_config('app.tenant_id',$1,false)", [
+      f.b.id,
+    ]);
+    await f.owner.query(
+      `INSERT INTO membership_role (tenant_id,membership_id,role_id,created_at,created_by)
+       VALUES ($1,$2,$3,now(),$4)`,
+      [f.b.id, otherMembership.id, f.b.customRole, f.system],
+    );
+    const otherGrant = (key: string) =>
+      f.owner.query(
+        "INSERT INTO role_permission (tenant_id,role_id,permission_key,created_at,created_by) VALUES ($1,$2,$3,now(),$4)",
+        [f.b.id, f.b.customRole, key, f.system],
+      );
+    await otherGrant("role.manage");
+    await server.get(trash).set(otherHeaders).expect(403);
+    await otherGrant("trash.read");
+    await server.get(trash).set(otherHeaders).expect(200, { items: [] });
+    await server.get(detail).set(otherHeaders).expect(404);
+    await server
+      .post(restore)
+      .set(otherHeaders)
+      .send({ version: "2" })
+      .expect(403);
+    await otherGrant("trash.restore");
+    await server
+      .post(restore)
+      .set(otherHeaders)
+      .send({ version: "2" })
+      .expect(404);
+    await server
+      .post(remove)
+      .set(otherHeaders)
+      .send({ version: "1" })
+      .expect(404);
+
+    await server
+      .put(`${normal}/permissions/customer.read`)
+      .set(headers)
+      .send({ version: "1", granted: true })
+      .expect(200);
+    const assignment = `/api/v1/staff/users/${admin.membership}/assignments/role/${created.id}`;
+    await server
+      .put(assignment)
+      .set(headers)
+      .send({ version: admin.membership_version, granted: true })
+      .expect(200);
+    await server.post(remove).set(headers).send({ version: "2" }).expect(409);
+    const member = await server
+      .get(`/api/v1/staff/users/${admin.membership}`)
+      .set(headers)
+      .expect(200);
+    await server
+      .put(assignment)
+      .set(headers)
+      .send({ version: member.body.version, granted: false })
+      .expect(200);
+    const assignmentHistory = () =>
+      f.owner.query(
+        "SELECT id,deleted_at,deleted_by FROM membership_role WHERE tenant_id=$1 AND role_id=$2",
+        [f.a.id, created.id],
+      );
+    const revoked = await assignmentHistory();
+    expect(revoked).toEqual([
+      {
+        id: expect.any(String),
+        deleted_at: expect.any(Date),
+        deleted_by: f.a.actor,
+      },
+    ]);
+    await server.post(remove).set(headers).send({ version: 2 }).expect(400);
+    await server.post(remove).set(headers).send({ version: "1" }).expect(409);
+    const deleted = await server
+      .post(remove)
+      .set(headers)
+      .send({ version: "2" })
+      .expect(200, { id: created.id, version: "3" });
+    await server.get(normal).set(headers).expect(404);
+    const entry = await server.get(detail).set(headers).expect(200);
+    expect(entry.body).toMatchObject({
+      id: created.id,
+      name,
+      version: "3",
+      protectedAdmin: false,
+      deletedAt: expect.stringMatching(/Z$/),
+      deletedBy: f.a.actor,
+    });
+    await server
+      .get(`${trash}?limit=1`)
+      .set(headers)
+      .expect(200, { items: [entry.body] });
+    await server
+      .get(`${trash}?limit=1&offset=1`)
+      .set(headers)
+      .expect(200, { items: [] });
+    await server.get(`${trash}?limit=0`).set(headers).expect(400);
+    await server.get(`${trash}/01`).set(headers).expect(400);
+    await server.post(restore).set(headers).send({ version: "2" }).expect(409);
+
+    const replacement = await server
+      .post(roles)
+      .set(headers)
+      .send({ name })
+      .expect(200);
+    const conflict = await server
+      .post(restore)
+      .set(headers)
+      .send({ version: "3" })
+      .expect(409);
+    await server.get(detail).set(headers).expect(200, entry.body);
+    expect(
+      await f.owner.query(
+        "SELECT id FROM audit_event WHERE tenant_id=$1 AND request_id=$2",
+        [f.a.id, conflict.headers["x-request-id"]],
+      ),
+    ).toEqual([]);
+    await server
+      .post(`${roles}/${replacement.body.id}/delete`)
+      .set(headers)
+      .send({ version: "1" })
+      .expect(200);
+    const responses = await Promise.all(
+      [1, 2].map(() =>
+        server.post(restore).set(headers).send({ version: "3" }),
+      ),
+    );
+    expect(responses.map(({ status }) => status).sort()).toEqual([200, 409]);
+    const restored = responses.find(({ status }) => status === 200)!;
+    expect(restored.body).toEqual({ id: created.id, version: "4" });
+    await server.get(detail).set(headers).expect(404);
+    await server
+      .get(`${normal}/permissions`)
+      .set(headers)
+      .expect(200, { items: ["customer.read"] });
+    expect(await assignmentHistory()).toEqual(revoked);
+    expect(await readAdmin()).toEqual([
+      {
+        membership_id: admin.membership,
+        version: admin.role_version,
+        deleted_at: null,
+      },
+    ]);
+    const events = await f.owner.query(
+      `SELECT action, created_by, request_id, before_data, after_data FROM audit_event
+       WHERE tenant_id=$1 AND subject_type='tenant_role' AND subject_id=$2 AND action IN ('delete','restore') ORDER BY id`,
+      [f.a.id, created.id],
+    );
+    expect(events).toHaveLength(2);
+    expect(events[0]).toMatchObject({
+      action: "delete",
+      created_by: f.a.actor,
+      request_id: deleted.headers["x-request-id"],
+      before_data: { deleted_at: null },
+      after_data: { deleted_at: expect.any(String) },
+    });
+    expect(events[1]).toMatchObject({
+      action: "restore",
+      created_by: f.a.actor,
+      request_id: restored.headers["x-request-id"],
+      before_data: { deleted_at: expect.any(String) },
+      after_data: { deleted_at: null, deleted_by: null },
+    });
+    const { body: spec } = await server.get("/api/v1/openapi.json").expect(200);
+    expect(
+      spec.paths[`${roles}/{id}/delete`].post.responses["200"],
+    ).toBeDefined();
+    expect(spec.paths[trash].get.responses["200"].content).toBeDefined();
+    expect(spec.paths[`${trash}/{id}`].get.responses["404"]).toBeDefined();
+    expect(
+      spec.paths[`${trash}/{id}/restore`].post.responses["409"],
+    ).toBeDefined();
+  });
+
   it("rejects revoked or inactive location grants immediately", async () => {
     const session = await signIn();
     const bearer = `Bearer ${session.accessToken}`;

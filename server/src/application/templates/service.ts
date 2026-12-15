@@ -14,6 +14,15 @@ export class TemplateFailure extends Error {
 }
 
 export class TemplateService {
+  listDeletedDrafts(s: TemplateSelection, limit: number, offset: number) {
+    return this.port.listDeletedDrafts(s, limit, offset);
+  }
+  deletedDraft(s: TemplateSelection, id: string) {
+    return this.port.deletedDraft(s, id);
+  }
+  restoreDraft(s: TemplateSelection, id: string, version: string) {
+    return this.port.restoreDraft(s, id, version);
+  }
   constructor(private readonly port: TemplatesPort) {}
   async list(s: TemplateSelection, limit: number, offset: number) {
     return { items: await this.port.list(s, limit, offset) };

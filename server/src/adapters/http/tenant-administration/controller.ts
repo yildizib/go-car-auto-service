@@ -13,6 +13,7 @@ import {
   Patch,
   Post,
   Put,
+  Query,
   Req,
   Res,
   UnauthorizedException,
@@ -26,6 +27,7 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiProperty,
+  ApiQuery,
   ApiTags,
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
@@ -45,6 +47,7 @@ import {
 } from "../../../application/tenant-administration/service";
 import { PERMISSION_KEYS } from "../../../domain/permissions/catalog";
 import { ErrorResponse } from "../contracts/responses";
+import { pagination } from "../contracts/scalars";
 
 export const TENANT_ADMINISTRATION = Symbol("TENANT_ADMINISTRATION");
 
@@ -88,6 +91,16 @@ class VersionInput {
   @Matches(/^[1-9][0-9]*$/)
   @Length(1, 19)
   version!: string;
+}
+class RoleVersionResponse extends VersionInput {
+  @ApiProperty() id!: string;
+}
+class TrashedRoleResponse extends RoleResponse {
+  @ApiProperty({ format: "date-time" }) deletedAt!: string;
+  @ApiProperty() deletedBy!: string;
+}
+class TrashedRolesResponse {
+  @ApiProperty({ type: [TrashedRoleResponse] }) items!: TrashedRoleResponse[];
 }
 
 class RecordUpdateInput extends VersionInput {
@@ -281,6 +294,29 @@ export class TenantAdministrationController {
       ),
     );
   }
+  @Post("roles/:id/delete")
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  @ApiOkResponse({
+    type: RoleVersionResponse,
+    description:
+      "Requires role.manage and the current version. Protected or assigned roles cannot be deleted.",
+  })
+  @ApiConflictResponse({ type: ErrorResponse })
+  deleteRole(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param("id") id: string,
+    @Body() body: VersionInput,
+  ) {
+    return map(() =>
+      this.administration.deleteRole(
+        selection(request, response),
+        id,
+        body.version,
+      ),
+    );
+  }
 
   @Put("roles/:id/permissions/:key")
   @Header("Cache-Control", "no-store")
@@ -396,6 +432,96 @@ export class TenantAdministrationController {
         body.version,
         body.name,
         body.defaultLocale,
+      ),
+    );
+  }
+}
+
+@ApiTags("trash")
+@ApiBearerAuth("staffAccess")
+@ApiHeader({ name: "X-Tenant-Id", required: true })
+@ApiHeader({ name: "X-Location-Id", required: true })
+@ApiBadRequestResponse({ type: ErrorResponse })
+@ApiUnauthorizedResponse({ type: ErrorResponse })
+@ApiForbiddenResponse({ type: ErrorResponse })
+@Controller("trash/roles")
+export class RoleTrashController {
+  constructor(
+    @Inject(TENANT_ADMINISTRATION)
+    private readonly administration: TenantAdministrationService,
+  ) {}
+
+  @Get()
+  @Header("Cache-Control", "no-store")
+  @ApiQuery({
+    name: "limit",
+    required: false,
+    schema: { type: "integer", minimum: 1, maximum: 100, default: 25 },
+  })
+  @ApiQuery({
+    name: "offset",
+    required: false,
+    schema: { type: "integer", minimum: 0, maximum: 1000000, default: 0 },
+  })
+  @ApiOkResponse({
+    type: TrashedRolesResponse,
+    description:
+      "Deleted nonprotected roles in the selected tenant. Requires role.manage and trash.read.",
+  })
+  list(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Query("limit") limit: unknown,
+    @Query("offset") offset: unknown,
+  ) {
+    return map(async () => {
+      const s = selection(request, response);
+      const page = pagination(limit, offset);
+      return {
+        items: await this.administration.deletedRoles(
+          s,
+          page.limit,
+          page.offset,
+        ),
+      };
+    });
+  }
+
+  @Get(":id")
+  @Header("Cache-Control", "no-store")
+  @ApiOkResponse({ type: TrashedRoleResponse })
+  @ApiNotFoundResponse({ type: ErrorResponse })
+  detail(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param("id") id: string,
+  ) {
+    return map(() =>
+      this.administration.deletedRole(selection(request, response), id),
+    );
+  }
+
+  @Post(":id/restore")
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  @ApiOkResponse({
+    type: RoleVersionResponse,
+    description:
+      "Also requires trash.restore, the current version and an available role name.",
+  })
+  @ApiNotFoundResponse({ type: ErrorResponse })
+  @ApiConflictResponse({ type: ErrorResponse })
+  restore(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param("id") id: string,
+    @Body() body: VersionInput,
+  ) {
+    return map(() =>
+      this.administration.restoreRole(
+        selection(request, response),
+        id,
+        body.version,
       ),
     );
   }

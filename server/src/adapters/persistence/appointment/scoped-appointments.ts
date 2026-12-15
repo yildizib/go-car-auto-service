@@ -32,7 +32,10 @@ export class ScopedAppointments implements AppointmentOperations {
   private write<T>(
     s: AppointmentSelection,
     action: string,
-    work: (repo: AppointmentRepository) => Promise<T>,
+    work: (
+      repo: AppointmentRepository,
+      verifySession: () => Promise<void>,
+    ) => Promise<T>,
   ) {
     return withStaffContextWrite(
       this.context,
@@ -42,7 +45,8 @@ export class ScopedAppointments implements AppointmentOperations {
       s.location,
       s.request,
       action,
-      (manager) => work(new AppointmentRepository(manager, s.location)),
+      (manager, verifySession) =>
+        work(new AppointmentRepository(manager, s.location), verifySession),
     );
   }
   list(s: AppointmentSelection, filter: AppointmentFilter) {
@@ -50,6 +54,22 @@ export class ScopedAppointments implements AppointmentOperations {
   }
   detail(s: AppointmentSelection, id: string) {
     return this.read(s, (repo) => repo.detail(id));
+  }
+  delete(s: AppointmentSelection, id: string, version: string) {
+    return this.write(s, "appointment.delete", (repo, verifySession) =>
+      repo.delete(id, version, verifySession),
+    );
+  }
+  listDeleted(s: AppointmentSelection, limit: number, offset: number) {
+    return this.read(s, (repo) => repo.listDeleted(limit, offset));
+  }
+  deletedDetail(s: AppointmentSelection, id: string) {
+    return this.read(s, (repo) => repo.deletedDetail(id));
+  }
+  restore(s: AppointmentSelection, id: string, version: string) {
+    return this.write(s, "appointment.restore", (repo, verifySession) =>
+      repo.restore(id, version, verifySession),
+    );
   }
   create(s: AppointmentSelection, input: AppointmentInput) {
     return this.write(s, "appointment.create", (repo) => repo.create(input));

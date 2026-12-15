@@ -16,6 +16,22 @@ export type AppointmentFilter = {
 };
 
 export interface AppointmentOperations {
+  delete(
+    selection: AppointmentSelection,
+    id: string,
+    version: string,
+  ): Promise<unknown>;
+  listDeleted(
+    selection: AppointmentSelection,
+    limit: number,
+    offset: number,
+  ): Promise<unknown>;
+  deletedDetail(selection: AppointmentSelection, id: string): Promise<unknown>;
+  restore(
+    selection: AppointmentSelection,
+    id: string,
+    version: string,
+  ): Promise<unknown>;
   list(
     selection: AppointmentSelection,
     filter: AppointmentFilter,

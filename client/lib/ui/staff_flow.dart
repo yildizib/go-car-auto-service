@@ -18,6 +18,7 @@ class StaffFlow extends StatefulWidget {
     this.showTemplates = false,
     this.showVehicles = false,
     this.showAudit = false,
+    this.showTrash = false,
     this.showAppointments = false,
     this.showIntake = false,
     this.showVisits = false,
@@ -30,6 +31,7 @@ class StaffFlow extends StatefulWidget {
   final TenantAdministrationController? administration;
   final bool showVehicles;
   final bool showAudit;
+  final bool showTrash;
   final bool showAppointments;
   final bool showIntake;
   final bool showVisits;
@@ -118,6 +120,7 @@ class _StaffFlowState extends State<StaffFlow> with WidgetsBindingObserver {
       showTemplates: widget.showTemplates,
       showVehicles: widget.showVehicles,
       showAudit: widget.showAudit,
+      showTrash: widget.showTrash,
       showAppointments: widget.showAppointments,
       showIntake: widget.showIntake,
       showVisits: widget.showVisits,

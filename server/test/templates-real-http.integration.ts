@@ -28,7 +28,9 @@ describe("real authenticated template HTTP flow", () => {
     app: INestApplication,
     staff: DataSource,
     tenant: DataSource,
-    token: string;
+    token: string,
+    readerToken: string,
+    foreignToken: string;
   const role = `tpl_staff_${randomBytes(8).toString("hex")}`;
   let roleCreated = false;
   jest.setTimeout(60000);
@@ -83,11 +85,17 @@ describe("real authenticated template HTTP flow", () => {
       [f.system, f.a.id, randomUUID(), new Date().toISOString()],
     );
     await f.owner.query(
-      "UPDATE app_user SET password_hash=$1,updated_at=now(),updated_by=$2 WHERE login_name='fixture-A'",
+      "UPDATE app_user SET password_hash=$1,updated_at=now(),updated_by=$2 WHERE login_name IN ('fixture-A','reader-A','fixture-B')",
       [await hashPassword("ExamplePassword123!"), f.system],
     );
     token = (
       await auth.signIn("fixture-A", "ExamplePassword123!", randomUUID())
+    ).accessToken;
+    readerToken = (
+      await auth.signIn("reader-A", "ExamplePassword123!", randomUUID())
+    ).accessToken;
+    foreignToken = (
+      await auth.signIn("fixture-B", "ExamplePassword123!", randomUUID())
     ).accessToken;
     const module = await Test.createTestingModule({
       imports: [
@@ -227,5 +235,164 @@ describe("real authenticated template HTTP flow", () => {
       .set("X-Tenant-Id", f.b.id)
       .set("X-Location-Id", f.b.location)
       .expect(403);
+  });
+
+  it("restores only authorized deleted drafts without replacing an active revision", async () => {
+    const http = request(app.getHttpServer());
+    const selected = (
+      r: request.Test,
+      bearer = token,
+      tenant = f.a.id,
+      location = f.a.location,
+    ) =>
+      r
+        .set("Authorization", `Bearer ${bearer}`)
+        .set("X-Tenant-Id", tenant)
+        .set("X-Location-Id", location);
+    const grant = (key: string) =>
+      f.owner.query(
+        "INSERT INTO role_permission (tenant_id,role_id,permission_key,created_at,created_by) VALUES ($1,$2,$3,now(),$4)",
+        [f.a.id, f.a.customRole, key, f.system],
+      );
+    const labels = { tr: "Bakım", en: "Service", es: "Servicio" };
+    const { body: created } = await selected(http.post("/api/v1/templates"))
+      .send({ code: "TRASH", title: labels, items: [labels] })
+      .expect(201);
+    const id = created.revision.id as string;
+    const templateId = created.template.id as string;
+    const normal = `/api/v1/templates/revisions/${id}`;
+    const list = "/api/v1/trash/template-revisions";
+    const detail = `${list}/${id}`;
+    const restore = `${detail}/restore`;
+    const { body: original } = await selected(http.get(normal)).expect(200);
+
+    await http.get(list).expect(401);
+    await http.get(detail).expect(401);
+    await http.post(restore).send({ version: "2" }).expect(401);
+    await selected(http.get(detail)).expect(404);
+    await selected(http.post(restore)).send({ version: "1" }).expect(409);
+    await selected(http.post(`${normal}/delete`))
+      .send({ version: "1" })
+      .expect(200);
+    await selected(http.get(list), readerToken).expect(403);
+    await grant("template.manage");
+    await selected(http.get(list), readerToken).expect(403);
+    await grant("trash.read");
+    const { body: deleted } = await selected(
+      http.get(detail),
+      readerToken,
+    ).expect(200);
+    expect(deleted).toMatchObject({
+      id,
+      templateId,
+      status: "draft",
+      version: "2",
+      revisionNo: created.revision.revisionNo,
+      deletedAt: expect.stringMatching(/Z$/),
+      deletedBy: f.a.actor,
+    });
+    const page = await selected(http.get(list), readerToken).expect(200);
+    expect(page.body.items).toContainEqual(deleted);
+    await selected(http.get(`${list}?limit=0`)).expect(400);
+    await selected(http.get(`${list}/01`)).expect(400);
+    await selected(http.get(detail), token, f.a.id, f.a.otherLocation).expect(
+      403,
+    );
+    await selected(http.get(list), foreignToken, f.b.id, f.b.location).expect(
+      200,
+      { items: [] },
+    );
+    await selected(http.get(detail), foreignToken, f.b.id, f.b.location).expect(
+      404,
+    );
+    await selected(http.post(restore), foreignToken, f.b.id, f.b.location)
+      .send({ version: "2" })
+      .expect(404);
+    await selected(http.post(restore), readerToken)
+      .send({ version: "2" })
+      .expect(403);
+    await grant("trash.restore");
+    await selected(http.post(restore), readerToken)
+      .send({ version: 2 })
+      .expect(400);
+    await selected(http.post(restore), readerToken)
+      .send({ version: "1" })
+      .expect(409);
+
+    // A pre-existing live row can occupy the number of a deleted revision.
+    const [replacement] = await f.owner.query(
+      `INSERT INTO template_revision
+       (tenant_id,template_id,revision_no,title_tr,title_en,title_es,status,created_at,created_by)
+       VALUES ($1,$2,$3,'Test','Test','Test','draft',now(),$4) RETURNING id`,
+      [f.a.id, templateId, created.revision.revisionNo, f.system],
+    );
+    const conflict = await selected(http.post(restore), readerToken)
+      .send({ version: "2" })
+      .expect(409);
+    expect(conflict.body.message).toBe("Revision number is already active");
+    await selected(http.get(detail)).expect(200, deleted);
+    await selected(
+      http.post(`/api/v1/templates/revisions/${replacement.id}/delete`),
+    )
+      .send({ version: "1" })
+      .expect(200);
+
+    await f.owner.query(
+      "UPDATE checklist_template SET deleted_at=now(),deleted_by=$1,updated_at=now(),updated_by=$1 WHERE id=$2",
+      [f.system, templateId],
+    );
+    const unavailable = await selected(http.post(restore), readerToken)
+      .send({ version: "2" })
+      .expect(409);
+    expect(unavailable.body.message).toBe("The template is no longer active");
+    await selected(http.get(detail)).expect(200, deleted);
+    await f.owner.query(
+      "UPDATE checklist_template SET deleted_at=NULL,deleted_by=NULL,updated_at=now(),updated_by=$1 WHERE id=$2",
+      [f.system, templateId],
+    );
+
+    const responses = await Promise.all(
+      [1, 2].map(() =>
+        selected(http.post(restore), readerToken).send({ version: "2" }),
+      ),
+    );
+    expect(responses.map(({ status }) => status).sort()).toEqual([200, 409]);
+    const success = responses.find(({ status }) => status === 200)!;
+    expect(success.body).toMatchObject({
+      id,
+      templateId,
+      status: "draft",
+      version: "3",
+      revisionNo: created.revision.revisionNo,
+      deletedAt: null,
+      deletedBy: null,
+      updatedBy: f.a.readerActor,
+    });
+    await selected(http.get(detail)).expect(404);
+    const restored = await selected(http.get(normal)).expect(200);
+    expect(restored.body.items).toEqual(original.items);
+    const events = await f.owner.query(
+      `SELECT created_by, request_id, before_data, after_data FROM audit_event
+       WHERE tenant_id=$1 AND subject_type='template_revision' AND subject_id=$2 AND action='restore'`,
+      [f.a.id, id],
+    );
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      created_by: f.a.readerActor,
+      request_id: success.headers["x-request-id"],
+      before_data: { deleted_at: expect.any(String) },
+      after_data: { deleted_at: null, deleted_by: null },
+    });
+    await selected(http.post(`${normal}/publish`))
+      .send({ version: "3" })
+      .expect(200);
+    await selected(http.get(detail)).expect(404);
+    await selected(http.post(restore)).send({ version: "4" }).expect(409);
+    const { body: spec } = await http.get("/api/v1/openapi.json").expect(200);
+    expect(spec.paths[list].get.responses["200"].content).toBeDefined();
+    expect(spec.paths[`${list}/{id}`].get.responses["404"]).toBeDefined();
+    expect(
+      spec.paths[`${list}/{id}/restore`].post.responses["409"],
+    ).toBeDefined();
   });
 });

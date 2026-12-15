@@ -881,7 +881,7 @@ describe("visit media upload PostgreSQL catalog", () => {
     }
   });
 
-  it("creates photo-only operations atomically and scopes shared images and voids", async () => {
+  it("creates photo-only operations and restores voided links under the restricted tenant role", async () => {
     const root = await mkdtemp(join(process.cwd(), ".ge308-media-"));
     let app: INestApplication | undefined;
     try {
@@ -1036,6 +1036,113 @@ describe("visit media upload PostgreSQL catalog", () => {
         .send({ version: "1" })
         .expect(200);
       await api.get(opMedia).set(headers).expect(200, { items: [] });
+      const trash = "/api/v1/trash/media-links";
+      const trashed = `${trash}/${shared.body.id}`;
+      const restore = `${trashed}/restore`;
+      const reader = {
+        ...headers,
+        Authorization: `Bearer ${tokens.get(f.a.readerActor)!}`,
+      };
+      const grant = (
+        permission:
+          | "visit.read"
+          | "media.void_open"
+          | "trash.read"
+          | "trash.restore",
+      ) =>
+        withOrmTenantTransaction(tenant, context(f.a), (manager) =>
+          setOrmGrant(
+            manager,
+            "rolePermission",
+            f.a.customRole,
+            permission,
+            true,
+          ),
+        );
+      await api.get(trash).expect(401);
+      await api.get(trashed).expect(401);
+      await api.post(restore).send({ version: "2" }).expect(401);
+      await grant("visit.read");
+      await grant("trash.read");
+      await api.get(trash).set(reader).expect(403);
+      await grant("media.void_open");
+      const { body: deleted } = await api.get(trashed).set(reader).expect(200);
+      expect(deleted).toEqual({
+        id: shared.body.id,
+        version: "2",
+        visitId: target,
+        locationId: f.a.location,
+        operationId,
+        assetId: intake.body.assetId,
+        deletedAt: expect.stringMatching(/Z$/),
+        deletedBy: f.a.actor,
+      });
+      const deletedPage = await api
+        .get(`${trash}?limit=1`)
+        .set(reader)
+        .expect(200);
+      expect(deletedPage.body.items).toEqual([deleted]);
+      await api.get(`${trash}?limit=0`).set(reader).expect(400);
+      await api.get(`${trash}/01`).set(reader).expect(400);
+      await api.get(`${trash}/${intake.body.id}`).set(headers).expect(404);
+      await api.get(trash).set(foreignHeaders).expect(200, { items: [] });
+      await api.get(trashed).set(foreignHeaders).expect(404);
+      await api
+        .post(restore)
+        .set(foreignHeaders)
+        .send({ version: "2" })
+        .expect(404);
+      await api
+        .get(trashed)
+        .set({ ...headers, "X-Location-Id": f.a.otherLocation })
+        .expect(403);
+      await api.post(restore).set(reader).send({ version: "2" }).expect(403);
+      await grant("trash.restore");
+      await api.post(restore).set(reader).send({ version: 2 }).expect(400);
+      await api.post(restore).set(reader).send({ version: "1" }).expect(409);
+
+      const replacement = await link(intake.body.id).expect(200);
+      expect(replacement.body.id).not.toBe(shared.body.id);
+      await api.post(restore).set(reader).send({ version: "2" }).expect(409);
+      await api.get(trashed).set(reader).expect(200, deleted);
+      await api
+        .post(`${opMedia}/${replacement.body.id}/void`)
+        .set(headers)
+        .send({ version: "1" })
+        .expect(200);
+
+      const filesBeforeRestore = (await readdir(root)).sort();
+      const responses = await Promise.all(
+        [1, 2].map(() => api.post(restore).set(reader).send({ version: "2" })),
+      );
+      expect(responses.map(({ status }) => status).sort()).toEqual([200, 409]);
+      const restored = responses.find(({ status }) => status === 200)!;
+      expect(restored.body).toEqual({ id: shared.body.id, version: "3" });
+      expect((await readdir(root)).sort()).toEqual(filesBeforeRestore);
+      await api.get(trashed).set(reader).expect(404);
+      await api
+        .get(`${opMedia}/${shared.body.id}/content`)
+        .set(headers)
+        .expect(200, png);
+      const events = await f.owner.query(
+        `SELECT created_by, location_id, visit_id, request_id, before_data, after_data
+         FROM audit_event WHERE tenant_id=$1 AND subject_type='visit_media' AND subject_id=$2 AND action='restore'`,
+        [f.a.id, shared.body.id],
+      );
+      expect(events).toHaveLength(1);
+      expect(events[0]).toMatchObject({
+        created_by: f.a.readerActor,
+        location_id: f.a.location,
+        visit_id: target,
+        request_id: restored.headers["x-request-id"],
+        before_data: { deleted_at: expect.any(String) },
+        after_data: { deleted_at: null, deleted_by: null },
+      });
+      await api
+        .post(`${opMedia}/${shared.body.id}/void`)
+        .set(headers)
+        .send({ version: "3" })
+        .expect(200);
       await api
         .get(`${media}/${intake.body.id}/content`)
         .set(headers)
@@ -1076,6 +1183,22 @@ describe("visit media upload PostgreSQL catalog", () => {
         spec.body.paths["/api/v1/visits/{visitId}/media/free-operation"].post
           .requestBody.content,
       ).toHaveProperty("image/png");
+      expect(spec.body.paths[trash].get.responses["200"].content).toBeDefined();
+      expect(
+        spec.body.paths[`${trash}/{id}`].get.responses["404"],
+      ).toBeDefined();
+      expect(
+        spec.body.paths[`${trash}/{id}/restore`].post.responses["409"],
+      ).toBeDefined();
+      await withOrmTenantTransaction(tenant, context(f.a), (manager) =>
+        manager.query(
+          "UPDATE service_visit SET status='canceled',cancellation_reason='Test',updated_at=current_setting('app.event_time')::timestamptz,updated_by=$1 WHERE id=$2",
+          [f.a.actor, target],
+        ),
+      );
+      await api.post(restore).set(reader).send({ version: "4" }).expect(409);
+      const stillDeleted = await api.get(trashed).set(reader).expect(200);
+      expect(stillDeleted.body.version).toBe("4");
     } finally {
       if (app) await app.close();
       for (const file of await readdir(root)) await unlink(join(root, file));

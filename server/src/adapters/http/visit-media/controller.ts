@@ -53,7 +53,7 @@ import {
   VisitMediaUploadError,
 } from "../../../application/media/visit-media-upload";
 import { MAX_MEDIA_BYTES } from "../../../ports/media/media-storage";
-import { decimalId } from "../contracts/scalars";
+import { decimalId, pagination } from "../contracts/scalars";
 import { ErrorResponse } from "../contracts/responses";
 
 class MediaDto {
@@ -78,6 +78,17 @@ class MediaVersionDto {
 }
 class MediaLinkDto extends MediaVersionDto {
   @ApiProperty() id!: string;
+}
+class DeletedMediaLinkDto extends MediaLinkDto {
+  @ApiProperty() visitId!: string;
+  @ApiProperty() locationId!: string;
+  @ApiProperty() operationId!: string;
+  @ApiProperty() assetId!: string;
+  @ApiProperty({ format: "date-time" }) deletedAt!: string;
+  @ApiProperty() deletedBy!: string;
+}
+class DeletedMediaLinkListDto {
+  @ApiProperty({ type: [DeletedMediaLinkDto] }) items!: DeletedMediaLinkDto[];
 }
 function selection(
   auth: string,
@@ -489,6 +500,98 @@ export class VisitMediaController {
         decimalId(id),
         decimalId(operationId),
         decimalId(linkId),
+        decimalId(body.version),
+      ),
+    );
+  }
+}
+
+@ApiTags("trash")
+@ApiBearerAuth("staffAccess")
+@ApiHeader({ name: "X-Tenant-Id", required: true })
+@ApiHeader({ name: "X-Location-Id", required: true })
+@ApiBadRequestResponse({ type: ErrorResponse })
+@ApiUnauthorizedResponse({ type: ErrorResponse })
+@ApiForbiddenResponse({ type: ErrorResponse })
+@Controller("trash/media-links")
+export class MediaLinkTrashController {
+  constructor(
+    @Inject(VisitMediaAccess) private readonly media: VisitMediaAccess,
+  ) {}
+
+  @Get()
+  @Header("Cache-Control", "private, no-store")
+  @ApiQuery({
+    name: "limit",
+    required: false,
+    schema: { type: "integer", minimum: 1, maximum: 100, default: 25 },
+  })
+  @ApiQuery({
+    name: "offset",
+    required: false,
+    schema: { type: "integer", minimum: 0, maximum: 1000000, default: 0 },
+  })
+  @ApiOkResponse({
+    type: DeletedMediaLinkListDto,
+    description:
+      "Voided operation media links at the selected location. Requires visit.read, media.void_open and trash.read.",
+  })
+  list(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Query("limit") limit: unknown,
+    @Query("offset") offset: unknown,
+  ) {
+    return map(() => {
+      const s = selection(auth, tenant, location, res);
+      const page = pagination(limit, offset);
+      return this.media.listDeletedLinks(s, page.limit, page.offset);
+    });
+  }
+
+  @Get(":id")
+  @Header("Cache-Control", "private, no-store")
+  @ApiOkResponse({ type: DeletedMediaLinkDto })
+  @ApiNotFoundResponse({ type: ErrorResponse })
+  detail(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Param("id") id: string,
+  ) {
+    return map(() =>
+      this.media.deletedLink(
+        selection(auth, tenant, location, res),
+        decimalId(id),
+      ),
+    );
+  }
+
+  @Post(":id/restore")
+  @HttpCode(200)
+  @Header("Cache-Control", "private, no-store")
+  @ApiOkResponse({
+    type: MediaLinkDto,
+    description:
+      "Also requires trash.restore, the current version, an open visit, an active operation and image, and no replacement link.",
+  })
+  @ApiNotFoundResponse({ type: ErrorResponse })
+  @ApiResponse({ status: 409, type: ErrorResponse })
+  restore(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Param("id") id: string,
+    @Body() body: MediaVersionDto,
+  ) {
+    return map(() =>
+      this.media.restoreLink(
+        selection(auth, tenant, location, res),
+        decimalId(id),
         decimalId(body.version),
       ),
     );

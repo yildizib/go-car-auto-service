@@ -154,7 +154,7 @@ describe("operation persistence", () => {
     staffRoleCreated = false;
   });
 
-  it("creates, reads and updates free operations through authenticated HTTP, PostgreSQL and the timeline", async () => {
+  it("manages operations and restores voided operations and parts through restricted PostgreSQL HTTP", async () => {
     const url = process.env.TEST_DATABASE_URL!;
     const dbPassword = "StaffTestPassword1234";
     const userPassword = "ExamplePassword123!";
@@ -424,7 +424,28 @@ describe("operation persistence", () => {
     await selected(http.post(`${partPath}/void`))
       .send({ version: "2" })
       .expect(403);
+    const trash = "/api/v1/trash/operation-parts";
+    const trashedPart = `${trash}/${part.body.id}`;
+    const restore = `${trashedPart}/restore`;
+    const operationTrash = "/api/v1/trash/operations";
+    const trashedOperation = `${operationTrash}/${operationId}`;
+    const restoreOperation = `${trashedOperation}/restore`;
+    const voidOperation = `${detail}/void`;
+    await http.get(operationTrash).expect(401);
+    await http.get(trashedOperation).expect(401);
+    await http.post(restoreOperation).send({ version: "4" }).expect(401);
+    await http.post(voidOperation).send({ version: "3" }).expect(401);
+    await selected(http.post(voidOperation)).send({ version: "3" }).expect(403);
+    await selected(http.get(operationTrash)).expect(403);
+    await http.get(trash).expect(401);
+    await http.get(trashedPart).expect(401);
+    await http.post(restore).send({ version: "3" }).expect(401);
+    await selected(http.get(trash)).expect(403);
+    await grant("trash.read");
+    await selected(http.get(operationTrash)).expect(403);
+    await selected(http.get(trash)).expect(403);
     await grant("operation.void_open");
+    await selected(http.get(trashedPart)).expect(404);
     await selected(http.post(`${partPath}/void`))
       .send({ version: "2" })
       .expect(200, { id: part.body.id, version: "3" });
@@ -444,6 +465,208 @@ describe("operation persistence", () => {
       })),
     );
 
+    const deleted = await selected(http.get(trashedPart)).expect(200);
+    expect(deleted.body).toMatchObject({
+      id: part.body.id,
+      operationId,
+      visitId: freeVisit,
+      locationId: f.a.location,
+      version: "3",
+      deletedAt: expect.stringMatching(/Z$/),
+      deletedBy: f.a.readerActor,
+    });
+    await selected(http.get(trash)).expect(200, { items: [deleted.body] });
+    await selected(http.get(`${trash}?limit=1&offset=1`)).expect(200, {
+      items: [],
+    });
+    await selected(http.get(`${trash}?limit=0`)).expect(400);
+    await selected(http.get(`${trash}/01`)).expect(400);
+    await selected(http.get(trash), admin, f.a.id, f.a.otherLocation).expect(
+      200,
+      { items: [] },
+    );
+    await selected(
+      http.get(trashedPart),
+      admin,
+      f.a.id,
+      f.a.otherLocation,
+    ).expect(404);
+    await selected(http.get(trashedPart), foreign, f.b.id, f.b.location).expect(
+      404,
+    );
+    await selected(http.post(restore)).send({ version: "3" }).expect(403);
+    await selected(http.post(restoreOperation))
+      .send({ version: "4" })
+      .expect(403);
+    await grant("trash.restore");
+    await selected(http.post(restore), admin, f.a.id, f.a.otherLocation)
+      .send({ version: "3" })
+      .expect(404);
+    await selected(http.post(restore), foreign, f.b.id, f.b.location)
+      .send({ version: "3" })
+      .expect(404);
+    await selected(http.post(restore)).send({ version: 3 }).expect(400);
+    await selected(http.post(restore)).send({ version: "2" }).expect(409);
+    await selected(http.get(trashedPart)).expect(200, deleted.body);
+    await owner.query(`
+      CREATE FUNCTION reject_part_restore_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'test restore audit failure'; END $$;
+      CREATE TRIGGER reject_part_restore_audit BEFORE INSERT ON audit_event
+      FOR EACH ROW WHEN (NEW.subject_type = 'operation_part' AND NEW.action = 'restore')
+      EXECUTE FUNCTION reject_part_restore_audit();
+    `);
+    try {
+      await selected(http.post(restore)).send({ version: "3" }).expect(500);
+      await selected(http.get(trashedPart)).expect(200, deleted.body);
+    } finally {
+      await owner.query(`
+        DROP TRIGGER reject_part_restore_audit ON audit_event;
+        DROP FUNCTION reject_part_restore_audit();
+      `);
+    }
+    const restored = await Promise.all(
+      [1, 2].map(() => selected(http.post(restore)).send({ version: "3" })),
+    );
+    expect(restored.map(({ status }) => status).sort()).toEqual([200, 409]);
+    const success = restored.find(({ status }) => status === 200)!;
+    expect(success.body).toEqual({
+      ...editedPart.body,
+      version: "4",
+      updatedAt: expect.stringMatching(/Z$/),
+      updatedBy: f.a.readerActor,
+    });
+    await selected(http.get(parts)).expect(200, { items: [success.body] });
+    await selected(http.get(trash)).expect(200, { items: [] });
+    await selected(http.get(trashedPart)).expect(404);
+    const restores = await owner.query(
+      `SELECT before_data, after_data, created_by, visit_id, location_id, request_id
+       FROM audit_event WHERE subject_type='operation_part' AND subject_id=$1 AND action='restore'`,
+      [part.body.id],
+    );
+    expect(restores).toHaveLength(1);
+    expect(restores[0]).toMatchObject({
+      created_by: f.a.readerActor,
+      visit_id: freeVisit,
+      location_id: f.a.location,
+      request_id: success.headers["x-request-id"],
+      before_data: { deleted_at: expect.any(String) },
+      after_data: { deleted_at: null, deleted_by: null },
+    });
+    await selected(http.get(trashedOperation)).expect(404);
+    await selected(http.post(voidOperation), admin, f.a.id, f.a.otherLocation)
+      .send({ version: "3" })
+      .expect(403);
+    await selected(http.post(voidOperation), foreign, f.b.id, f.b.location)
+      .send({ version: "3" })
+      .expect(404);
+    await selected(http.post(voidOperation)).send({ version: 3 }).expect(400);
+    await selected(http.post(voidOperation)).send({ version: "2" }).expect(409);
+    const voided = await selected(http.post(voidOperation))
+      .send({ version: "3" })
+      .expect(200, { id: operationId, version: "4" });
+    await selected(http.get(detail)).expect(404);
+    await selected(http.get(parts)).expect(404);
+    await selected(http.get(operations)).expect(200, { items: [] });
+    const deletedOperation = await selected(http.get(trashedOperation)).expect(
+      200,
+    );
+    expect(deletedOperation.body).toMatchObject({
+      id: operationId,
+      visitId: freeVisit,
+      locationId: f.a.location,
+      version: "4",
+      deletedBy: f.a.readerActor,
+      deletedAt: expect.stringMatching(/Z$/),
+    });
+    await selected(http.get(`${operationTrash}?limit=1`)).expect(200, {
+      items: [deletedOperation.body],
+    });
+    await selected(http.get(`${operationTrash}?limit=0`)).expect(400);
+    await selected(http.get(`${operationTrash}/01`)).expect(400);
+    await selected(
+      http.get(operationTrash),
+      admin,
+      f.a.id,
+      f.a.otherLocation,
+    ).expect(200, { items: [] });
+    await selected(
+      http.get(trashedOperation),
+      foreign,
+      f.b.id,
+      f.b.location,
+    ).expect(404);
+    await selected(http.post(restoreOperation), foreign, f.b.id, f.b.location)
+      .send({ version: "4" })
+      .expect(404);
+    await selected(
+      http.post(restoreOperation),
+      admin,
+      f.a.id,
+      f.a.otherLocation,
+    )
+      .send({ version: "4" })
+      .expect(404);
+    await selected(http.post(restoreOperation))
+      .send({ version: 4 })
+      .expect(400);
+    await selected(http.post(restoreOperation))
+      .send({ version: "3" })
+      .expect(409);
+    await selected(http.get(trashedOperation)).expect(
+      200,
+      deletedOperation.body,
+    );
+
+    const operationRace = await Promise.all(
+      [1, 2].map(() =>
+        selected(http.post(restoreOperation)).send({ version: "4" }),
+      ),
+    );
+    expect(operationRace.map(({ status }) => status).sort()).toEqual([
+      200, 409,
+    ]);
+    const operationRestored = operationRace.find(
+      ({ status }) => status === 200,
+    )!;
+    expect(operationRestored.body).toEqual({ id: operationId, version: "5" });
+    const activeOperation = await selected(http.get(detail)).expect(200);
+    expect(activeOperation.body.operation).toMatchObject({
+      title: winner.body.operation.title,
+      note: winner.body.operation.note,
+      version: "5",
+      deletedAt: null,
+      deletedBy: null,
+    });
+    await selected(http.get(trashedOperation)).expect(404);
+    await selected(http.get(parts)).expect(200, { items: [success.body] });
+    const operationEvents = await owner.query(
+      `SELECT action, before_data, after_data, created_by, visit_id, location_id, request_id FROM audit_event
+       WHERE subject_type='service_operation' AND subject_id=$1 AND action IN ('delete','restore') ORDER BY id`,
+      [operationId],
+    );
+    expect(operationEvents).toHaveLength(2);
+    expect(operationEvents[0]).toMatchObject({
+      action: "delete",
+      visit_id: freeVisit,
+      location_id: f.a.location,
+      created_by: f.a.readerActor,
+      request_id: voided.headers["x-request-id"],
+      before_data: { deleted_at: null },
+      after_data: { deleted_at: expect.any(String) },
+    });
+    expect(operationEvents[1]).toMatchObject({
+      action: "restore",
+      visit_id: freeVisit,
+      location_id: f.a.location,
+      created_by: f.a.readerActor,
+      request_id: operationRestored.headers["x-request-id"],
+      before_data: { deleted_at: expect.any(String) },
+      after_data: { deleted_at: null, deleted_by: null },
+    });
+    await selected(http.post(`${partPath}/void`))
+      .send({ version: "4" })
+      .expect(200);
+    await selected(http.post(voidOperation)).send({ version: "5" }).expect(200);
     await owner.query(
       "UPDATE service_visit SET status='canceled', cancellation_reason='test', updated_at=now(), updated_by=$1 WHERE id=$2",
       [f.system, freeVisit],
@@ -453,9 +676,85 @@ describe("operation persistence", () => {
       .send({ ...edit, version: "3" })
       .expect(409);
     await selected(http.post(parts)).send(partBody).expect(409);
-    await selected(http.get(detail)).expect(200, winner.body);
+    await selected(http.post(voidOperation)).send({ version: "6" }).expect(409);
+    await selected(http.post(restoreOperation))
+      .send({ version: "6" })
+      .expect(409);
+    expect(
+      (await selected(http.get(trashedOperation)).expect(200)).body.version,
+    ).toBe("6");
+    await selected(http.post(restore)).send({ version: "5" }).expect(409);
+    const stillDeleted = await selected(http.get(trashedPart)).expect(200);
+    expect(stillDeleted.body.version).toBe("5");
+    await selected(http.get(detail)).expect(404);
+    const { body: spec } = await http.get("/api/v1/openapi.json").expect(200);
+    expect(spec.paths[trash].get.responses["200"].content).toBeDefined();
+    expect(spec.paths[`${trash}/{partId}`].get.responses["404"]).toBeDefined();
+    expect(
+      spec.paths[`${trash}/{partId}/restore`].post.responses["409"],
+    ).toBeDefined();
+    expect(
+      spec.paths[`${operationTrash}/{id}/restore`].post.responses["409"],
+    ).toBeDefined();
+    expect(
+      spec.paths["/api/v1/visits/{visitId}/operations/{operationId}/void"].post
+        .responses["200"],
+    ).toBeDefined();
   });
 
+  it("preserves maintenance checklist snapshots across void and restore", async () => {
+    const template = await tx("template.create", (m) =>
+      createTemplate(m, f.a.id, f.a.location, "RESTORE", draft),
+    );
+    await tx("template.publish", (m) =>
+      transitionRevision(
+        m,
+        f.a.id,
+        f.a.location,
+        template.revision.id,
+        template.revision.version,
+        "publish",
+      ),
+    );
+    const created = await tx("operation.create", (m) =>
+      repo(m).create(visit, template.revision.id, {}),
+    );
+    const id = created.operation.id as string;
+    await expect(
+      tx("operation.void_open", (m) => repo(m).voidOperation(visit, id, "1")),
+    ).resolves.toEqual({ id, version: "2" });
+    await expect(
+      tx("read", (m) => repo(m).detail(visit, id), false),
+    ).rejects.toMatchObject({ kind: "not_found" });
+    await expect(
+      tx("operation.restore", (m) => repo(m).restoreOperation(id, "2")),
+    ).resolves.toEqual({ id, version: "3" });
+    const restored = await tx("read", (m) => repo(m).detail(visit, id), false);
+    expect(restored.items).toEqual(created.items);
+    expect(restored.operation.templateRevisionId).toBe(template.revision.id);
+  });
+  it("leaves a voided free operation without a note or image in the trash", async () => {
+    const [operation] = await tx("fixture", (m) =>
+      m.query(
+        `INSERT INTO service_operation
+         (tenant_id,visit_id,kind,title,created_at,created_by)
+         VALUES ($1,$2,'free','Image no longer available',current_setting('app.event_time')::timestamptz,$3)
+         RETURNING id`,
+        [f.a.id, freeVisit, f.a.actor],
+      ),
+    );
+    const id = operation.id as string;
+    await tx("operation.void_open", (m) =>
+      repo(m).voidOperation(freeVisit, id, "1"),
+    );
+    const before = await tx("read", (m) => repo(m).voidedOperation(id), false);
+    await expect(
+      tx("operation.restore", (m) => repo(m).restoreOperation(id, "2")),
+    ).rejects.toMatchObject({ kind: "conflict" });
+    await expect(
+      tx("read", (m) => repo(m).voidedOperation(id), false),
+    ).resolves.toEqual(before);
+  });
   it("rejects draft selection and atomically snapshots published labels, versions and audit", async () => {
     const template = await tx("template.create", (m) =>
       createTemplate(m, f.a.id, f.a.location, "OPER", draft),

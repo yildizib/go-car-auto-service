@@ -14,6 +14,10 @@ describe("vehicle service", () => {
     associate: jest.fn(),
     previewAmendDelivered: jest.fn(),
     amendDelivered: jest.fn(),
+    delete: jest.fn(),
+    listDeleted: jest.fn(),
+    deletedDetail: jest.fn(),
+    restore: jest.fn(),
   };
   const service = new VehicleService(port);
   const selection = {
@@ -23,6 +27,16 @@ describe("vehicle service", () => {
     request: "request",
   };
   const input = { plate: "  EU 1 ", status: "active" as const };
+  it("forwards trash selections, pagination and versions", () => {
+    service.delete(selection, "3", "1");
+    service.listDeleted(selection, 25, 0);
+    service.deletedDetail(selection, "3");
+    service.restore(selection, "3", "2");
+    expect(port.delete).toHaveBeenCalledWith(selection, "3", "1");
+    expect(port.listDeleted).toHaveBeenCalledWith(selection, 25, 0);
+    expect(port.deletedDetail).toHaveBeenCalledWith(selection, "3");
+    expect(port.restore).toHaveBeenCalledWith(selection, "3", "2");
+  });
   it("validates and normalizes writes before invoking the port", () => {
     expect(() =>
       service.create(selection, { ...input, plate: " " }, "3"),

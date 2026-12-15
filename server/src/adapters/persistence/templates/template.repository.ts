@@ -3,7 +3,7 @@ import {
   TemplateDraft as Draft,
   TemplateLabels as Labels,
 } from "../../../ports/templates";
-import { EntityManager, IsNull } from "typeorm";
+import { EntityManager, IsNull, Not } from "typeorm";
 import { getVerifiedRepository } from "../orm/tenant-scope";
 import {
   lockTenantAdministration,
@@ -46,6 +46,94 @@ export async function authorizeTemplateRead(
     ))
   )
     throw new TemplateFailure("forbidden");
+}
+async function requireDraftTrashRead(manager: EntityManager, location: string) {
+  if (!(await permissionAllowed(manager, "trash.read", location)))
+    throw new TemplateFailure("forbidden");
+}
+export async function listDeletedDrafts(
+  manager: EntityManager,
+  tenant: string,
+  location: string,
+  limit: number,
+  offset: number,
+) {
+  await requireDraftTrashRead(manager, location);
+  return getVerifiedRepository(manager, TemplateRevisionEntity).find({
+    where: { tenantId: tenant, status: "draft", deletedAt: Not(IsNull()) },
+    order: { deletedAt: "DESC", id: "DESC" },
+    take: limit,
+    skip: offset,
+  });
+}
+export async function deletedDraft(
+  manager: EntityManager,
+  tenant: string,
+  location: string,
+  id: string,
+) {
+  await requireDraftTrashRead(manager, location);
+  const revision = await getVerifiedRepository(
+    manager,
+    TemplateRevisionEntity,
+  ).findOneBy({
+    tenantId: tenant,
+    id,
+    status: "draft",
+    deletedAt: Not(IsNull()),
+  });
+  if (!revision) throw new TemplateFailure("not_found");
+  return revision;
+}
+export async function restoreDraft(
+  manager: EntityManager,
+  tenant: string,
+  location: string,
+  id: string,
+  version: string,
+  verifySession: () => Promise<void>,
+) {
+  const ctx = await authorizeTemplateWrite(manager, tenant, location);
+  await requireDraftTrashRead(manager, location);
+  if (!(await permissionAllowed(manager, "trash.restore", location)))
+    throw new TemplateFailure("forbidden");
+  const revisions = getVerifiedRepository(manager, TemplateRevisionEntity);
+  const revision = await revisions.findOne({
+    where: { tenantId: tenant, id },
+    lock: { mode: "pessimistic_write" },
+  });
+  if (!revision) throw new TemplateFailure("not_found");
+  requireVersion(version, revision.version);
+  if (revision.status !== "draft" || !revision.deletedAt)
+    throw new TemplateFailure(
+      "conflict",
+      "Only deleted drafts can be restored",
+    );
+  const template = await getVerifiedRepository(
+    manager,
+    ChecklistTemplateEntity,
+  ).findOneBy({
+    tenantId: tenant,
+    id: revision.templateId,
+    deletedAt: IsNull(),
+  });
+  if (!template)
+    throw new TemplateFailure("conflict", "The template is no longer active");
+  const duplicate = await revisions.existsBy({
+    tenantId: tenant,
+    templateId: revision.templateId,
+    revisionNo: revision.revisionNo,
+    deletedAt: IsNull(),
+  });
+  if (duplicate)
+    throw new TemplateFailure("conflict", "Revision number is already active");
+  await verifySession();
+  revision.deletedAt = null;
+  revision.deletedBy = null;
+  revision.updatedAt = ctx.eventTime;
+  revision.updatedBy = ctx.actor;
+  revision.version = (BigInt(revision.version) + 1n).toString();
+  return revisions.save(revision);
 }
 
 export async function templateList(

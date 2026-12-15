@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 
 import '../core/api_contract.dart';
 import '../core/staff_auth.dart';
+import '../core/tenant_trash.dart';
 import '../core/visit_media.dart';
 
 /// One dedicated client per service instance; never follows credential redirects.
@@ -48,8 +49,8 @@ class StaffHttpTransport implements StaffAuthTransport {
     final list = uri.path == '/api/v1/visits';
     final detail = RegExp(r'^/api/v1/visits/[1-9][0-9]*$').hasMatch(uri.path);
     final lifecycle = RegExp(
-            r'^/api/v1/visits/[1-9][0-9]*/(?:close|cancel|transfer|amend(?:/preview)?)$')
-        .hasMatch(uri.path);
+      r'^/api/v1/visits/[1-9][0-9]*/(?:close|cancel|transfer|amend(?:/preview)?)$',
+    ).hasMatch(uri.path);
     final timelineList =
         RegExp(r'^/api/v1/visits/[1-9][0-9]*/timeline$').hasMatch(uri.path);
     final timelineDetail = RegExp(
@@ -197,15 +198,16 @@ class StaffHttpTransport implements StaffAuthTransport {
     DecimalId(tenantId);
     DecimalId(locationId);
     return _send(
-        'POST',
-        '/api/v1/visits/$visit/media/operations/$operation'
-            '${version == null ? '/link' : '/$link/void'}',
-        bearer: bearer,
-        tenantId: tenantId,
-        locationId: locationId,
-        body: version == null
-            ? {'sourceLinkId': link}
-            : {'version': DecimalId(version).value});
+      'POST',
+      '/api/v1/visits/$visit/media/operations/$operation'
+          '${version == null ? '/link' : '/$link/void'}',
+      bearer: bearer,
+      tenantId: tenantId,
+      locationId: locationId,
+      body: version == null
+          ? {'sourceLinkId': link}
+          : {'version': DecimalId(version).value},
+    );
   }
 
   Future<Map<String, Object?>> sendIntake(
@@ -336,6 +338,34 @@ class StaffHttpTransport implements StaffAuthTransport {
     );
   }
 
+  Future<Map<String, Object?>> sendTrash(
+    TrashKind kind, {
+    required String bearer,
+    required String tenantId,
+    required String locationId,
+    String? id,
+    String? version,
+    int offset = 0,
+  }) {
+    DecimalId(tenantId);
+    DecimalId(locationId);
+    final base = '/api/v1/trash/${kind.path}';
+    if (id == null && version != null || offset < 0 || offset > 1000000) {
+      throw ArgumentError('Invalid trash operation');
+    }
+    final path = id == null
+        ? '$base?limit=25&offset=$offset'
+        : '$base/${DecimalId(id).value}';
+    return _send(
+      version == null ? 'GET' : 'POST',
+      version == null ? path : '$path/restore',
+      body: version == null ? null : {'version': DecimalId(version).value},
+      bearer: bearer,
+      tenantId: tenantId,
+      locationId: locationId,
+    );
+  }
+
   Future<Map<String, Object?>> sendAudit(
     String path, {
     required String bearer,
@@ -402,7 +432,7 @@ class StaffHttpTransport implements StaffAuthTransport {
         'locationId',
         'status',
         'from',
-        'to'
+        'to',
       ] else
         'state',
     };
@@ -416,8 +446,13 @@ class StaffHttpTransport implements StaffAuthTransport {
       throw ArgumentError('Invalid API operation');
     }
     DecimalId(match.group(2)!);
-    return _send('GET', path,
-        bearer: bearer, tenantId: tenantId, locationId: locationId);
+    return _send(
+      'GET',
+      path,
+      bearer: bearer,
+      tenantId: tenantId,
+      locationId: locationId,
+    );
   }
 
   Future<Map<String, Object?>> sendCustomer(
@@ -474,9 +509,9 @@ class StaffHttpTransport implements StaffAuthTransport {
     final detail = RegExp(r'^/api/v1/vehicles/[1-9][0-9]*$').hasMatch(uri.path);
     final association =
         RegExp(r'^/api/v1/vehicles/[1-9][0-9]*/customer$').hasMatch(uri.path);
-    final amendment =
-        RegExp(r'^/api/v1/vehicles/[1-9][0-9]*/amend(?:/preview)?$')
-            .hasMatch(uri.path);
+    final amendment = RegExp(
+      r'^/api/v1/vehicles/[1-9][0-9]*/amend(?:/preview)?$',
+    ).hasMatch(uri.path);
     final allowed = !uri.hasAuthority &&
         !uri.hasScheme &&
         !uri.hasFragment &&

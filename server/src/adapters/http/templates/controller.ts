@@ -394,3 +394,87 @@ export class TemplateController {
     );
   }
 }
+
+@ApiTags("trash")
+@ApiBearerAuth("staffAccess")
+@ApiHeader({ name: "X-Tenant-Id", required: true })
+@ApiHeader({ name: "X-Location-Id", required: true })
+@ApiBadRequestResponse({ type: ErrorResponse })
+@ApiUnauthorizedResponse({ type: ErrorResponse })
+@ApiForbiddenResponse({ type: ErrorResponse })
+@Controller("trash/template-revisions")
+export class TemplateRevisionTrashController {
+  constructor(
+    @Inject(TemplateService) private readonly service: TemplateService,
+  ) {}
+
+  @Get()
+  @ApiQuery({
+    name: "limit",
+    required: false,
+    schema: { type: "integer", minimum: 1, maximum: 100, default: 25 },
+  })
+  @ApiQuery({
+    name: "offset",
+    required: false,
+    schema: { type: "integer", minimum: 0, maximum: 1000000, default: 0 },
+  })
+  @ApiOkResponse({
+    type: RevisionListResponse,
+    description:
+      "Deleted drafts in the selected tenant. Requires template.manage and trash.read.",
+  })
+  list(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Query("limit") limit: unknown,
+    @Query("offset") offset: unknown,
+  ) {
+    const s = selection(auth, tenant, location, res);
+    return map(async () => {
+      const page = pagination(limit, offset);
+      return {
+        items: await this.service.listDeletedDrafts(s, page.limit, page.offset),
+      };
+    });
+  }
+
+  @Get(":id")
+  @ApiOkResponse({ type: RevisionResponse })
+  @ApiNotFoundResponse({ type: ErrorResponse })
+  detail(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Param("id") id: string,
+  ) {
+    const s = selection(auth, tenant, location, res);
+    return map(() => this.service.deletedDraft(s, decimalId(id)));
+  }
+
+  @Post(":id/restore")
+  @HttpCode(200)
+  @ApiOkResponse({
+    type: RevisionResponse,
+    description:
+      "Also requires trash.restore, the current version, an active template and an available revision number.",
+  })
+  @ApiNotFoundResponse({ type: ErrorResponse })
+  @ApiConflictResponse({ type: ErrorResponse })
+  restore(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Param("id") id: string,
+    @Body() body: VersionInput,
+  ) {
+    const s = selection(auth, tenant, location, res);
+    return map(() =>
+      this.service.restoreDraft(s, decimalId(id), decimalId(body.version)),
+    );
+  }
+}

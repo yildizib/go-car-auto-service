@@ -8,6 +8,7 @@ import {
   Get,
   Header,
   Headers,
+  HttpCode,
   Inject,
   Param,
   Patch,
@@ -166,6 +167,23 @@ export class CustomerDetailResponse extends CustomerResponse {
 export class CustomerListResponse {
   @ApiProperty({ type: [CustomerResponse] }) items!: CustomerResponse[];
 }
+class VersionBody {
+  @ApiProperty() @IsString() version!: string;
+}
+class CustomerVersionResponse extends VersionBody {
+  @ApiProperty() id!: string;
+}
+class TrashedCustomerResponse extends CustomerResponse {
+  @ApiProperty({ format: "date-time" }) deletedAt!: string;
+  @ApiProperty() deletedBy!: string;
+}
+class TrashedCustomerDetailResponse extends TrashedCustomerResponse {
+  @ApiProperty({ type: [ContactResponse] }) contacts!: ContactResponse[];
+}
+class TrashedCustomerListResponse {
+  @ApiProperty({ type: [TrashedCustomerResponse] })
+  items!: TrashedCustomerResponse[];
+}
 
 function selection(
   auth: string | undefined,
@@ -225,6 +243,30 @@ export class CustomerController {
   constructor(
     @Inject(CustomerService) private readonly service: CustomerService,
   ) {}
+  @Post(":id/delete")
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  @ApiOkResponse({
+    type: CustomerVersionResponse,
+    description:
+      "Requires customer.read, customer.delete, the current version and no active service reference.",
+  })
+  delete(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Param("id") id: string,
+    @Body() body: VersionBody,
+  ) {
+    return mapErrors(() =>
+      this.service.delete(
+        selection(auth, tenant, location, res),
+        decimalId(id),
+        decimalId(body.version),
+      ),
+    );
+  }
   @Get()
   @Header("Cache-Control", "no-store")
   @ApiOkResponse({ type: CustomerListResponse })
@@ -365,6 +407,100 @@ export class CustomerController {
         decimalId(id),
         body.contact,
         { id: decimalId(contactId), version: decimalId(body.version) },
+      ),
+    );
+  }
+}
+
+@ApiTags("trash")
+@ApiBearerAuth("staffAccess")
+@ApiHeader({ name: "X-Tenant-Id", required: true })
+@ApiHeader({ name: "X-Location-Id", required: true })
+@ApiBadRequestResponse({ type: ErrorResponse })
+@ApiUnauthorizedResponse({ type: ErrorResponse })
+@ApiForbiddenResponse({ type: ErrorResponse })
+@Controller("trash/customers")
+export class CustomerTrashController {
+  constructor(
+    @Inject(CustomerService) private readonly service: CustomerService,
+  ) {}
+
+  @Get()
+  @Header("Cache-Control", "no-store")
+  @ApiQuery({
+    name: "limit",
+    required: false,
+    schema: { type: "integer", minimum: 1, maximum: 100, default: 25 },
+  })
+  @ApiQuery({
+    name: "offset",
+    required: false,
+    schema: { type: "integer", minimum: 0, maximum: 1000000, default: 0 },
+  })
+  @ApiOkResponse({
+    type: TrashedCustomerListResponse,
+    description:
+      "Deleted customers in the selected tenant. Requires customer.read, customer.delete and trash.read.",
+  })
+  list(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Query("limit") limit: unknown,
+    @Query("offset") offset: unknown,
+  ) {
+    return mapErrors(async () => {
+      const s = selection(auth, tenant, location, res);
+      const page = pagination(limit, offset);
+      return {
+        items: await this.service.listDeleted(s, page.limit, page.offset),
+      };
+    });
+  }
+
+  @Get(":id")
+  @Header("Cache-Control", "no-store")
+  @ApiOkResponse({ type: TrashedCustomerDetailResponse })
+  @ApiNotFoundResponse({ type: ErrorResponse })
+  detail(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Param("id") id: string,
+  ) {
+    return mapErrors(() =>
+      this.service.deletedDetail(
+        selection(auth, tenant, location, res),
+        decimalId(id),
+      ),
+    );
+  }
+
+  @Post(":id/restore")
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  @ApiOkResponse({
+    type: CustomerVersionResponse,
+    description:
+      "Also requires trash.restore and the current version. An organization must retain its primary contact.",
+  })
+  @ApiNotFoundResponse({ type: ErrorResponse })
+  @ApiConflictResponse({ type: ErrorResponse })
+  restore(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Param("id") id: string,
+    @Body() body: VersionBody,
+  ) {
+    return mapErrors(() =>
+      this.service.restore(
+        selection(auth, tenant, location, res),
+        decimalId(id),
+        decimalId(body.version),
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../ui_service/shell_controller.dart';
 import '../ui_service/tenant_administration_controller.dart';
+import '../ui_service/tenant_trash_controller.dart' show TrashKind;
 import 'business_copy.dart';
 import 'localized_copy.dart';
 import 'visit_copy.dart';
@@ -21,8 +22,11 @@ class ActiveContextHeader extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('${copy(context, Copy.tenant)}: $tenant',
-                maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(
+              '${copy(context, Copy.tenant)}: $tenant',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
             Text(
               '${copy(context, Copy.location)}: $location',
               maxLines: 1,
@@ -46,6 +50,7 @@ class Shell extends StatelessWidget {
     this.administration,
     this.showVehicles = false,
     this.showAudit = false,
+    this.showTrash = false,
     this.showAppointments = false,
     this.showIntake = false,
     this.showVisits = false,
@@ -60,6 +65,7 @@ class Shell extends StatelessWidget {
   final TenantAdministrationController? administration;
   final bool showVehicles;
   final bool showAudit;
+  final bool showTrash;
   final bool showAppointments;
   final bool showIntake;
   final bool showVisits;
@@ -121,16 +127,19 @@ class Shell extends StatelessWidget {
                   Center(child: Text(copy(context, Copy.signInUnavailable))),
               ShellState.error => Center(
                   child: Semantics(
-                      liveRegion: true,
-                      child: Text(copy(context, Copy.loadSessionFailed))),
+                    liveRegion: true,
+                    child: Text(copy(context, Copy.loadSessionFailed)),
+                  ),
                 ),
               ShellState.forbidden => Center(
                   child: Semantics(
-                      liveRegion: true,
-                      child: Text(copy(context, Copy.forbidden))),
+                    liveRegion: true,
+                    child: Text(copy(context, Copy.forbidden)),
+                  ),
                 ),
-              ShellState.empty =>
-                Center(child: Text(copy(context, Copy.nothingToShow))),
+              ShellState.empty => Center(
+                  child: Text(copy(context, Copy.nothingToShow)),
+                ),
               ShellState.ready => content ??
                   LayoutBuilder(
                     builder: (context, constraints) {
@@ -170,9 +179,15 @@ class Shell extends StatelessWidget {
                                     true)
                               TextButton(
                                 onPressed: () => Navigator.pushNamed(
-                                    context, '/appointments/new'),
-                                child: Text(appointmentCopy(
-                                    context, AppointmentCopy.create)),
+                                  context,
+                                  '/appointments/new',
+                                ),
+                                child: Text(
+                                  appointmentCopy(
+                                    context,
+                                    AppointmentCopy.create,
+                                  ),
+                                ),
                               ),
                             if (showVisits && _allows('visit.read'))
                               TextButton(
@@ -194,7 +209,8 @@ class Shell extends StatelessWidget {
                                 TextButton(
                                   onPressed: administration!.refreshAccess,
                                   child: Text(
-                                      copy(context, Copy.retryPermissions)),
+                                    copy(context, Copy.retryPermissions),
+                                  ),
                                 ),
                               if (_allows('role.manage'))
                                 TextButton(
@@ -223,6 +239,16 @@ class Shell extends StatelessWidget {
                                 child:
                                     Text(copy(context, Copy.auditInspection)),
                               ),
+                            if (showTrash &&
+                                administration?.allows('trash.read') == true &&
+                                TrashKind.values.any(
+                                  (kind) => kind.permissions.every(_allows),
+                                ))
+                              TextButton(
+                                onPressed: () =>
+                                    Navigator.pushNamed(context, '/trash'),
+                                child: Text(copy(context, Copy.trash)),
+                              ),
                             if (showIntake &&
                                 _allows('visit.create') &&
                                 _allows('customer.read') &&
@@ -241,7 +267,8 @@ class Shell extends StatelessWidget {
                                 SizedBox(
                                   width: 160,
                                   child: Center(
-                                      child: Text(copy(context, Copy.home))),
+                                    child: Text(copy(context, Copy.home)),
+                                  ),
                                 ),
                                 Expanded(
                                   child: Padding(

@@ -38,7 +38,22 @@ export class ScopedCustomers implements CustomerOperations {
       s.location,
       s.request,
       action,
-      (manager) => work(new CustomerRepository(manager, s.location)),
+      (manager, verifySession) =>
+        work(new CustomerRepository(manager, s.location, verifySession)),
+    );
+  }
+  delete(s: CustomerSelection, id: string, version: string) {
+    return this.write(s, "customer.delete", (repo) => repo.delete(id, version));
+  }
+  listDeleted(s: CustomerSelection, limit: number, offset: number) {
+    return this.read(s, (repo) => repo.listDeleted(limit, offset));
+  }
+  deletedDetail(s: CustomerSelection, id: string) {
+    return this.read(s, (repo) => repo.deletedDetail(id));
+  }
+  restore(s: CustomerSelection, id: string, version: string) {
+    return this.write(s, "customer.restore", (repo) =>
+      repo.restore(id, version),
     );
   }
   list(s: CustomerSelection, search: string, limit: number, offset: number) {

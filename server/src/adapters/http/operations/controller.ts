@@ -134,7 +134,7 @@ class PartBody {
   quantity!: string;
 }
 
-class PartVersion {
+class VersionBody {
   @ApiProperty(decimalString)
   @IsString()
   version!: string;
@@ -164,8 +164,17 @@ class PartListResponse {
   @ApiProperty({ type: [PartResponse] }) items!: PartResponse[];
 }
 
-class VoidedPartResponse extends PartVersion {
+class VersionedRecordResponse extends VersionBody {
   @ApiProperty(decimalString) id!: string;
+}
+class TrashPartResponse extends PartResponse {
+  @ApiProperty(decimalString) visitId!: string;
+  @ApiProperty(decimalString) locationId!: string;
+  @ApiProperty({ format: "date-time" }) deletedAt!: string;
+  @ApiProperty(decimalString) deletedBy!: string;
+}
+class TrashPartListResponse {
+  @ApiProperty({ type: [TrashPartResponse] }) items!: TrashPartResponse[];
 }
 
 class OperationResponse {
@@ -213,6 +222,15 @@ class OperationDetailResponse {
 }
 class OperationListResponse {
   @ApiProperty({ type: [OperationResponse] }) items!: OperationResponse[];
+}
+class TrashOperationResponse extends OperationResponse {
+  @ApiProperty(decimalString) locationId!: string;
+  @ApiProperty({ format: "date-time" }) deletedAt!: string;
+  @ApiProperty(decimalString) deletedBy!: string;
+}
+class TrashOperationListResponse {
+  @ApiProperty({ type: [TrashOperationResponse] })
+  items!: TrashOperationResponse[];
 }
 function selection(
   auth: string,
@@ -442,6 +460,32 @@ export class OperationsController {
     );
   }
 
+  @Post(":operationId/void")
+  @Header("Cache-Control", "no-store")
+  @HttpCode(200)
+  @ApiOkResponse({
+    type: VersionedRecordResponse,
+    description:
+      "Requires operation.void_open and the current version at the open visit's location.",
+  })
+  voidOperation(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Param("visitId") visitId: string,
+    @Param("operationId") id: string,
+    @Body() body: VersionBody,
+  ) {
+    return mapErrors(() =>
+      this.service.voidOperation(
+        selection(auth, tenant, location, res),
+        decimalId(visitId),
+        decimalId(id),
+        decimalId(body.version),
+      ),
+    );
+  }
   @Get(":operationId/parts")
   @Header("Cache-Control", "no-store")
   @ApiQuery({
@@ -541,7 +585,7 @@ export class OperationsController {
   @Header("Cache-Control", "no-store")
   @HttpCode(200)
   @ApiOkResponse({
-    type: VoidedPartResponse,
+    type: VersionedRecordResponse,
     description: "Requires operation.void_open at the open visit's location.",
   })
   voidPart(
@@ -552,7 +596,7 @@ export class OperationsController {
     @Param("visitId") visitId: string,
     @Param("operationId") operationId: string,
     @Param("partId") partId: string,
-    @Body() body: PartVersion,
+    @Body() body: VersionBody,
   ) {
     return mapErrors(() =>
       this.service.changePart(
@@ -564,6 +608,201 @@ export class OperationsController {
           id: decimalId(partId),
           version: decimalId(body.version),
         },
+      ),
+    );
+  }
+}
+
+@ApiTags("trash")
+@ApiBearerAuth("staffAccess")
+@ApiHeader({ name: "X-Tenant-Id", required: true })
+@ApiHeader({ name: "X-Location-Id", required: true })
+@ApiBadRequestResponse({ type: ErrorResponse })
+@ApiUnauthorizedResponse({ type: ErrorResponse })
+@ApiForbiddenResponse({ type: ErrorResponse })
+@Controller("trash/operation-parts")
+export class OperationPartTrashController {
+  constructor(
+    @Inject(OperationService) private readonly service: OperationService,
+  ) {}
+
+  @Get()
+  @Header("Cache-Control", "no-store")
+  @ApiQuery({
+    name: "limit",
+    required: false,
+    schema: { type: "integer", minimum: 1, maximum: 100, default: 25 },
+  })
+  @ApiQuery({
+    name: "offset",
+    required: false,
+    schema: { type: "integer", minimum: 0, maximum: 1000000, default: 0 },
+  })
+  @ApiOkResponse({
+    type: TrashPartListResponse,
+    description:
+      "Voided parts at the selected location. Requires visit.read, operation.void_open and trash.read.",
+  })
+  list(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Query("limit") limit: unknown,
+    @Query("offset") offset: unknown,
+  ) {
+    return mapErrors(async () => {
+      const { limit: size, offset: start } = pagination(limit, offset);
+      return {
+        items: await this.service.listVoidedParts(
+          selection(auth, tenant, location, res),
+          size,
+          start,
+        ),
+      };
+    });
+  }
+
+  @Get(":partId")
+  @Header("Cache-Control", "no-store")
+  @ApiOkResponse({ type: TrashPartResponse })
+  @ApiNotFoundResponse({ type: ErrorResponse })
+  detail(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Param("partId") partId: string,
+  ) {
+    return mapErrors(() =>
+      this.service.voidedPart(
+        selection(auth, tenant, location, res),
+        decimalId(partId),
+      ),
+    );
+  }
+
+  @Post(":partId/restore")
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  @ApiOkResponse({
+    type: PartResponse,
+    description:
+      "Also requires trash.restore and an active parent operation on an open visit.",
+  })
+  @ApiNotFoundResponse({ type: ErrorResponse })
+  @ApiConflictResponse({ type: ErrorResponse })
+  restore(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Param("partId") partId: string,
+    @Body() body: VersionBody,
+  ) {
+    return mapErrors(() =>
+      this.service.restorePart(
+        selection(auth, tenant, location, res),
+        decimalId(partId),
+        decimalId(body.version),
+      ),
+    );
+  }
+}
+
+@ApiTags("trash")
+@ApiBearerAuth("staffAccess")
+@ApiHeader({ name: "X-Tenant-Id", required: true })
+@ApiHeader({ name: "X-Location-Id", required: true })
+@ApiBadRequestResponse({ type: ErrorResponse })
+@ApiUnauthorizedResponse({ type: ErrorResponse })
+@ApiForbiddenResponse({ type: ErrorResponse })
+@Controller("trash/operations")
+export class OperationTrashController {
+  constructor(
+    @Inject(OperationService) private readonly service: OperationService,
+  ) {}
+
+  @Get()
+  @Header("Cache-Control", "no-store")
+  @ApiQuery({
+    name: "limit",
+    required: false,
+    schema: { type: "integer", minimum: 1, maximum: 100, default: 25 },
+  })
+  @ApiQuery({
+    name: "offset",
+    required: false,
+    schema: { type: "integer", minimum: 0, maximum: 1000000, default: 0 },
+  })
+  @ApiOkResponse({
+    type: TrashOperationListResponse,
+    description:
+      "Voided operations at the selected location. Requires visit.read, operation.void_open and trash.read.",
+  })
+  list(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Query("limit") limit: unknown,
+    @Query("offset") offset: unknown,
+  ) {
+    return mapErrors(async () => {
+      const s = selection(auth, tenant, location, res);
+      const page = pagination(limit, offset);
+      return {
+        items: await this.service.listVoidedOperations(
+          s,
+          page.limit,
+          page.offset,
+        ),
+      };
+    });
+  }
+
+  @Get(":id")
+  @Header("Cache-Control", "no-store")
+  @ApiOkResponse({ type: TrashOperationResponse })
+  @ApiNotFoundResponse({ type: ErrorResponse })
+  detail(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Param("id") id: string,
+  ) {
+    return mapErrors(() =>
+      this.service.voidedOperation(
+        selection(auth, tenant, location, res),
+        decimalId(id),
+      ),
+    );
+  }
+
+  @Post(":id/restore")
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  @ApiOkResponse({
+    type: VersionedRecordResponse,
+    description:
+      "Also requires trash.restore, the current version and an open visit.",
+  })
+  @ApiNotFoundResponse({ type: ErrorResponse })
+  @ApiConflictResponse({ type: ErrorResponse })
+  restore(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Param("id") id: string,
+    @Body() body: VersionBody,
+  ) {
+    return mapErrors(() =>
+      this.service.restoreOperation(
+        selection(auth, tenant, location, res),
+        decimalId(id),
+        decimalId(body.version),
       ),
     );
   }

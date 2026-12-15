@@ -6,6 +6,7 @@ import {
   normalizeVehicle,
 } from "../../../domain/vehicle/vehicle";
 import { CustomerEntity } from "../orm/customer.entity";
+import { AppointmentEntity } from "../orm/appointment.entity";
 import { ServiceVisitEntity } from "../orm/service-visit.entity";
 import { VehicleEntity } from "../orm/vehicle.entity";
 import { VehicleCustomerEntity } from "../orm/vehicle-customer.entity";
@@ -20,7 +21,8 @@ import {
 type VehicleWritePermission =
   | "vehicle.create"
   | "vehicle.update_open"
-  | "vehicle.amend_delivered";
+  | "vehicle.amend_delivered"
+  | "vehicle.delete";
 
 export class VehicleRepository {
   constructor(
@@ -40,11 +42,14 @@ export class VehicleRepository {
   private async writePermission(key: VehicleWritePermission) {
     const context = await permissionWriteContext(this.manager);
     await lockTenantAdministration(this.manager, context.tenant);
-    if (key === "vehicle.amend_delivered") await this.readPermission();
+    if (key === "vehicle.amend_delivered" || key === "vehicle.delete")
+      await this.readPermission();
     await this.locationPermission(key);
     return context;
   }
-  private async locationPermission(key: VehicleWritePermission) {
+  private async locationPermission(
+    key: VehicleWritePermission | "trash.read" | "trash.restore",
+  ) {
     if (!(await permissionAllowed(this.manager, key, this.location)))
       throw new VehicleFailure("forbidden", "Permission denied");
   }
@@ -123,6 +128,13 @@ export class VehicleRepository {
       deletedAt: IsNull(),
     });
     if (!vehicle) throw new VehicleFailure("not_found", "Vehicle not found");
+    return {
+      ...publicVehicle(vehicle),
+      delivered: await this.isDelivered(id),
+      associations: await this.associations(id),
+    };
+  }
+  private async associations(id: string) {
     const links = await getVerifiedRepository(
       this.manager,
       VehicleCustomerEntity,
@@ -143,16 +155,137 @@ export class VehicleRepository {
         valid_from_utc: string;
         valid_to_utc: string | null;
       }>();
+    return links.entities.map((link, index) => ({
+      id: link.id,
+      customerId: link.customerId,
+      validFrom: links.raw[index].valid_from_utc,
+      validTo: links.raw[index].valid_to_utc,
+    }));
+  }
+  private async authorizeTrashRead() {
+    await this.readPermission();
+    await this.locationPermission("vehicle.delete");
+    await this.locationPermission("trash.read");
+  }
+  private deletedVehicles() {
+    return getVerifiedRepository(this.manager, VehicleEntity)
+      .createQueryBuilder("vehicle")
+      .addSelect(
+        `to_char(vehicle.deleted_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+        "deletedAtUtc",
+      )
+      .where("vehicle.deletedAt IS NOT NULL");
+  }
+  async listDeleted(limit: number, offset: number) {
+    await this.authorizeTrashRead();
+    const { entities, raw } = await this.deletedVehicles()
+      .orderBy("vehicle.deletedAt", "DESC")
+      .addOrderBy("vehicle.id", "DESC")
+      .take(limit)
+      .skip(offset)
+      .getRawAndEntities<{ deletedAtUtc: string }>();
+    return entities.map((vehicle, index) => ({
+      ...publicVehicle(vehicle),
+      deletedAt: raw[index].deletedAtUtc,
+      deletedBy: vehicle.deletedBy,
+    }));
+  }
+  async deletedDetail(id: string) {
+    await this.authorizeTrashRead();
+    const {
+      entities: [vehicle],
+      raw: [metadata],
+    } = await this.deletedVehicles()
+      .andWhere("vehicle.id = :id", { id })
+      .getRawAndEntities<{ deletedAtUtc: string }>();
+    if (!vehicle) throw new VehicleFailure("not_found", "Vehicle not found");
     return {
       ...publicVehicle(vehicle),
+      deletedAt: metadata.deletedAtUtc,
+      deletedBy: vehicle.deletedBy,
       delivered: await this.isDelivered(id),
-      associations: links.entities.map((link, index) => ({
-        id: link.id,
-        customerId: link.customerId,
-        validFrom: links.raw[index].valid_from_utc,
-        validTo: links.raw[index].valid_to_utc,
-      })),
+      associations: await this.associations(id),
     };
+  }
+  async delete(
+    id: string,
+    version: string,
+    verifySession: () => Promise<void>,
+  ) {
+    const context = await this.writePermission("vehicle.delete");
+    const vehicle = await this.locked(id, version);
+    const reference = { tenantId: vehicle.tenantId, vehicleId: id };
+    if (
+      (await getVerifiedRepository(this.manager, AppointmentEntity).existsBy({
+        ...reference,
+        status: "scheduled",
+        deletedAt: IsNull(),
+      })) ||
+      (await getVerifiedRepository(this.manager, ServiceVisitEntity).existsBy({
+        ...reference,
+        status: "open",
+      }))
+    )
+      throw new VehicleFailure(
+        "conflict",
+        "Vehicle has active service references",
+      );
+    await verifySession();
+    return this.saveDeletion(vehicle, context, true);
+  }
+  async restore(
+    id: string,
+    version: string,
+    verifySession: () => Promise<void>,
+  ) {
+    const context = await this.writePermission("vehicle.delete");
+    await this.locationPermission("trash.read");
+    await this.locationPermission("trash.restore");
+    const vehicle = await this.vehicles().findOne({
+      where: { id },
+      lock: { mode: "pessimistic_write" },
+    });
+    if (!vehicle) throw new VehicleFailure("not_found", "Vehicle not found");
+    if (
+      !vehicle.deletedAt ||
+      vehicle.version !== version ||
+      (await this.isDelivered(id))
+    )
+      throw new VehicleFailure(
+        "conflict",
+        "Vehicle is not eligible for restoration",
+      );
+    const current = await this.links().findOneBy({
+      vehicleId: id,
+      validTo: IsNull(),
+    });
+    const hasCustomer =
+      current &&
+      (await getVerifiedRepository(this.manager, CustomerEntity).existsBy({
+        id: current.customerId,
+        deletedAt: IsNull(),
+      }));
+    if ((vehicle.status === "active" || current) && !hasCustomer)
+      throw new VehicleFailure(
+        "conflict",
+        "Vehicle requires a current customer",
+      );
+    await verifySession();
+    // The existing partial unique index checks the normalized VIN when this row becomes visible again.
+    return this.saveDeletion(vehicle, context, false);
+  }
+  private async saveDeletion(
+    vehicle: VehicleEntity,
+    context: Awaited<ReturnType<typeof permissionWriteContext>>,
+    deleted: boolean,
+  ) {
+    vehicle.deletedAt = deleted ? context.eventTime : null;
+    vehicle.deletedBy = deleted ? context.actor : null;
+    vehicle.updatedAt = context.eventTime;
+    vehicle.updatedBy = context.actor;
+    vehicle.version = (BigInt(vehicle.version) + 1n).toString();
+    await this.vehicles().save(vehicle);
+    return { id: vehicle.id, version: vehicle.version };
   }
   async create(input: VehicleInput, customerId: string) {
     const value = normalizeVehicle(input);

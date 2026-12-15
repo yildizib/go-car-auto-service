@@ -9,6 +9,11 @@ export type TenantRole = {
   protectedAdmin: boolean;
   version: string;
 };
+export type TrashedTenantRole = TenantRole & {
+  deletedAt: string;
+  deletedBy: string;
+};
+export type RoleVersion = Pick<TenantRole, "id" | "version">;
 export type TenantLocation = {
   id: string;
   name: string;
@@ -25,6 +30,25 @@ export type TenantSettings = {
 
 /** Implementations must authorize each operation inside its scoped transaction. */
 export interface TenantAdministrationPort {
+  deleteRole(
+    s: AdministrationSelection,
+    id: string,
+    version: string,
+  ): Promise<RoleVersion>;
+  deletedRoles(
+    s: AdministrationSelection,
+    limit: number,
+    offset: number,
+  ): Promise<TrashedTenantRole[]>;
+  deletedRole(
+    s: AdministrationSelection,
+    id: string,
+  ): Promise<TrashedTenantRole>;
+  restoreRole(
+    s: AdministrationSelection,
+    id: string,
+    version: string,
+  ): Promise<RoleVersion>;
   effectivePermissions(
     selection: AdministrationSelection,
   ): Promise<PermissionKey[]>;

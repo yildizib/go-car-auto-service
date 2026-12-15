@@ -15,7 +15,7 @@ The current and previous deployed client minor versions must remain supported wi
 Future owning issues define and add OpenAPI operations for:
 
 - Visits, handovers, operations, checklists, parts, and media.
-- Timeline and trash.
+- Trash for the remaining eligible record types.
 
 Each such issue must define methods, routes, schemas, permission and location rules, validation and conflict responses, and tests alongside implementation. No operation is implied to exist by this inventory.
 
@@ -48,6 +48,7 @@ All `/api/v1/staff/administration` operations require an active staff bearer tok
 | `GET /roles/{id}/permissions` | List active granted keys for a role. | `role.manage` |
 | `POST /roles` | Create an active nonprotected role from its name. | `role.manage` |
 | `PATCH /roles/{id}` | Change name and active/inactive status. | `role.manage` |
+| `POST /roles/{id}/delete` | Soft-delete an unassigned nonprotected role with its current version. | `role.manage` |
 | `PUT /roles/{id}/permissions/{key}` | Change a grant using `granted` and the current role version. | `role.manage` |
 | `GET /locations` | List tenant locations, including inactive locations, by ascending ID. | `location.manage` |
 | `GET /locations/{id}` | Read location name, status and version. | `location.manage` |
@@ -57,6 +58,14 @@ All `/api/v1/staff/administration` operations require an active staff bearer tok
 | `PATCH /settings` | Change tenant name and default locale (`tr`, `en`, `es`). | `tenant.settings` |
 
 List responses wrap records or permission keys in `items`. All updates and grant changes use a decimal-string `version` precondition. Protected Admin role changes and stale versions return `409`. Regranting a revoked permission retains its original tuple identity. Locations are deactivated, never trashed; inactive locations cannot be selected for staff work. Tenant status is read-only in this flow. Successful changes are audited in the same transaction. Clients refresh effective permission keys and revalidate selected context after administration changes; each subsequent request still independently verifies access.
+
+### Role trash
+
+`POST /api/v1/staff/administration/roles/{id}/delete` accepts the current decimal-string `version` and returns `{id, version}`. The protected Tenant Admin role and roles with nonrevoked membership assignments are ineligible. Revoke assignments through tenant-user administration before deleting the role. Deletion preserves permission grants and assignment history and writes one `delete` audit event.
+
+`GET /api/v1/trash/roles` lists deleted nonprotected roles in the selected tenant. It requires a valid location selection, `role.manage` and `trash.read`. It uses the common `limit` and `offset` bounds and orders entries by deletion time and ID descending. `GET /api/v1/trash/roles/{id}` returns one such role. Entries include UTC `deletedAt` and deletion actor `deletedBy`. Roles have no record location.
+
+`POST /api/v1/trash/roles/{id}/restore` also requires `trash.restore` and the current decimal-string `version`. A conflicting nondeleted role name, nonrevoked assignment, protected role or stale/ineligible state returns `409`. Restore preserves role permission grants and revoked assignment history. It clears the deletion fields, records the current editor and one `restore` audit event, and returns `{id, version}`. Missing or foreign records return `404`. Responses use `Cache-Control: no-store`.
 
 ## Customer records
 
@@ -69,10 +78,19 @@ The `/api/v1/customers` routes require an active staff bearer token and selected
 | `GET /{id}` | Read a customer with nondeleted contacts ordered by ID. |
 | `POST /` | Create a person or organization; an organization requires a primary contact in the same transaction. |
 | `PATCH /{id}` | Update a customer with a decimal-string `version` precondition. |
+| `POST /{id}/delete` | Soft-delete an eligible customer using its current version. Requires `customer.read` and `customer.delete`. |
 | `POST /{id}/contacts` | Add a contact or assign a new primary contact. |
 | `PATCH /{id}/contacts/{contactId}` | Update a contact with its current decimal-string `version`. |
 
-Search matches names and phone numbers of customers and nondeleted contacts case-insensitively. National and tax IDs are accepted as optional write fields but excluded from list, suggestion and detail responses; omission on update preserves stored values. The person form requires first name, last name and phone; the organization form requires its name and exactly one nondeleted primary contact with name and phone. Existing primary-contact reassignment is atomic. Missing accessible records return `404`; malformed data returns `400`; stale versions and incompatible primary-contact changes return `409`. IDs and versions remain decimal strings. General trash and restore are tracked separately.
+Search matches names and phone numbers of customers and nondeleted contacts case-insensitively. National and tax IDs are accepted as optional write fields but excluded from list, suggestion and detail responses; omission on update preserves stored values. The person form requires first name, last name and phone; the organization form requires its name and exactly one nondeleted primary contact with name and phone. Existing primary-contact reassignment is atomic. Missing accessible records return `404`; malformed data returns `400`; stale versions and incompatible primary-contact changes return `409`. IDs and versions remain decimal strings.
+
+### Customer trash
+
+Deleting a customer requires a body containing the current decimal-string `version`. A current association to a nondeleted vehicle, a nondeleted scheduled appointment or an open visit anywhere in the tenant blocks deletion with `409`. Deletion retains contacts, ended associations and visit/appointment history. It hides the customer from ordinary operations and returns `{id, version}`.
+
+`GET /api/v1/trash/customers` returns `{items}` of deleted customers within the selected tenant, ordered by deletion time and ID descending, using the common `limit` and `offset` bounds. `GET /api/v1/trash/customers/{id}` returns one deleted customer with its nondeleted contacts. Entries include UTC `deletedAt` and the deletion actor `deletedBy`; neither endpoint exposes national or tax IDs. Both require a valid location selection and `customer.read`, `customer.delete` and `trash.read`. Customers have no record location.
+
+`POST /api/v1/trash/customers/{id}/restore` also requires `trash.restore` and the current decimal-string `version`. An organization must still have a nondeleted primary contact. Restoration clears the deletion pair, sets the last editor pair, returns `{id, version}` and emits one audit event. Stale versions or an ineligible state return `409`; missing and foreign customer IDs return `404`. Responses use `Cache-Control: no-store`.
 
 ## Vehicles and primary-customer associations
 
@@ -96,6 +114,14 @@ Submit also requires a nonblank `reason` of at most 5,000 code points after trim
 
 The vehicle mutation transaction locks the vehicle row before checking delivered history. GE-208/209 delivery must acquire the same vehicle lock before locking the visit or inserting pickup, hold it through commit and recheck visit and vehicle/customer invariants after waiting. That future workflow must verify pickup-versus-edit concurrency before it is delivered.
 
+### Vehicle trash
+
+`POST /api/v1/vehicles/{id}/delete` requires `vehicle.read`, `vehicle.delete`, a valid location selection and a body containing the current decimal-string `version`. Deletion returns `409` for a delivered vehicle, a vehicle on an open visit or a vehicle on a nondeleted scheduled appointment anywhere in the tenant. It preserves customer associations and historical references, writes a `delete` audit event and returns `{id, version}`.
+
+`GET /api/v1/trash/vehicles` lists deleted vehicles for the selected tenant in `{items}`, ordered by deletion time then ID descending. It uses the common `limit` and `offset` bounds. `GET /api/v1/trash/vehicles/{id}` also returns delivery state and effective-dated customer associations. The reads expose UTC `deletedAt` and deletion actor `deletedBy` and additionally require `trash.read`. Vehicles have no record location.
+
+`POST /api/v1/trash/vehicles/{id}/restore` also requires `trash.restore` and the current decimal-string `version`. A delivered vehicle is ineligible. An active vehicle requires a current association to a nondeleted customer; a retained current association must still point to a nondeleted customer even for an inactive vehicle. A nondeleted vehicle with the same normalized VIN in that tenant blocks restoration. A stale version, ineligible state or VIN conflict returns `409` and leaves the row deleted. Successful restore returns `{id, version}` and writes one `restore` audit event. Unavailable or foreign records return `404`; all trash responses use `Cache-Control: no-store`.
+
 ## Appointments
 
 The `/api/v1/appointments` routes require a staff bearer token and active tenant/location selection in `X-Tenant-Id` and `X-Location-Id`. Reads are restricted by tenant/location access; writes target the selected location. Responses use `Cache-Control: no-store`.
@@ -107,8 +133,17 @@ The `/api/v1/appointments` routes require a staff bearer token and active tenant
 | `POST /` | Create a scheduled appointment at the selected location. | `appointment.create` |
 | `PATCH /{id}` | Update a scheduled appointment with its current version. | `appointment.update` |
 | `POST /{id}/cancel` | Cancel a scheduled appointment with its current version. | `appointment.cancel` |
+| `POST /{id}/delete` | Soft-delete an unconverted scheduled appointment at the selected location with its current version. | `appointment.read` and `appointment.delete` |
 
-Creation and edit wrap fields in `appointment`: `contactName`, `contactPhone`, `reason`, `scheduledAt` and optional `plateHint`, `customerId`, `vehicleId`. Edit and cancel accept a decimal-string `version`. The client submits offset-bearing date/time with seconds; stored and returned instants preserve UTC microseconds. Date filters use the same scalar contract. Creation and update metadata are server-generated. Optional linked records must be accessible and nondeleted. Canceled or converted records cannot be edited or canceled again; stale versions and incompatible state return `409`. Unavailable records return `404`, including rows hidden by location policy; permission or selection denial returns `403`. Ordinary editing is restricted to the selected location. Appointment conversion uses the intake operation below; trash and restoration belong to GE-305.
+Creation and edit wrap fields in `appointment`: `contactName`, `contactPhone`, `reason`, `scheduledAt` and optional `plateHint`, `customerId`, `vehicleId`. Edit, cancel and delete accept a decimal-string `version`. The client submits offset-bearing date/time with seconds; stored and returned instants preserve UTC microseconds. Date filters use the same scalar contract. Creation and update metadata are server-generated. Optional linked records must be accessible and nondeleted. Canceled or converted records cannot be edited, canceled again or deleted; stale versions and incompatible state return `409`. Unavailable records return `404`, including rows hidden by location policy; permission or selection denial returns `403`. Ordinary editing is restricted to the selected location. Appointment conversion uses the intake operation below.
+
+### Appointment trash
+
+Deleting an erroneous appointment returns `{id, version}` and writes a `delete` audit event. The row stays `scheduled` but is hidden from ordinary reads and intake while deleted.
+
+`GET /api/v1/trash/appointments` returns `{items}` of deleted appointments at the selected tenant and location, ordered by deletion time then ID descending. It accepts the common `limit` and `offset` bounds. `GET /api/v1/trash/appointments/{id}` returns one deleted appointment. Both require `appointment.read`, `appointment.delete` and `trash.read`. Entries include UTC `deletedAt` and deletion actor `deletedBy` in addition to the appointment fields.
+
+`POST /api/v1/trash/appointments/{id}/restore` also requires `trash.restore` and the current decimal-string `version`. Restoration requires a still-deleted, unconverted scheduled appointment with available linked customer and vehicle records, if any. A stale version, ineligible state or unavailable reference returns `409` and leaves the row deleted. Success clears deletion metadata, returns `{id, version}` and writes one `restore` audit event without changing the schedule, location or links. Missing, foreign and out-of-location trash records return `404`. Trash responses use `Cache-Control: no-store`.
 
 ## Appointment arrival and direct intake
 
@@ -190,11 +225,25 @@ Close and cancel require `visit.read` in addition to their action permission, th
 
 Invalid input returns `400`, missing authentication `401`, permission or selected-location denial `403`, unavailable or cross-tenant IDs `404`, and stale versions or non-open visits `409`. Clients must reload after conflicts or uncertain mutation outcomes before deciding whether to submit again. Transfer and reasoned historical amendments belong to separate issues.
 
+### Operation trash
+
+`POST /api/v1/visits/{visitId}/operations/{operationId}/void` requires `visit.read` and `operation.void_open`, an open visit at the selected location, and a current decimal-string `version`. It soft-deletes the operation, returns `{id, version}`, and records a `delete` audit event. Checklist snapshots, parts and media links retain their existing state and are hidden from ordinary operation access while the operation is voided.
+
+`GET /api/v1/trash/operations` and `GET /api/v1/trash/operations/{id}` also require `trash.read`. The list returns `{items}` for voided operations in the selected tenant and location, ordered by deletion time and ID descending with the common `limit` and `offset` bounds. Entries include the operation fields, `locationId`, `deletedAt` (UTC) and `deletedBy` (actor ID).
+
+`POST /api/v1/trash/operations/{id}/restore` also requires `trash.restore` and accepts the current decimal-string `version`. It rechecks the open visit and the operation's deleted state under lock. Free work must still have a note or an active image. Success clears the deletion pair, sets the last editor pair, returns `{id, version}`, and records a `restore` audit event. Stale versions, non-open visits and ineligible operations return `409`; missing or out-of-scope trash records return `404`. Responses use `Cache-Control: no-store`.
+
 ### Operation parts
 
 Under `/api/v1/visits/{visitId}/operations/{operationId}`, `GET /parts` returns `{items}` in ascending ID order and accepts the common `limit` and `offset` bounds. This read requires `visit.read` and excludes voided parts. `POST /parts` adds a part and `PATCH /parts/{partId}` edits it. Both require `operation.update_open`; edits include the current decimal-string part `version`. Inputs are `name`, optional nullable `code` and `quantity`. Text is trimmed and limited to 120 Unicode code points; `name` cannot be blank. Quantity is a positive decimal string with up to 18 integer and 6 fractional digits, without exponent notation. These records have no inventory, pricing or invoicing effect.
 
 `POST /parts/{partId}/void` accepts the current `version` and requires `operation.void_open`. It returns the part `id` and new `version`; the soft deletion is audited with the actual actor and server time. Every mutation requires `visit.read` and an open visit at the active location. Invalid input returns `400`, unauthenticated requests `401`, permission or wrong-location denial `403`, unavailable or foreign records `404`, and stale or non-open writes `409`. Create and edit responses include `id`, `operationId`, `name`, `code`, `quantity`, `version`, and server actor and UTC timestamps for creation and the latest edit.
+
+### Operation-part trash
+
+`GET /api/v1/trash/operation-parts` returns `{items}` with only voided parts at the active tenant and selected location, ordered by deletion time and then ID descending. It uses the common `limit` and `offset` bounds. `GET /api/v1/trash/operation-parts/{partId}` returns one such part. Each entry includes the ordinary part fields plus `visitId`, `locationId`, `deletedAt` (UTC), and `deletedBy` (actor ID). Both calls require `visit.read`, `operation.void_open`, and `trash.read`.
+
+`POST /api/v1/trash/operation-parts/{partId}/restore` also requires `trash.restore`. It accepts the current decimal-string `version`, rechecks the open visit and active parent operation in the write transaction, and returns the active part with the new version. Restoration clears the deletion pair, sets the last editor pair, and emits one immutable `restore` event. Invalid input is `400`, missing authentication is `401`, missing permission is `403`, and records outside the active tenant/location are `404`. A stale version, already restored part, or no longer eligible parent returns `409` and leaves the record unchanged. All trash responses use `Cache-Control: no-store`.
 
 ## Operation media
 
@@ -208,6 +257,14 @@ Paths below extend `/api/v1/visits/{visitId}/media`. Reads require `visit.read` 
 | `GET /operations/{operationId}/{linkId}/content` | Retrieve verified private bytes; accepts `download=true`. |
 | `POST /operations/{operationId}/link` | Under `media.add`, link an existing active image via `{sourceLinkId}` from the same visit. Returns `{id, version}`; repeats reuse the existing active link. |
 | `POST /operations/{operationId}/{linkId}/void` | Under `media.void_open`, soft-delete the link using `{version}`, returning `{id, version}`. Other links to the same asset still work. |
+
+### Operation media link trash
+
+`GET /api/v1/trash/media-links` returns `{items}` for voided operation media links in the selected tenant and location, sorted by deletion time and ID descending. It accepts the common `limit` and `offset` bounds. `GET /api/v1/trash/media-links/{id}` returns one such link. Entries contain `id`, `version`, `visitId`, `locationId`, `operationId`, `assetId`, `deletedAt` (UTC) and `deletedBy` (actor ID). These routes require `visit.read`, `media.void_open` and `trash.read`. They do not expose media bytes or storage keys. Intake links are outside this flow.
+
+`POST /api/v1/trash/media-links/{id}/restore` also requires `trash.restore` and the current decimal-string `version`. It rechecks the open visit, active parent operation and image asset, and whether another active link already connects that image to the operation. On success it restores the same link, updates the editor and version, and records one `restore` audit event without rewriting the file. It returns `{id, version}`. Stale versions, already restored links and failed eligibility checks return `409` without changing the link; unavailable or out-of-scope links return `404`. All three endpoints send `Cache-Control: private, no-store`.
+
+### Operation media uploads
 
 Raw uploads require a lowercase UUID `Idempotency-Key` scoped to the visit. A first upload returns `201`, an identical replay `200`. Reusing a key with different bytes or target, a voided link, or a photo-only title that no longer matches returns `409`. The photo-only response includes the created `operationId`. The private file and the database transaction follow the same validation and reconciliation rules as intake media. Validate the note-or-image rule while holding the visit write lock: note removal and the last-image void cannot both commit. A stale link version, invalidated upload replay, last-image void on a free operation without a note, or a non-open visit returns `409`. A link on a different visit or tenant returns `404`.
 
@@ -244,7 +301,13 @@ The `/api/v1/templates` routes require a staff bearer token, `X-Tenant-Id` and `
 | `POST /revisions/{id}/publish` | Publish the current draft version; freeze the revision and its items. |
 | `POST /revisions/{id}/delete` | Soft-delete an eligible draft using its current version. |
 
-List responses contain `items` and accept the common `limit` and `offset` bounds. Draft input contains `title` and ordered `items` with nonblank `tr`, `en`, and `es` labels, and an optional nonnegative integer `suggestAtKm`. Creation also accepts the template `code`. Mutation preconditions use a decimal-string `version` in the body. Stale versions, duplicate codes and invalid state transitions return conflicts. Mileage suggestions do not select a revision automatically; published revisions and existing operation copies remain unchanged. General trash restoration and applying the selected revision to a service operation are later tasks.
+List responses contain `items` and accept the common `limit` and `offset` bounds. Draft input contains `title` and ordered `items` with nonblank `tr`, `en`, and `es` labels, and an optional nonnegative integer `suggestAtKm`. Creation also accepts the template `code`. Mutation preconditions use a decimal-string `version` in the body. Stale versions, duplicate codes and invalid state transitions return conflicts. Mileage suggestions do not select a revision automatically; published revisions and existing operation copies remain unchanged.
+
+### Draft template revision trash
+
+`GET /api/v1/trash/template-revisions` returns `{items}` containing the selected tenant's deleted drafts, with `deletedAt` in UTC and `deletedBy` as the deletion actor ID. It uses the common `limit` and `offset` bounds and sorts by deletion time and ID descending. `GET /api/v1/trash/template-revisions/{id}` returns one deleted draft. Both require `template.manage` and `trash.read` with a valid staff selection. Drafts are tenant-wide and have no record location. Active and published revisions are excluded.
+
+`POST /api/v1/trash/template-revisions/{id}/restore` also requires `trash.restore` and a body containing the current decimal-string `version`. It restores only a deleted draft with a nondeleted parent template and no active revision occupying the same number. A stale version, ineligible state or occupied number returns `409`; an unavailable or foreign revision returns `404`. Success clears both deletion fields, sets the latest editor fields, increments the version and emits one `restore` audit event. The revision number and checklist items are preserved. All three routes send `Cache-Control: no-store`.
 
 ## Tenant audit inspection
 

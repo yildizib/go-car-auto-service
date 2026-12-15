@@ -42,6 +42,18 @@ function status(value: string): "active" | "inactive" {
 
 export class TenantAdministrationService {
   constructor(private readonly store: TenantAdministrationPort) {}
+  deleteRole(s: AdministrationSelection, roleId: string, version: string) {
+    return this.store.deleteRole(s, id(roleId), id(version));
+  }
+  deletedRoles(s: AdministrationSelection, limit: number, offset: number) {
+    return this.store.deletedRoles(s, limit, offset);
+  }
+  deletedRole(s: AdministrationSelection, roleId: string) {
+    return this.store.deletedRole(s, id(roleId));
+  }
+  restoreRole(s: AdministrationSelection, roleId: string, version: string) {
+    return this.store.restoreRole(s, id(roleId), id(version));
+  }
 
   roles(s: AdministrationSelection) {
     return this.store.roles(s);

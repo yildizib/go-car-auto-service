@@ -16,6 +16,18 @@ export class VehicleFailure extends Error {
 
 export class VehicleService {
   constructor(private readonly port: VehiclesPort) {}
+  delete(s: VehicleSelection, id: string, version: string) {
+    return this.port.delete(s, id, version);
+  }
+  listDeleted(s: VehicleSelection, limit: number, offset: number) {
+    return this.port.listDeleted(s, limit, offset);
+  }
+  deletedDetail(s: VehicleSelection, id: string) {
+    return this.port.deletedDetail(s, id);
+  }
+  restore(s: VehicleSelection, id: string, version: string) {
+    return this.port.restore(s, id, version);
+  }
   list(s: VehicleSelection, search: string, limit: number, offset: number) {
     return this.port.list(s, search, limit, offset);
   }

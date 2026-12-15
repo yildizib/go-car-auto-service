@@ -93,9 +93,43 @@ describe("operation application contract", () => {
       updateItem: jest.fn(),
       listParts: jest.fn(),
       changePart: jest.fn(),
+      listVoidedParts: jest.fn(),
+      voidedPart: jest.fn(),
+      restorePart: jest.fn(),
+      voidOperation: jest.fn(),
+      listVoidedOperations: jest.fn(),
+      voidedOperation: jest.fn(),
+      restoreOperation: jest.fn(),
     };
     const service = new OperationService(operations);
     const selection = {} as AppointmentSelection;
+    service.voidOperation(selection, "1", "2", "3");
+    service.listVoidedOperations(selection, 25, 0);
+    service.voidedOperation(selection, "2");
+    service.restoreOperation(selection, "2", "4");
+    expect(operations.voidOperation).toHaveBeenCalledWith(
+      selection,
+      "1",
+      "2",
+      "3",
+    );
+    expect(operations.listVoidedOperations).toHaveBeenCalledWith(
+      selection,
+      25,
+      0,
+    );
+    expect(operations.voidedOperation).toHaveBeenCalledWith(selection, "2");
+    expect(operations.restoreOperation).toHaveBeenCalledWith(
+      selection,
+      "2",
+      "4",
+    );
+    service.listVoidedParts(selection, 25, 0);
+    service.voidedPart(selection, "8");
+    service.restorePart(selection, "8", "9");
+    expect(operations.listVoidedParts).toHaveBeenCalledWith(selection, 25, 0);
+    expect(operations.voidedPart).toHaveBeenCalledWith(selection, "8");
+    expect(operations.restorePart).toHaveBeenCalledWith(selection, "8", "9");
     service.list(selection, "1");
     service.detail(selection, "1", "2");
     service.create(selection, "1", "3", { note: " note " });

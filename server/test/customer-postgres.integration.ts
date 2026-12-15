@@ -259,6 +259,233 @@ describe("customer API on PostgreSQL", () => {
       .send({ version: "2", customer: person })
       .expect(403);
   });
+  it("scopes customer trash, preserves contacts and audits one successful concurrent restore", async () => {
+    const customers = "/api/v1/customers";
+    const trash = "/api/v1/trash/customers";
+    const local = (
+      method: "get" | "post" | "patch",
+      path: string,
+      token = tokenA,
+      location = f.a.location,
+    ) => api(method, path, token, f.a.id, location);
+    const grant = (key: string) =>
+      f.owner.query(
+        "INSERT INTO role_permission (tenant_id,role_id,permission_key,created_at,created_by) VALUES ($1,$2,$3,now(),$4)",
+        [f.a.id, f.a.customRole, key, f.system],
+      );
+    const { body: organization } = await local("post", customers)
+      .send({
+        customer: {
+          kind: "organization",
+          organizationName: "Restore company",
+          taxId: "private-tax",
+          status: "active",
+        },
+        primaryContact: { fullName: "Primary", phone: "555", isPrimary: true },
+      })
+      .expect(201);
+    const normal = `${customers}/${organization.id}`;
+    const remove = `${normal}/delete`;
+    const trashed = `${trash}/${organization.id}`;
+    const restore = `${trashed}/restore`;
+    const original = await local("get", normal).expect(200);
+    const contact = original.body.contacts[0];
+    const anonymous = request(app.getHttpServer());
+    await anonymous.get(trash).expect(401);
+    await anonymous.get(trashed).expect(401);
+    await anonymous.post(remove).send({ version: "1" }).expect(401);
+    await anonymous.post(restore).send({ version: "2" }).expect(401);
+    await local("get", trashed).expect(404);
+    await local("post", remove, readerToken).send({ version: "1" }).expect(403);
+    await grant("trash.read");
+    await local("get", trash, readerToken).expect(403);
+    await grant("customer.delete");
+    await local("post", remove).send({ version: 1 }).expect(400);
+    await local("post", remove).send({ version: "2" }).expect(409);
+    await api("post", remove, tokenB, f.b.id, f.b.location)
+      .send({ version: "1" })
+      .expect(404);
+    const deleted = await local("post", remove, readerToken)
+      .send({ version: "1" })
+      .expect(200, { id: organization.id, version: "2" });
+    await local("get", normal).expect(404);
+    await local("patch", `${normal}/contacts/${contact.id}`)
+      .send({
+        version: contact.version,
+        contact: { fullName: "Changed", phone: "555", isPrimary: true },
+      })
+      .expect(404);
+    const entry = await local("get", trashed, tokenA, f.a.otherLocation).expect(
+      200,
+    );
+    expect(entry.body).toMatchObject({
+      id: organization.id,
+      version: "2",
+      deletedBy: f.a.readerActor,
+      deletedAt: expect.stringMatching(/Z$/),
+      contacts: original.body.contacts,
+    });
+    expect(entry.body).not.toHaveProperty("taxId");
+    expect(entry.body).not.toHaveProperty("nationalId");
+    const page = await local("get", `${trash}?limit=1`, readerToken).expect(
+      200,
+    );
+    expect(page.body.items).toEqual([{ ...entry.body, contacts: undefined }]);
+    await local("get", `${trash}?offset=1`).expect(200, { items: [] });
+    await local("get", `${trash}?limit=0`).expect(400);
+    await local("get", `${trash}/01`).expect(400);
+    await local("get", trash, readerToken, f.a.otherLocation).expect(403);
+    await api("get", trash, tokenB, f.b.id, f.b.location).expect(200, {
+      items: [],
+    });
+    await api("get", trashed, tokenB, f.b.id, f.b.location).expect(404);
+    await api("post", restore, tokenB, f.b.id, f.b.location)
+      .send({ version: "2" })
+      .expect(404);
+    await local("post", restore, readerToken)
+      .send({ version: "2" })
+      .expect(403);
+    await grant("trash.restore");
+    await local("post", restore, readerToken)
+      .send({ version: "1" })
+      .expect(409);
+    await local("post", restore, readerToken).send({ version: 2 }).expect(400);
+    const setPrimary = (primary: boolean) =>
+      f.owner.query(
+        "UPDATE customer_contact SET is_primary=$1,updated_at=now(),updated_by=$2 WHERE id=$3",
+        [primary, f.system, contact.id],
+      );
+    await setPrimary(false);
+    const invalid = await local("post", restore, readerToken)
+      .send({ version: "2" })
+      .expect(409);
+    expect(invalid.body.message).toBe(
+      "Organization requires a primary contact",
+    );
+    await local("get", normal).expect(404);
+    await setPrimary(true);
+
+    const race = await Promise.all(
+      [1, 2].map(() =>
+        local("post", restore, readerToken).send({ version: "2" }),
+      ),
+    );
+    expect(race.map(({ status }) => status).sort()).toEqual([200, 409]);
+    const restored = race.find(({ status }) => status === 200)!;
+    expect(restored.body).toEqual({ id: organization.id, version: "3" });
+    await local("get", trashed).expect(404);
+    const current = await local("get", normal).expect(200);
+    expect(current.body).toEqual({ ...original.body, version: "3" });
+    const events = await f.owner.query(
+      `SELECT action, created_by, request_id, before_data, after_data FROM audit_event
+       WHERE tenant_id=$1 AND subject_type='customer' AND subject_id=$2 AND action IN ('delete','restore') ORDER BY id`,
+      [f.a.id, organization.id],
+    );
+    expect(events).toHaveLength(2);
+    expect(events[0]).toMatchObject({
+      action: "delete",
+      created_by: f.a.readerActor,
+      request_id: deleted.headers["x-request-id"],
+      before_data: { deleted_at: null },
+      after_data: { deleted_at: expect.any(String) },
+    });
+    expect(events[1]).toMatchObject({
+      action: "restore",
+      created_by: f.a.readerActor,
+      request_id: restored.headers["x-request-id"],
+      before_data: { deleted_at: expect.any(String) },
+      after_data: { deleted_at: null, deleted_by: null },
+    });
+    const { body: spec } = await anonymous
+      .get("/api/v1/openapi.json")
+      .expect(200);
+    expect(
+      spec.paths[`${customers}/{id}/delete`].post.responses["200"],
+    ).toBeDefined();
+    expect(spec.paths[trash].get.responses["200"].content).toBeDefined();
+    expect(spec.paths[`${trash}/{id}`].get.responses["404"]).toBeDefined();
+    expect(
+      spec.paths[`${trash}/{id}/restore`].post.responses["409"],
+    ).toBeDefined();
+  });
+
+  it("blocks customer deletion for active references across locations and preserves history", async () => {
+    const local = (method: "get" | "post", path: string) =>
+      api(method, path, tokenA, f.a.id, f.a.location);
+    const { body: customer } = await local("post", "/api/v1/customers")
+      .send({ customer: person })
+      .expect(201);
+    const id = customer.id;
+    const remove = () =>
+      local("post", `/api/v1/customers/${id}/delete`).send({ version: "1" });
+    const { owner } = f;
+    const [appointment] = await owner.query(
+      `INSERT INTO appointment (tenant_id,location_id,customer_id,contact_name,contact_phone,scheduled_at,reason,status,created_at,created_by)
+       VALUES ($1,$2,$3,'Test','555',now(),'Test','scheduled',now(),$4) RETURNING id`,
+      [f.a.id, f.a.otherLocation, id, f.a.actor],
+    );
+    await remove().expect(409);
+    await owner.query(
+      "UPDATE appointment SET status='canceled',updated_at=now(),updated_by=$1 WHERE id=$2",
+      [f.a.actor, appointment.id],
+    );
+    const [vehicle] = await owner.query(
+      `INSERT INTO vehicle (tenant_id,plate,normalized_plate,status,created_at,created_by)
+       VALUES ($1,'TRASH-C','TRASH-C','inactive',now(),$2) RETURNING id`,
+      [f.a.id, f.a.actor],
+    );
+    const [link] = await owner.query(
+      `INSERT INTO vehicle_customer (tenant_id,vehicle_id,customer_id,valid_from,created_at,created_by)
+       VALUES ($1,$2,$3,now()-interval '1 day',now(),$4) RETURNING id`,
+      [f.a.id, vehicle.id, id, f.a.actor],
+    );
+    await remove().expect(409);
+    await owner.startTransaction();
+    let visit: { id: string };
+    try {
+      [visit] = await owner.query(
+        `INSERT INTO service_visit (tenant_id,location_id,customer_id,vehicle_id,customer_name_snapshot,plate_snapshot,odometer_km,complaint,status,created_at,created_by)
+         VALUES ($1,$2,$3,$4,'Ada Lovelace','TRASH-C',1,'Test','open',now(),$5) RETURNING id`,
+        [f.a.id, f.a.otherLocation, id, vehicle.id, f.a.actor],
+      );
+      await owner.query(
+        `INSERT INTO visit_handover (tenant_id,visit_id,kind,person_name,person_phone,staff_user_id,created_at,created_by)
+         SELECT $1,$2,'dropoff','Test','555',app_user_id,now(),id FROM actor WHERE id=$3`,
+        [f.a.id, visit.id, f.a.actor],
+      );
+      await owner.commitTransaction();
+    } catch (error) {
+      await owner.rollbackTransaction();
+      throw error;
+    }
+    await owner.query(
+      "UPDATE vehicle_customer SET valid_to=now(),updated_at=now(),updated_by=$1 WHERE id=$2",
+      [f.a.actor, link.id],
+    );
+    await remove().expect(409);
+    await owner.query(
+      "UPDATE service_visit SET status='canceled',cancellation_reason='Test',updated_at=now(),updated_by=$1 WHERE id=$2",
+      [f.a.actor, visit.id],
+    );
+    await remove().expect(200, { id, version: "2" });
+    const [history] = await owner.query(
+      "SELECT customer_id, customer_name_snapshot, status FROM service_visit WHERE id=$1",
+      [visit.id],
+    );
+    expect(history).toEqual({
+      customer_id: id,
+      customer_name_snapshot: "Ada Lovelace",
+      status: "canceled",
+    });
+    const [association] = await owner.query(
+      "SELECT customer_id, valid_to FROM vehicle_customer WHERE id=$1",
+      [link.id],
+    );
+    expect(association).toEqual({
+      customer_id: id,
+      valid_to: expect.any(Date),
+    });
+  });
   it("keeps duplicate organizations separate and swaps primary contacts atomically", async () => {
     const body = {
       customer: {

@@ -29,6 +29,16 @@ export type VisitMediaSelection = {
   location: string;
   request: string;
 };
+export type DeletedMediaLink = {
+  id: string;
+  version: string;
+  visitId: string;
+  locationId: string;
+  operationId: string;
+  assetId: string;
+  deletedAt: string;
+  deletedBy: string;
+};
 
 export class VisitMediaAccessError extends Error {
   constructor(
@@ -74,6 +84,20 @@ export abstract class VisitMediaAccess {
     visitId: string,
     operationId: string,
     linkId: string,
+    version: string,
+  ): Promise<{ id: string; version: string }>;
+  abstract listDeletedLinks(
+    selection: VisitMediaSelection,
+    limit: number,
+    offset: number,
+  ): Promise<{ items: DeletedMediaLink[] }>;
+  abstract deletedLink(
+    selection: VisitMediaSelection,
+    id: string,
+  ): Promise<DeletedMediaLink>;
+  abstract restoreLink(
+    selection: VisitMediaSelection,
+    id: string,
     version: string,
   ): Promise<{ id: string; version: string }>;
 }
