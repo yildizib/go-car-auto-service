@@ -231,7 +231,7 @@ Dependencies govern readiness even when a table places tasks in the same wave. A
 
 ### GE-209 — Deliver linked visits across locations
 
-**Priority:** P1. **Phase:** B. **Mandatory:** V1. **Status:** Planned. **Issue:** [#34](https://github.com/yildizib/go-car-auto-service/issues/34). **Dependencies:** GE-208. **Flows:** F5, F6, F10, F11. **Details:** [plan](features/ge-209/plan.md), [tasks](features/ge-209/tasks.md), [delivery](features/ge-209/teslim-kaydi.md).
+**Priority:** P1. **Phase:** B. **Mandatory:** V1. **Status:** In progress. **Issue:** [#34](https://github.com/yildizib/go-car-auto-service/issues/34). **Dependencies:** GE-208. **Flows:** F5, F6, F10, F11. **Details:** [plan](features/ge-209/plan.md), [tasks](features/ge-209/tasks.md), [delivery](features/ge-209/teslim-kaydi.md).
 
 ### GE-210 — Deliver customer, vehicle, and service history
 

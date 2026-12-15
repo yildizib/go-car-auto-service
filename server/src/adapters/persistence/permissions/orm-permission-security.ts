@@ -48,3 +48,16 @@ export async function setPermissionAction(
   assertVerifiedManager(manager);
   await manager.query("SELECT set_config('app.action',$1,true)", [action]);
 }
+
+export async function setVisitTransferDestination(
+  manager: EntityManager,
+  locationId: string,
+): Promise<void> {
+  assertVerifiedManager(manager);
+  const rows = await manager.query(
+    "SELECT set_config('app.location_id', $1::bigint::text, true) WHERE current_setting('app.action', true) = 'visit.transfer' AND tenant_has_permission('visit.create', $1::bigint)",
+    [locationId],
+  );
+  if (rows.length !== 1)
+    throw new Error("Authorized transfer context required");
+}

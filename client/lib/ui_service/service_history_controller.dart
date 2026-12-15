@@ -139,6 +139,29 @@ class ServiceHistoryController extends ChangeNotifier {
     });
   }
 
+  Future<void> openLinked(String id) {
+    final current = detail;
+    if (current == null || loading || !contextCurrent) return Future.value();
+    final predecessor = current.previousVisitId == id;
+    if (!predecessor && !current.nextVisitIds.contains(id)) {
+      return Future.value();
+    }
+    return _run((tenant, location, generation) async {
+      final result = await _visits.detail(tenant, location, id);
+      final reciprocal = predecessor
+          ? result.nextVisitIds.contains(current.id)
+          : result.previousVisitId == current.id;
+      if (result.id != id ||
+          result.locationId == current.locationId ||
+          result.customerId != current.customerId ||
+          result.vehicleId != current.vehicleId ||
+          !reciprocal) {
+        throw const FormatException('Mismatched linked history visit');
+      }
+      if (_current(generation)) detail = result;
+    });
+  }
+
   void backToList() {
     _generation++;
     opened = null;

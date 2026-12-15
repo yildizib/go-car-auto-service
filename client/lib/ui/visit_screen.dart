@@ -6,6 +6,7 @@ import 'shell.dart';
 import 'visit_copy.dart';
 import 'visit_media_widget.dart';
 import 'visit_timeline_widget.dart';
+import 'visit_transfer_form.dart';
 import 'audit_copy.dart';
 import 'maintenance_panel.dart';
 
@@ -109,6 +110,9 @@ class _VisitScreenState extends State<VisitScreen> {
       clearLifecycle();
       if (page == 'lifecycle') page = 'detail';
     }
+    if (page == 'transfer' && !canTransfer(widget.controller.selected)) {
+      page = 'detail';
+    }
     if (!allows('visit.read') || !allows('visit.update_open')) {
       complaint.clear();
       odometer.clear();
@@ -148,6 +152,30 @@ class _VisitScreenState extends State<VisitScreen> {
   bool canFinalize(VisitLifecycle action) =>
       allows('visit.read') &&
       widget.administration?.allows('visit.${action.name}') == true;
+
+  bool canTransfer(Visit? visit) =>
+      visit != null &&
+      visit.status == 'open' &&
+      visit.locationId == widget.controller.activeLocationId &&
+      canFinalize(VisitLifecycle.close) &&
+      widget.administration?.allows('visit.create') == true &&
+      widget.controller.locations
+          .any((location) => location.id != visit.locationId);
+
+  Future<bool> submitTransfer(
+      Visit visit, String destination, Map<String, Object?> fields) async {
+    if (!canTransfer(visit)) return false;
+    final ok = await widget.controller.transfer(visit, destination, fields);
+    if (!mounted || page != 'transfer') return ok;
+    if (ok || !identical(widget.controller.selected, visit)) {
+      setState(() => page = 'detail');
+    }
+    if (ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(label(VisitCopy.transferComplete))));
+    }
+    return ok;
+  }
 
   void clearLifecycle() {
     lifecycle = null;
@@ -366,8 +394,11 @@ class _VisitScreenState extends State<VisitScreen> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('${value.customerName} · ${value.plate}',
           style: Theme.of(context).textTheme.headlineSmall),
-      row(VisitCopy.location,
-          widget.controller.locationLabel(value.locationId)),
+      row(
+          VisitCopy.location,
+          value.locationName == null
+              ? widget.controller.locationLabel(value.locationId)
+              : '${value.locationName} (#${value.locationId})'),
       row(VisitCopy.customer, '${value.customerName} (#${value.customerId})'),
       row(VisitCopy.vehicle, '${value.plate} (#${value.vehicleId})'),
       row(VisitCopy.status, statusLabel(value.status)),
@@ -383,7 +414,16 @@ class _VisitScreenState extends State<VisitScreen> {
               ? null
               : DateTime.parse(value.updatedAt!).toLocal()),
       row(VisitCopy.appointment, value.appointmentId),
-      row(VisitCopy.previousVisit, value.previousVisitId),
+      if (value.previousVisitId case final previousId?)
+        TextButton(
+          onPressed: widget.controller.busy ? null : () => open(previousId),
+          child: Text('${label(VisitCopy.previousVisit)}: #$previousId'),
+        ),
+      for (final nextId in value.nextVisitIds)
+        TextButton(
+          onPressed: widget.controller.busy ? null : () => open(nextId),
+          child: Text('${label(VisitCopy.nextVisit)}: #$nextId'),
+        ),
       row(VisitCopy.complaint, value.complaint),
       row(VisitCopy.odometer, value.odometerKm),
       row(VisitCopy.reason, value.odometerUnavailableReason),
@@ -463,6 +503,13 @@ class _VisitScreenState extends State<VisitScreen> {
                     ? null
                     : () => startLifecycle(value, action),
                 child: Text(label(copy))),
+      if (canTransfer(value))
+        TextButton(
+          onPressed: widget.controller.busy
+              ? null
+              : () => setState(() => page = 'transfer'),
+          child: Text(label(VisitCopy.transferVisit)),
+        ),
       TextButton(
           onPressed: widget.controller.busy ? null : back,
           child: Text(label(VisitCopy.back))),
@@ -612,6 +659,17 @@ class _VisitScreenState extends State<VisitScreen> {
                                 form()
                               else if (page == 'lifecycle')
                                 lifecycleForm()
+                              else if (c.selected case final visit?
+                                  when page == 'transfer')
+                                VisitTransferForm(
+                                  key: ValueKey(visit.id),
+                                  controller: c,
+                                  visit: visit,
+                                  onSubmit: (destination, fields) =>
+                                      submitTransfer(
+                                          visit, destination, fields),
+                                  onBack: () => setState(() => page = 'detail'),
+                                )
                               else
                                 detail(),
                             ]))));

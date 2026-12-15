@@ -104,10 +104,10 @@ class _ServiceHistoryScreenState extends State<ServiceHistoryScreen> {
         _ => VisitCopy.canceled,
       });
 
-  String reference(HistoryReference value) {
+  String reference(HistoryReference value, {Visit? visit}) {
     final deleted = text('deleted', 'silinmiş', 'eliminado');
-    return '${value.customerName}${value.customerDeleted ? ' ($deleted)' : ''}'
-        ' · ${value.plate}${value.vehicleDeleted ? ' ($deleted)' : ''}';
+    return '${visit?.customerName ?? value.customerName}${value.customerDeleted ? ' ($deleted)' : ''}'
+        ' · ${visit?.plate ?? value.plate}${value.vehicleDeleted ? ' ($deleted)' : ''}';
   }
 
   Widget filters(HistorySection section) => Column(children: [
@@ -152,11 +152,22 @@ class _ServiceHistoryScreenState extends State<ServiceHistoryScreen> {
 
   Widget detail(HistoryVisit row, Visit visit) {
     Widget line(VisitCopy key, String value) => Text('${copy(key)}: $value');
+    Widget link(VisitCopy key, String id) => TextButton(
+          onPressed:
+              controller.loading ? null : () => controller.openLinked(id),
+          child: Text('${copy(key)}: #$id'),
+        );
+    final locationName = visit.locationName ??
+        (visit.locationId == row.visit.locationId ? row.locationName : null);
     final maintenance = widget.createMaintenance;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(reference(row.reference),
+      Text(reference(row.reference, visit: visit),
           style: Theme.of(context).textTheme.headlineSmall),
-      line(VisitCopy.location, '${row.locationName} (#${visit.locationId})'),
+      line(
+          VisitCopy.location,
+          locationName == null
+              ? '#${visit.locationId}'
+              : '$locationName (#${visit.locationId})'),
       line(VisitCopy.status, visitStatus(visit.status)),
       line(VisitCopy.created, '${visit.localCreatedAt}'),
       if (visit.closedAt case final closed?)
@@ -169,6 +180,11 @@ class _ServiceHistoryScreenState extends State<ServiceHistoryScreen> {
         line(VisitCopy.pendingReason, reason),
       if (visit.cancellationReason case final reason?)
         line(VisitCopy.cancellationReason, reason),
+      if (visit.transferReason case final reason?)
+        line(VisitCopy.transferReason, reason),
+      if (visit.previousVisitId case final id?)
+        link(VisitCopy.previousVisit, id),
+      for (final id in visit.nextVisitIds) link(VisitCopy.nextVisit, id),
       for (final handover in visit.handovers ?? const <VisitHandover>[])
         line(
           handover.kind == 'pickup' ? VisitCopy.pickup : VisitCopy.dropoff,

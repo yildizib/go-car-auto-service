@@ -1085,4 +1085,251 @@ describe("appointment API on restricted PostgreSQL", () => {
       })
       .expect(400);
   });
+
+  it("authorizes both transfer locations, rolls back a failed destination, and commits only one successor", async () => {
+    const [reference] = await f.owner.manager.transaction(async (manager) => {
+      await manager.query(
+        "SELECT set_config('app.actor_id',$1,true),set_config('app.tenant_id',$2,true),set_config('app.request_id',$3,true),set_config('app.event_time',$4,true),set_config('app.action','fixture',true)",
+        [f.system, f.a.id, randomUUID(), new Date().toISOString()],
+      );
+      return manager.query(
+        `WITH customer AS (
+           INSERT INTO customer(tenant_id,kind,first_name,last_name,phone,status,created_at,created_by)
+           VALUES ($1,'person','Linked','Visit','123','active',now(),$2) RETURNING id
+         ), vehicle AS (
+           INSERT INTO vehicle(tenant_id,plate,normalized_plate,status,created_at,created_by)
+           VALUES ($1,'GE209','GE209','active',now(),$2) RETURNING id
+         )
+         INSERT INTO vehicle_customer(tenant_id,vehicle_id,customer_id,valid_from,created_at,created_by)
+         SELECT $1,vehicle.id,customer.id,now(),now(),$2 FROM vehicle,customer
+         RETURNING customer_id, vehicle_id`,
+        [f.a.id, f.system],
+      );
+    });
+    const source = (
+      await api("post", "/api/v1/intake")
+        .send({
+          customerId: reference.customer_id,
+          vehicleId: reference.vehicle_id,
+          complaint: "Source intake",
+          odometerKm: 10,
+          dropOff: { name: "Driver", phone: "123" },
+        })
+        .expect(201)
+    ).body;
+    const path = `/api/v1/visits/${source.id}/transfer`;
+    const payload = {
+      version: source.version,
+      destinationLocationId: f.a.otherLocation,
+      reason: "  Specialist workshop  ",
+      resultSummary: "Initial inspection complete",
+      pickupName: "Driver",
+      intake: {
+        complaint: "Continue diagnostics",
+        odometerKm: 11,
+        dropOffName: "Driver",
+        dropOffPhone: "321",
+      },
+    };
+    await request(app.getHttpServer()).post(path).send(payload).expect(401);
+    await api("post", path, tokenB, f.b.id, f.b.location)
+      .send({ ...payload, destinationLocationId: f.b.otherLocation })
+      .expect(404);
+    await api("post", path, tokenA, f.a.id, f.a.otherLocation)
+      .send({ ...payload, destinationLocationId: f.a.location })
+      .expect(403);
+    await api("post", path)
+      .send({ ...payload, destinationLocationId: f.a.location })
+      .expect(400);
+    await api("post", path)
+      .send({ ...payload, destinationLocationId: f.b.location })
+      .expect(403);
+    await api("post", path)
+      .send({ ...payload, intake: { ...payload.intake, dropOffPhone: " " } })
+      .expect(400);
+    await api("post", path)
+      .send({ ...payload, pickupName: " " })
+      .expect(400);
+    await api("post", path)
+      .send({ ...payload, intake: { ...payload.intake, createdBy: f.a.actor } })
+      .expect(400);
+    // The lifecycle test grants this reader Chief; restore the custom-only
+    // grants so a denied transfer can exercise each permission independently.
+    const [reader] = await f.owner.query(
+      `SELECT m.id FROM tenant_membership m
+       JOIN actor a ON a.app_user_id=m.user_id
+       WHERE m.tenant_id=$1 AND a.id=$2`,
+      [f.a.id, f.a.readerActor],
+    );
+    await f.owner.query(
+      `UPDATE membership_role SET deleted_at=now(),deleted_by=$4,updated_at=now(),updated_by=$4
+       WHERE tenant_id=$1 AND membership_id=$2 AND role_id<>$3 AND deleted_at IS NULL`,
+      [f.a.id, reader.id, f.a.customRole, f.system],
+    );
+    await f.owner.query(
+      `INSERT INTO membership_location (tenant_id,membership_id,location_id,created_at,created_by)
+       VALUES ($1,$2,$3,now(),$4) ON CONFLICT DO NOTHING`,
+      [f.a.id, reader.id, f.a.otherLocation, f.system],
+    );
+    await f.owner.query(
+      `INSERT INTO role_permission (tenant_id,role_id,permission_key,created_at,created_by)
+       VALUES ($1,$2,'visit.read',now(),$3) ON CONFLICT DO NOTHING`,
+      [f.a.id, f.a.customRole, f.system],
+    );
+    await api("post", path, readerToken).send(payload).expect(403);
+    await f.owner.query(
+      `INSERT INTO role_permission (tenant_id,role_id,permission_key,created_at,created_by)
+       VALUES ($1,$2,'visit.close',now(),$3)`,
+      [f.a.id, f.a.customRole, f.system],
+    );
+    // This caller can close at the source and is assigned to the destination,
+    // but the custom grant does not allow opening the successor.
+    await api("post", path, readerToken).send(payload).expect(403);
+    const [unassigned] = await f.owner.query(
+      `INSERT INTO location(tenant_id,name,status,created_at,created_by)
+       VALUES ($1,'Unassigned transfer location','active',now(),$2) RETURNING id`,
+      [f.a.id, f.system],
+    );
+    await api("post", path)
+      .send({ ...payload, destinationLocationId: unassigned.id })
+      .expect(403);
+    const destinationStatus = (status: "active" | "inactive") =>
+      f.owner.query(
+        "UPDATE location SET status=$1,updated_at=now(),updated_by=$2 WHERE id=$3",
+        [status, f.system, f.a.otherLocation],
+      );
+    await destinationStatus("inactive");
+    try {
+      await api("post", path).send(payload).expect(403);
+    } finally {
+      await destinationStatus("active");
+    }
+
+    await f.owner.query(`
+      CREATE FUNCTION reject_transfer_dropoff() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        IF NEW.kind='dropoff' THEN RAISE EXCEPTION 'injected destination failure'; END IF;
+        RETURN NEW;
+      END $$;
+      CREATE TRIGGER reject_transfer_dropoff BEFORE INSERT ON visit_handover
+      FOR EACH ROW EXECUTE FUNCTION reject_transfer_dropoff();
+    `);
+    let failedRequest: string;
+    try {
+      const failed = await api("post", path).send(payload).expect(500);
+      failedRequest = failed.headers["x-request-id"];
+    } finally {
+      await f.owner.query(
+        "DROP TRIGGER reject_transfer_dropoff ON visit_handover; DROP FUNCTION reject_transfer_dropoff()",
+      );
+    }
+    expect(
+      (await api("get", `/api/v1/visits/${source.id}`).expect(200)).body,
+    ).toMatchObject({
+      status: "open",
+      version: source.version,
+      closedAt: null,
+      handovers: [{ kind: "dropoff" }],
+    });
+    expect(
+      await f.owner.query(
+        "SELECT id FROM service_visit WHERE previous_visit_id=$1",
+        [source.id],
+      ),
+    ).toEqual([]);
+    expect(
+      await f.owner.query("SELECT id FROM audit_event WHERE request_id=$1", [
+        failedRequest,
+      ]),
+    ).toEqual([]);
+
+    const outcomes = await Promise.all([
+      api("post", path).send(payload),
+      api("post", path).send(payload),
+    ]);
+    expect(outcomes.map(({ status }) => status).sort()).toEqual([200, 409]);
+    const success = outcomes.find(({ status }) => status === 200)!;
+    expect(success.headers["cache-control"]).toBe("no-store");
+    const { source: closed, destination } = success.body;
+    expect(closed).toMatchObject({
+      id: source.id,
+      locationId: f.a.location,
+      status: "closed",
+      version: "2",
+      nextVisitIds: [destination.id],
+      handovers: [
+        { kind: "dropoff" },
+        { kind: "pickup", personName: "Driver" },
+      ],
+    });
+    expect(closed.closedAt).not.toBeNull();
+    expect(destination).toMatchObject({
+      previousVisitId: source.id,
+      locationId: f.a.otherLocation,
+      status: "open",
+      customerId: source.customerId,
+      vehicleId: source.vehicleId,
+      transferReason: "Specialist workshop",
+      nextVisitIds: [],
+      createdAt: closed.closedAt,
+      handovers: [
+        { kind: "dropoff", personName: "Driver", personPhone: "321" },
+      ],
+    });
+    expect(
+      await f.owner.query(
+        "SELECT id FROM service_visit WHERE previous_visit_id=$1",
+        [source.id],
+      ),
+    ).toEqual([{ id: destination.id }]);
+    const audit = await f.owner.query(
+      "SELECT visit_id,location_id,action,reason,created_by FROM audit_event WHERE request_id=$1",
+      [success.headers["x-request-id"]],
+    );
+    const event = {
+      action: "visit.transfer",
+      reason: "Specialist workshop",
+      created_by: f.a.actor,
+    };
+    expect(audit).toHaveLength(4);
+    expect(
+      audit.filter((row: { visit_id: string }) => row.visit_id === source.id),
+    ).toEqual([
+      { ...event, visit_id: source.id, location_id: f.a.location },
+      { ...event, visit_id: source.id, location_id: f.a.location },
+    ]);
+    expect(
+      audit.filter(
+        (row: { visit_id: string }) => row.visit_id === destination.id,
+      ),
+    ).toEqual([
+      { ...event, visit_id: destination.id, location_id: f.a.otherLocation },
+      { ...event, visit_id: destination.id, location_id: f.a.otherLocation },
+    ]);
+    await api("post", path)
+      .send({ ...payload, version: closed.version })
+      .expect(409);
+    expect(
+      (await api("get", `/api/v1/visits/${source.id}`).expect(200)).body,
+    ).toMatchObject({
+      closedAt: closed.closedAt,
+      nextVisitIds: [destination.id],
+      locationName: expect.any(String),
+    });
+    expect(
+      (await api("get", `/api/v1/visits/${destination.id}`).expect(200)).body,
+    ).toMatchObject({
+      previousVisitId: source.id,
+      locationId: f.a.otherLocation,
+      locationName: expect.any(String),
+    });
+    const { body: spec } = await request(app.getHttpServer())
+      .get("/api/v1/openapi.json")
+      .expect(200);
+    expect(
+      spec.paths["/api/v1/visits/{id}/transfer"].post.responses["200"].content[
+        "application/json"
+      ].schema.$ref,
+    ).toBe("#/components/schemas/VisitTransferResult");
+  });
 });

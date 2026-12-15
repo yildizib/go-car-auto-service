@@ -32,13 +32,17 @@ import {
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
 import {
+  IsDefined,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from "class-validator";
+import { Type } from "class-transformer";
 import { Response } from "express";
 import {
   VisitFailure,
@@ -58,8 +62,7 @@ import {
 } from "../contracts/scalars";
 import { ErrorResponse } from "../contracts/responses";
 
-class EditVisitDto {
-  @ApiProperty() @IsString() version!: string;
+class VisitIntakeFields {
   @ApiProperty() @IsString() @MaxLength(5000) complaint!: string;
   @ApiPropertyOptional({ nullable: true })
   @IsOptional()
@@ -72,6 +75,9 @@ class EditVisitDto {
   @IsString()
   @MaxLength(5000)
   odometerUnavailableReason?: string | null;
+}
+class EditVisitDto extends VisitIntakeFields {
+  @ApiProperty() @IsString() version!: string;
 }
 class VisitItem {
   @ApiProperty() id!: string;
@@ -124,6 +130,27 @@ class CancelVisitDto extends LifecycleVersion {
   @IsString()
   reason!: string;
 }
+class TransferIntakeDto extends VisitIntakeFields {
+  @ApiProperty() @IsString() @MaxLength(500) dropOffName!: string;
+  @ApiProperty() @IsString() @MaxLength(500) dropOffPhone!: string;
+}
+class TransferVisitDto extends CloseVisitDto {
+  @ApiProperty({ type: String, pattern: "^[1-9][0-9]*$", maxLength: 19 })
+  @IsString()
+  destinationLocationId!: string;
+  @ApiProperty({
+    description:
+      "Nonblank transfer reason, up to 5000 code points after trimming",
+  })
+  @IsString()
+  reason!: string;
+  @ApiProperty({ type: TransferIntakeDto })
+  @IsDefined()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => TransferIntakeDto)
+  intake!: TransferIntakeDto;
+}
 
 class Handover {
   @ApiProperty() kind!: string;
@@ -132,6 +159,8 @@ class Handover {
   @ApiProperty({ format: "date-time" }) createdAt!: string;
 }
 class VisitDetail extends VisitItem {
+  @ApiProperty() locationName!: string;
+  @ApiProperty({ type: [String] }) nextVisitIds!: string[];
   @ApiProperty({ nullable: true, type: String }) appointmentId!: string | null;
   @ApiProperty({ nullable: true, type: String }) previousVisitId!:
     | string
@@ -152,6 +181,10 @@ class VisitDetail extends VisitItem {
   @ApiProperty({ format: "date-time", nullable: true, type: String })
   updatedAt!: string | null;
   @ApiProperty({ type: [Handover] }) handovers!: Handover[];
+}
+class VisitTransferResult {
+  @ApiProperty({ type: VisitDetail }) source!: VisitDetail;
+  @ApiProperty({ type: VisitDetail }) destination!: VisitDetail;
 }
 class VisitList {
   @ApiProperty({ type: [VisitItem] }) items!: VisitItem[];
@@ -341,6 +374,34 @@ export class VisitController {
     );
   }
 
+  @Post(":id/transfer")
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  @ApiOkResponse({
+    type: VisitTransferResult,
+    description:
+      "Requires visit.read, visit.close at the source and visit.create at an assigned active destination. Writes both visits atomically.",
+  })
+  transfer(
+    @Headers("authorization") auth: string,
+    @Headers("x-tenant-id") tenant: string,
+    @Headers("x-location-id") location: string,
+    @Res({ passthrough: true }) res: Response,
+    @Param("id") id: string,
+    @Body() body: TransferVisitDto,
+  ) {
+    return mapErrors(() =>
+      this.service.transfer(
+        selection(auth, tenant, location, res),
+        decimalId(id),
+        decimalId(body.version),
+        {
+          ...body,
+          destinationLocationId: decimalId(body.destinationLocationId),
+        },
+      ),
+    );
+  }
   @Post(":id/cancel")
   @HttpCode(200)
   @Header("Cache-Control", "no-store")

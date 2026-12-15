@@ -1,9 +1,11 @@
 import { AppointmentSelection } from "../../ports/appointment";
 import {
   VisitEdit,
+  VisitClose,
   VisitFilter,
   VisitLifecycle,
   VisitOperations,
+  VisitTransfer,
 } from "../../ports/visit";
 
 export class VisitInvalid extends Error {}
@@ -25,8 +27,11 @@ export function normalizeVisitLifecycle(input: VisitLifecycle): VisitLifecycle {
   if (input.kind === "cancel") {
     return { kind: "cancel", reason: lifecycleText(input.reason, 5000) };
   }
+  return { kind: "close", ...normalizeClose(input) };
+}
+
+function normalizeClose(input: VisitClose): VisitClose {
   return {
-    kind: "close",
     resultSummary: lifecycleText(input.resultSummary, 5000),
     pickupName: lifecycleText(input.pickupName, 200),
     pendingItemsReason:
@@ -93,5 +98,30 @@ export class VisitService {
       version,
       normalizeVisitLifecycle(input),
     );
+  }
+  transfer(
+    selection: AppointmentSelection,
+    id: string,
+    version: string,
+    input: VisitTransfer,
+  ) {
+    if (input.destinationLocationId === selection.location)
+      throw new VisitInvalid();
+    const intake = normalizeVisitEdit(input.intake);
+    return this.operations.transfer(selection, id, version, {
+      ...normalizeClose(input),
+      destinationLocationId: input.destinationLocationId,
+      reason: lifecycleText(input.reason, 5000),
+      intake: {
+        ...intake,
+        complaint: lifecycleText(intake.complaint, 5000),
+        odometerUnavailableReason:
+          intake.odometerUnavailableReason == null
+            ? null
+            : lifecycleText(intake.odometerUnavailableReason, 5000),
+        dropOffName: lifecycleText(input.intake.dropOffName, 500),
+        dropOffPhone: lifecycleText(input.intake.dropOffPhone, 500),
+      },
+    });
   }
 }

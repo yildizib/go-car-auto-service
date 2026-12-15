@@ -7,6 +7,7 @@ import {
   VisitFilter,
   VisitLifecycle,
   VisitOperations,
+  VisitTransfer,
 } from "../../../ports/visit";
 import { ScopedDataSource } from "../orm/runtime-sources";
 import { withStaffContextRead } from "../staff-context/read";
@@ -67,6 +68,37 @@ export class ScopedVisits implements VisitOperations {
     input: VisitLifecycle,
   ) {
     const identity = await this.auth.currentIdentity(s.token, true);
+    return this.writeLifecycle(
+      s,
+      `visit.${input.kind}`,
+      (repo, verifySession) =>
+        repo.finalize(id, version, input, identity, verifySession),
+    );
+  }
+  async transfer(
+    s: AppointmentSelection,
+    id: string,
+    version: string,
+    input: VisitTransfer,
+  ) {
+    const identity = await this.auth.currentIdentity(s.token, true);
+    return this.writeLifecycle(
+      s,
+      "visit.transfer",
+      (repo, verifySession) =>
+        repo.transfer(id, version, input, identity, verifySession),
+      input.reason,
+    );
+  }
+  private async writeLifecycle<T>(
+    s: AppointmentSelection,
+    action: string,
+    work: (
+      repository: VisitRepository,
+      verifySession: () => Promise<void>,
+    ) => Promise<T>,
+    reason?: string,
+  ) {
     try {
       return await withStaffContextWrite(
         this.context,
@@ -75,15 +107,10 @@ export class ScopedVisits implements VisitOperations {
         s.tenant,
         s.location,
         s.request,
-        `visit.${input.kind}`,
+        action,
         (manager, verifySession) =>
-          new VisitRepository(manager, s.location).finalize(
-            id,
-            version,
-            input,
-            identity,
-            verifySession,
-          ),
+          work(new VisitRepository(manager, s.location), verifySession),
+        reason,
       );
     } catch (error) {
       const failure = error as { code?: string; message?: string };

@@ -49,6 +49,7 @@ Visit visit(
 
 class FakeVisits implements VisitService {
   Visit data = visit();
+  final details = <String, Visit>{};
   int calls = 0;
   Map<String, Object?>? body;
   Object? failure;
@@ -70,7 +71,8 @@ class FakeVisits implements VisitService {
   }
 
   @override
-  Future<Visit> detail(String tenant, String location, String id) async => data;
+  Future<Visit> detail(String tenant, String location, String id) async =>
+      details[id] ?? data;
   @override
   Future<Visit> update(String tenant, String location, String id,
       Map<String, Object?> value) async {
@@ -123,6 +125,41 @@ StaffContextController selection() {
 }
 
 void main() {
+  testWidgets(
+      'linked visit opens its read-only predecessor at another location',
+      (tester) async {
+    final context = selection();
+    final service = FakeVisits()
+      ..data = visit(lifecycle: {'previousVisitId': '7'})
+      ..details['7'] = visit(location: '9', status: 'closed', lifecycle: {
+        'id': '7',
+        'nextVisitIds': ['8'],
+        'closedAt': '2026-11-26T08:00:00.000000Z',
+        'resultSummary': 'Transferred',
+      });
+    final controller = VisitController(service, context);
+    await tester.pumpWidget(
+        MaterialApp(home: VisitScreen(controller: controller, initialId: '8')));
+    await tester.pumpAndSettle();
+    final predecessor = find.widgetWithText(TextButton, 'Previous visit: #7');
+    await tester.ensureVisible(predecessor);
+    await tester.tap(predecessor);
+    await tester.pumpAndSettle();
+
+    expect(controller.selected?.id, '7');
+    expect(find.text('Visit location: #9'), findsOneWidget);
+    expect(find.text('Status: Closed'), findsOneWidget);
+    expect(find.text('Edit open visit'), findsNothing);
+    expect(find.text('Result summary: Transferred'), findsOneWidget);
+    final next = find.text('Next linked visit: #8');
+    await tester.ensureVisible(next);
+    await tester.tap(next);
+    await tester.pumpAndSettle();
+    expect(controller.selected?.id, '8');
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+    context.dispose();
+  });
   testWidgets('pickup review submits trimmed fields and locks the closed visit',
       (tester) async {
     final context = selection();

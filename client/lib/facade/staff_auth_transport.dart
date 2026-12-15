@@ -47,8 +47,9 @@ class StaffHttpTransport implements StaffAuthTransport {
     final uri = Uri.parse(path);
     final list = uri.path == '/api/v1/visits';
     final detail = RegExp(r'^/api/v1/visits/[1-9][0-9]*$').hasMatch(uri.path);
-    final lifecycle = RegExp(r'^/api/v1/visits/[1-9][0-9]*/(?:close|cancel)$')
-        .hasMatch(uri.path);
+    final lifecycle =
+        RegExp(r'^/api/v1/visits/[1-9][0-9]*/(?:close|cancel|transfer)$')
+            .hasMatch(uri.path);
     final timelineList =
         RegExp(r'^/api/v1/visits/[1-9][0-9]*/timeline$').hasMatch(uri.path);
     final timelineDetail = RegExp(

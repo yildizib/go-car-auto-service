@@ -77,6 +77,62 @@ void main() {
   const subject = (kind: HistorySubjectKind.customer, id: '3');
 
   testWidgets(
+      'history follows links outside the filtered page in both directions',
+      (tester) async {
+    final context = fixture.selection();
+    final access = fixture.FakeAccess()
+      ..permissions.addAll({'history.read', 'customer.read', 'vehicle.read'});
+    final visits = fixture.FakeVisits()
+      ..data = fixture.visit(location: '9', status: 'closed', lifecycle: {
+        'closedAt': '2026-11-27T08:30:00.000000Z',
+        'nextVisitIds': ['10'],
+      })
+      ..details['10'] = fixture.visit(location: '2', lifecycle: {
+        'id': '10',
+        'plate': 'NEW',
+        'locationName': 'South workshop',
+        'previousVisitId': '8',
+        'transferReason': 'Continue diagnostics',
+      });
+    final controller = ServiceHistoryController(
+        FakeHistory(), visits, context, subject, FakeTimeline());
+    await tester.pumpWidget(MaterialApp(
+      home: ServiceHistoryScreen(
+        controller: controller,
+        administration: access,
+        subjectName: 'Alex',
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    Future<void> tap(String text) async {
+      final item = find.text(text);
+      await tester.ensureVisible(item);
+      await tester.tap(item);
+      await tester.pumpAndSettle();
+    }
+
+    await tap('Alex · ABC (deleted)');
+    expect(find.text('Visit location: North workshop (#9)'), findsOneWidget);
+    expect(controller.visits.single.visit.id, '8');
+    await tap('Next linked visit: #10');
+    expect(find.text('Visit location: South workshop (#2)'), findsOneWidget);
+    expect(find.text('Transfer reason: Continue diagnostics'), findsOneWidget);
+    expect(find.text('Alex · NEW (deleted)'), findsOneWidget);
+    expect(find.text('Status: Open'), findsOneWidget);
+    expect(find.text('Edit open visit'), findsNothing);
+    await tap('Previous visit: #8');
+    expect(find.text('Visit location: North workshop (#9)'), findsOneWidget);
+    expect(find.text('Status: Closed'), findsOneWidget);
+    await tap('Back to visits');
+    expect(controller.detail, isNull);
+    expect(controller.visits.single.visit.id, '8');
+    await tester.pumpWidget(const SizedBox.shrink());
+    access.dispose();
+    context.dispose();
+  });
+
+  testWidgets(
       'history shows actual location and deleted reference, with read-only drill-down',
       (tester) async {
     final context = fixture.selection();
