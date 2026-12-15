@@ -38,17 +38,17 @@ final crossLocationVisit = HistoryVisit.fromJson({
 });
 
 class FakeHistory implements ServiceHistoryService {
-  FakeHistory(
-      {this.expectedSubject = (kind: HistorySubjectKind.customer, id: '3')});
-  final HistorySubject expectedSubject;
   Future<List<HistoryVisit>>? pending;
   Map<String, String>? query;
+  HistorySubject? requestedSubject;
+  String? requestedTenant, requestedLocation;
 
   @override
   Future<List<HistoryVisit>> visits(String tenant, String location,
       HistorySubject subject, Map<String, String> query) async {
-    expect((tenant, location), ('1', '2'));
-    expect(subject, expectedSubject);
+    requestedTenant = tenant;
+    requestedLocation = location;
+    requestedSubject = subject;
     this.query = query;
     if (pending case final response?) return response;
     return subject.id == '3' ? [crossLocationVisit] : [];
@@ -112,6 +112,10 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(history.query, {'limit': '25', 'offset': '0'});
+    expect(history.requestedTenant, '1');
+    expect(history.requestedLocation, '2');
+    expect(history.requestedSubject?.kind, HistorySubjectKind.customer);
+    expect(history.requestedSubject?.id, '3');
     await tester.tap(find.text('Vehicle associations'));
     await tester.pumpAndSettle();
     expect(find.text('Alex · ABC (deleted)'), findsOneWidget);
@@ -156,7 +160,7 @@ void main() {
       final customers = CustomerController(ContactCustomerService(), context);
       final vehicles =
           VehicleController(FakeVehicles(), FakeCustomers(), context);
-      final history = FakeHistory(expectedSubject: (kind: kind, id: '1'));
+      final history = FakeHistory();
       await shell.load();
       await tester.pumpWidget(FoundationApp(
         controller: shell,
@@ -178,6 +182,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ServiceHistoryScreen), findsOneWidget);
       expect(history.query, {'limit': '25', 'offset': '0'});
+      expect(history.requestedSubject?.kind, kind);
+      expect(history.requestedSubject?.id, '1');
       await tester.pumpWidget(const SizedBox.shrink());
       customers.dispose();
       vehicles.dispose();
