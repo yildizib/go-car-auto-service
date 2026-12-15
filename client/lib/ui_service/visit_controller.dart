@@ -8,6 +8,7 @@ import 'visit_timeline_controller.dart';
 import '../service/visit_media_service.dart';
 import 'operation_media_controller.dart';
 import 'maintenance_panel_controller.dart';
+export '../service/visit_service.dart' show Visit, VisitLifecycle;
 
 enum VisitError {
   contextRequired,

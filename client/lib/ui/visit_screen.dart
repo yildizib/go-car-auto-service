@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import '../core/visit.dart';
 import '../ui_service/tenant_administration_controller.dart';
 import '../ui_service/visit_controller.dart';
 import '../ui_service/visit_media_controller.dart';
