@@ -10,11 +10,13 @@ class AppointmentScreen extends StatefulWidget {
       {super.key,
       required this.controller,
       this.administration,
+      this.startInCreate = false,
       this.showIntake = false,
       this.onChangeLocation,
       this.onSignOut});
   final AppointmentController controller;
   final TenantAdministrationController? administration;
+  final bool startInCreate;
   final bool showIntake;
   final VoidCallback? onChangeLocation, onSignOut;
   @override
@@ -30,7 +32,7 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
       end = TextEditingController(),
       customerQuery = TextEditingController(),
       vehicleQuery = TextEditingController();
-  String page = 'list';
+  late String page = widget.startInCreate ? 'form' : 'list';
   String? location, customerId, vehicleId;
   bool editing = false, confirming = false;
   late int revision;
@@ -52,7 +54,7 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
     revision = widget.controller.revision;
     widget.controller.addListener(contextChanged);
     widget.administration?.addListener(accessChanged);
-    widget.controller.search();
+    if (!widget.startInCreate) widget.controller.search();
   }
 
   void accessChanged() {
@@ -119,6 +121,7 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
 
   Future<void> save() async {
     if (widget.controller.busy ||
+        !allows('appointment.read') ||
         !allows(editing ? 'appointment.update' : 'appointment.create')) {
       return;
     }

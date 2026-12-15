@@ -67,7 +67,9 @@ class FakeIntake implements IntakeService {
       String tenant, String location, Map<String, Object?> value) async {
     calls++;
     body = value;
-    return pending == null ? created(value) : pending!.future;
+    return pending == null
+        ? created(value, changes: {'locationId': location})
+        : pending!.future;
   }
 
   @override

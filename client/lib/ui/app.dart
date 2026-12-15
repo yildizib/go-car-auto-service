@@ -28,6 +28,7 @@ import '../ui_service/audit_controller.dart';
 import 'audit_screen.dart';
 import '../ui_service/appointment_controller.dart';
 import 'appointment_screen.dart';
+import 'business_copy.dart';
 import 'localized_copy.dart';
 import '../ui_service/intake_controller.dart';
 import 'intake_screen.dart';
@@ -96,6 +97,43 @@ class FoundationApp extends StatelessWidget {
       platformAuth?.signOut();
     }
 
+    AppDestination appointmentDestination({bool startInCreate = false}) =>
+        AppDestination(
+          requiresSession: true,
+          builder: (_) => ListenableBuilder(
+            listenable: Listenable.merge([administration]),
+            builder: (context, _) {
+              final canRead =
+                  administration?.allows('appointment.read') ?? true;
+              final canCreate =
+                  administration?.allows('appointment.create') ?? false;
+              if (canRead && (!startInCreate || canCreate)) {
+                return AppointmentScreen(
+                  controller: appointments!,
+                  administration: administration,
+                  startInCreate: startInCreate,
+                  showIntake: intake != null,
+                  onChangeLocation: staffContext?.start,
+                  onSignOut: staffAuth?.signOut,
+                );
+              }
+              return Shell(
+                controller: controller,
+                onChangeLocation: staffContext?.start,
+                onSignOut: staffAuth?.signOut,
+                content: Center(
+                  child: administration?.loading == true
+                      ? const CircularProgressIndicator()
+                      : Semantics(
+                          liveRegion: true,
+                          child: Text(appointmentCopy(
+                              context, AppointmentCopy.accessUnavailable))),
+                ),
+              );
+            },
+          ),
+        );
+
     final routes = <String, AppDestination>{
       ...destinations,
       if (controller.isPlatform && platformSupport != null)
@@ -152,17 +190,10 @@ class FoundationApp extends StatelessWidget {
               onSignOut: staffAuth?.signOut,
             ),
           ),
-        if (appointments != null)
-          '/appointments': AppDestination(
-            requiresSession: true,
-            builder: (_) => AppointmentScreen(
-              controller: appointments!,
-              administration: administration,
-              showIntake: intake != null,
-              onChangeLocation: staffContext?.start,
-              onSignOut: staffAuth?.signOut,
-            ),
-          ),
+        if (appointments != null) ...{
+          '/appointments': appointmentDestination(),
+          '/appointments/new': appointmentDestination(startInCreate: true),
+        },
         if (visits != null)
           '/visits': AppDestination(
             requiresSession: true,
@@ -195,19 +226,6 @@ class FoundationApp extends StatelessWidget {
               onSignOut: staffAuth?.signOut,
             ),
           ),
-        '/appointments/new': AppDestination(
-          requiresSession: true,
-          builder: (context) => WorkflowScreen(
-            controller: controller,
-            definition: WorkflowDefinition(
-              title: copy(context, Copy.appointment),
-              steps: [
-                copy(context, Copy.contactTime),
-                copy(context, Copy.review)
-              ],
-            ),
-          ),
-        ),
         '/intake': AppDestination(
           requiresSession: true,
           builder: (context) => intake == null

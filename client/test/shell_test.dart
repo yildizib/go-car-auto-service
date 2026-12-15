@@ -164,36 +164,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Protected content'), findsNothing);
   });
-  testWidgets('appointment scaffold stays guarded and uses mobile steps',
-      (tester) async {
-    final session = MutableSession();
-    final controller = ShellController.service(SessionService(session));
-    await controller.load();
-    tester.view.physicalSize = const Size(360, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(FoundationApp(controller: controller));
-    tester
-        .state<NavigatorState>(find.byType(Navigator))
-        .pushNamed('/appointments/new');
-    await tester.pumpAndSettle();
-    expect(find.text('This workflow is not available yet.'), findsNothing);
-    session.context =
-        const ActiveContext(tenant: 'Example', location: 'Workshop');
-    await controller.load();
-    await tester.pumpAndSettle();
-    expect(find.text('Contact and time'), findsOneWidget);
-    expect(find.text('This workflow is not available yet.'), findsOneWidget);
-    expect(find.text('Tenant: Example'), findsOneWidget);
-    await tester.tap(find.text('Next'));
-    await tester.pumpAndSettle();
-    expect(find.text('Review'), findsOneWidget);
-    await tester.tap(find.text('Back'));
-    await tester.pumpAndSettle();
-    expect(find.text('Contact and time'), findsOneWidget);
-  });
-
   testWidgets('intake scaffold uses desktop panels and retains header',
       (tester) async {
     final controller = ShellController.service(SessionService(TestSession(
