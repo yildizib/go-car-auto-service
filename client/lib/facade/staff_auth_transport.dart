@@ -397,9 +397,12 @@ class StaffHttpTransport implements StaffAuthTransport {
     final allowed = {
       'limit',
       'offset',
-      if (match?.group(3) == 'visits')
-        ...['locationId', 'status', 'from', 'to']
-      else
+      if (match?.group(3) == 'visits') ...[
+        'locationId',
+        'status',
+        'from',
+        'to'
+      ] else
         'state',
     };
     if (uri.hasScheme ||
