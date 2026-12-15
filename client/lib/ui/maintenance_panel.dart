@@ -143,7 +143,11 @@ class _MaintenancePanelState extends State<MaintenancePanel> {
             ),
           if (!c.denied && !c.showFree)
             MaintenanceOperationWidget(
-              key: ValueKey((c.operation, c.operation.selectedOperationId)),
+              key: ValueKey((
+                MaintenanceOperationWidget,
+                c.operation,
+                c.operation.selectedOperationId
+              )),
               controller: c.operation,
               publishedChoices: c.choices
                   .map((choice) => PublishedMaintenanceChoice(
@@ -159,14 +163,14 @@ class _MaintenancePanelState extends State<MaintenancePanel> {
             ),
           if (!c.denied && operation != null)
             OperationParts(
-              key: ValueKey((c.operation, operation.id)),
+              key: ValueKey((OperationParts, c.operation, operation.id)),
               createController: () => c.parts(operation.id),
               canEdit: widget.writable && widget.canUpdateOperation,
               canVoid: widget.writable && widget.canVoidPart,
             ),
           if (!c.denied && operation != null && media != null)
             OperationImages(
-              key: ValueKey((c.operation, operation.id)),
+              key: ValueKey((OperationImages, c.operation, operation.id)),
               createController: () => media(operation.id),
               canAdd: widget.writable && widget.canAddImages,
               canVoid: widget.writable && widget.canVoidImages,
