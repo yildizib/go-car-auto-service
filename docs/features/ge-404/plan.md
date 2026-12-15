@@ -4,6 +4,8 @@ Planned work: [issue #45](https://github.com/yildizib/go-car-auto-service/issues
 
 ## Scope and acceptance
 
+Run the one-tenant, one-location pilot locally first. Checks requiring the actual VPS, production backup environment, or Android camera belong to [GE-406 / #127](https://github.com/yildizib/go-car-auto-service/issues/127) after local pilot delivery.
+
 - [ ] Run the accepted one-tenant/one-location pilot without hard-coding those limits; verify core journey from appointment through history and separate platform administration.
 - [ ] Recheck all issue/PR links, merged `develop` state, local CI evidence, open blockers, screen-flow matrix, API inventory, ERD coverage, and documentation consistency.
 - Only after explicit resumption, record registered-device iOS/iPadOS distribution with build and device evidence. This deferred check does not block Android.

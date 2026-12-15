@@ -4,10 +4,12 @@ Planned work: [issue #44](https://github.com/yildizib/go-car-auto-service/issues
 
 ## Scope and acceptance
 
-- [ ] Build `infra/` VPS deployment configuration using a versioned API image and Docker Compose; validate non-root runtime, shared external HDD mount, health checks, synchronized server clocks, secret injection, and two stateless API instances.
-- [ ] Configure encrypted off-site PostgreSQL and media backups, retention and restore runbook; perform and record a database-plus-media restore test.
-- [ ] Document migration compatibility, rollback/forward-fix, incident checks, and observability without personal paths, usernames, or secrets in remote artifacts.
-- [ ] Acceptance: restored data and media support the key tenant workflows and two-instance file access.
+Use disposable local Docker infrastructure for GE-403 acceptance. The actual VPS proxy, physical external media disk, off-site destination, production retention and recovery-key custody are acceptance checks in [GE-406 / #127](https://github.com/yildizib/go-car-auto-service/issues/127), after local GE-403 and GE-404.
+
+- [x] Build `infra/` VPS deployment configuration using a versioned API image and Docker Compose; locally validate non-root runtime, a shared bind mount, health checks, UTC timestamps, secret injection and two stateless API instances.
+- [x] Document encrypted PostgreSQL and media backup, retention and restore; simulate transfer to separate storage and perform a database-plus-media restore locally.
+- [x] Document migration compatibility, rollback/forward-fix, incident checks, and observability without personal paths, usernames, or secrets in remote artifacts.
+- [x] Verify the restored tenant service record and linked media through both API replicas.
 
 ## Dependencies
 
