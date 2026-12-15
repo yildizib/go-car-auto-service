@@ -6,7 +6,7 @@ Planned work: [issue #45](https://github.com/yildizib/go-car-auto-service/issues
 
 - [ ] Run the accepted one-tenant/one-location pilot without hard-coding those limits; verify core journey from appointment through history and separate platform administration.
 - [ ] Recheck all issue/PR links, merged `develop` state, local CI evidence, open blockers, screen-flow matrix, API inventory, ERD coverage, and documentation consistency.
-- [ ] Record the later registered-device iOS pilot as a client distribution check only when its build and device evidence exist; do not mark it complete early.
+- Only after explicit resumption, record registered-device iOS/iPadOS distribution with build and device evidence. This deferred check does not block Android.
 - [ ] Leave release branch, tag, production deployment, publication, and `main` merge for a separately authorized release decision.
 
 ## Dependencies

@@ -6,7 +6,7 @@ Updated 2026-12-12. Scope: `yildizib/go-car-auto-service`. [Architect planning v
 | --- | --- |
 | Documentation | Node 22.19.0 locked install, moderate dependency audit, checker fixture suite and link, diagram and planning checks, recorded locally. |
 | Server | From `server/`: run the [local checks](WORKFLOW.md#reproducible-local-checks) with Node.js 22.19.0, disposable PostgreSQL 16.10 and Docker. Record format, lint, unit tests, production and container builds, HTTP/OpenAPI and PostgreSQL security regressions, including the named full-chain suite result from the full integration run. Existing domain/use-case gate: 80% line and 70% branch coverage, excluding generated code. |
-| Client | Flutter 3.50.1 lockfile, format, analyze, tests, boundaries, Android APK and both macOS builds locally on supported hosts. Other packaging and physical-device checks require target-specific evidence. |
+| Client | Flutter 3.50.1 lockfiles, format, analysis of both packages, tests, boundaries, Android APK and Android smoke tests for mobile workflow changes. Defer iOS, iPadOS and both macOS packages. Other packaging and physical-device checks require target-specific evidence. |
 | Delivery | Record full head and fetched base SHAs, environment, commands, results and evidence. Reviewer with Architect opinion → independent Tester → separate local CI executor → QA evidence review → PO acceptance → PR. Failed or missing applicable mandatory checks block the PR; refresh evidence if head or base changes. |
 | Release | Apply [Workflow](WORKFLOW.md) and the pilot criteria in [Tasks](TASKS.md); record physical-device, deployment and restore evidence where applicable. |
 
