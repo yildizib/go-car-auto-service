@@ -40,4 +40,8 @@ class VisitService {
   Future<Visit> finalize(String tenant, String location, String id,
           VisitLifecycle action, Map<String, Object?> body) =>
       _run(() => _facade.finalize(tenant, location, id, action, body));
+
+  Future<({Visit source, Visit destination})> transfer(String tenant,
+          String location, String id, Map<String, Object?> body) =>
+      _run(() => _facade.transfer(tenant, location, id, body));
 }

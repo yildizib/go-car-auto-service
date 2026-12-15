@@ -64,6 +64,7 @@ describe("visit edit validation", () => {
       detail,
       update: jest.fn(),
       finalize: jest.fn(),
+      transfer: jest.fn(),
     });
     const selection = {
       token: "token",

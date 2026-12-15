@@ -130,11 +130,22 @@ The `/api/v1/visits` routes use staff bearer authentication and verified `X-Tena
 | `GET /{id}` | Read visit and handover detail. |
 | `PATCH /{id}` | Update open intake complaint and odometer information using the expected decimal-string `version`; return updated detail. |
 | `POST /{id}/close` | Record pickup and close an open visit; return updated detail. Requires `visit.close`. |
+| `POST /{id}/transfer` | Close the source and open a linked visit at a distinct destination in one transaction; return `{ source, destination }` with HTTP `200`. |
 | `POST /{id}/cancel` | Cancel an open visit with a reason; return updated detail. Requires `visit.cancel`. |
 
 List responses contain `items` with `id`, `version`, `locationId`, `customerId`, `vehicleId`, `customerName`, `plate`, `status`, `createdAt` and nullable `closedAt`. The name and plate are the visit's historical snapshots. Date filters apply to `createdAt` (opening time) and use offset-bearing instants; the range must increase. Pagination follows the common bounds and can shift on concurrent inserts. All lifecycle instants are returned in UTC with six fractional digits.
 
 Detail adds nullable `appointmentId`, `previousVisitId`, `odometerKm`, `odometerUnavailableReason`, `resultSummary`, `pendingItemsReason`, `cancellationReason`, `transferReason`, `updatedAt`, and the `complaint` and `handovers` fields. Handovers project only `kind`, `personName`, nullable `personPhone` and `createdAt`; national ID, email, internal actor IDs and raw audit fields are excluded. Operation, media and timeline presentation are completed by their owning issues.
+
+Visit detail also returns `locationName` for the visit's actual location and `nextVisitIds`, an array of decimal-string IDs ordered by ID (empty when no visit points to this one). Use `previousVisitId` and `nextVisitIds` to open linked details with the same selected staff context, including from a filtered customer or vehicle history page.
+
+### Transfers between locations
+
+Select the source visit's actual location in `X-Location-Id`. The caller needs `visit.read`, `visit.close` at the source, and `visit.create` at a distinct active destination assigned to the caller in the same tenant.
+
+The body accepts the current decimal-string `version`, decimal-string `destinationLocationId`, nonblank `reason`, `resultSummary`, `pickupName`, and optional `pendingItemsReason` (required when checks remain pending). The required `intake` object contains `complaint`, one of `odometerKm` or `odometerUnavailableReason`, `dropOffName`, and `dropOffPhone`. The server supplies timestamps and staff identity.
+
+The source keeps its original location and receives a pickup handover and immutable closure time. The destination starts open with a drop-off handover, the source's customer and vehicle, `previousVisitId`, and `transferReason`. Both results have the visit detail shape. The audit events share one request ID and retain their respective locations. Invalid input or the same location returns `400`; missing permissions or an unavailable destination returns `403`; an invisible source returns `404`; a stale version or non-open source returns `409`. A failed write rolls back both visits, handovers, and audit events.
 
 ### Customer and vehicle history
 

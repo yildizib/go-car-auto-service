@@ -312,4 +312,52 @@ class VisitController extends ChangeNotifier {
       }
     }, mutation: true, editId: existing.id);
   }
+
+  Future<bool> transfer(
+      Visit existing, String destinationId, Map<String, Object?> fields) {
+    if (!identical(existing, selected) ||
+        existing.status != 'open' ||
+        existing.locationId != activeLocationId ||
+        destinationId == existing.locationId ||
+        !locations.any((location) => location.id == destinationId) ||
+        reloadId != null) {
+      return Future.value(false);
+    }
+    return _run((t, l, g) async {
+      final result = await _service.transfer(t, l, existing.id, {
+        ...fields,
+        'version': existing.version,
+        'destinationLocationId': destinationId,
+      });
+      final (:source, :destination) = result;
+      bool sameVehicleAndCustomer(Visit visit) =>
+          visit.customerId == existing.customerId &&
+          visit.vehicleId == existing.vehicleId;
+      if (source.id != existing.id ||
+          source.locationId != existing.locationId ||
+          !sameVehicleAndCustomer(source) ||
+          source.status != 'closed' ||
+          source.closedAt == null ||
+          BigInt.parse(source.version) <= BigInt.parse(existing.version) ||
+          source.handovers?.any((handover) => handover.kind == 'pickup') !=
+              true ||
+          destination.id == existing.id ||
+          destination.locationId != destinationId ||
+          !sameVehicleAndCustomer(destination) ||
+          destination.status != 'open' ||
+          destination.previousVisitId != existing.id ||
+          destination.transferReason != fields['reason'] ||
+          destination.handovers
+                  ?.any((handover) => handover.kind == 'dropoff') !=
+              true) {
+        throw const FormatException('Invalid visit transfer result');
+      }
+      if (_valid(t, l, g)) {
+        selected = destination;
+        reloadId = null;
+        timeline?.clear();
+        items = [];
+      }
+    }, mutation: true, editId: existing.id);
+  }
 }

@@ -4,7 +4,13 @@ import {
   VisitInvalid,
   normalizeVisitEdit,
 } from "../../../application/visit/service";
-import { VisitEdit, VisitFilter, VisitLifecycle } from "../../../ports/visit";
+import {
+  VisitClose,
+  VisitEdit,
+  VisitFilter,
+  VisitLifecycle,
+  VisitTransfer,
+} from "../../../ports/visit";
 import { HistorySubject, HistoryVisit } from "../../../ports/service-history";
 import { CustomerEntity } from "../orm/customer.entity";
 import { LocationEntity } from "../orm/location.entity";
@@ -20,6 +26,7 @@ import {
   lockTenantAdministration,
   permissionAllowed,
   permissionWriteContext,
+  setVisitTransferDestination,
 } from "../permissions/orm-permission-security";
 
 const utc = (column: string) =>
@@ -112,8 +119,25 @@ export class VisitRepository {
 
   private async get(id: string) {
     const rows = await this.projection()
+      .innerJoin(
+        LocationEntity,
+        "location",
+        "location.id = v.locationId AND location.tenantId = v.tenantId",
+      )
+      .addSelect("location.name", "locationName")
       .addSelect("v.appointmentId", "appointmentId")
       .addSelect("v.previousVisitId", "previousVisitId")
+      .addSelect(
+        (query) =>
+          query
+            .select("array_agg(child.id::text ORDER BY child.id)")
+            .from(ServiceVisitEntity, "child")
+            .where("v.status = 'closed'")
+            .andWhere("child.tenantId = v.tenantId")
+            .andWhere("child.vehicleId = v.vehicleId")
+            .andWhere("child.previousVisitId = v.id"),
+        "nextVisitIds",
+      )
       .addSelect("v.odometerKm", "odometerKm")
       .addSelect("v.odometerUnavailableReason", "odometerUnavailableReason")
       .addSelect("v.complaint", "complaint")
@@ -145,7 +169,7 @@ export class VisitRepository {
         personPhone: row.handoverPhone,
         createdAt: row.handoverCreatedAt,
       }));
-    return { ...visit, handovers };
+    return { ...visit, nextVisitIds: visit.nextVisitIds ?? [], handovers };
   }
 
   async detail(id: string) {
@@ -219,25 +243,43 @@ export class VisitRepository {
     identity: { userId: string; actorId: string },
     verifySession: () => Promise<void>,
   ) {
-    const { visits, record, context } = await this.writableVisit(
-      id,
-      version,
-      `visit.${input.kind}`,
-    );
+    const locked = await this.writableVisit(id, version, `visit.${input.kind}`);
+    const { visits, record, context } = locked;
     await verifySession();
     if (context.actor !== identity.actorId) throw new VisitFailure("forbidden");
-    const metadata = {
-      version: (BigInt(record.version) + 1n).toString(),
-      updatedAt: context.eventTime,
-      updatedBy: context.actor,
-    };
     if (input.kind === "cancel") {
       await visits.update(
         { id },
-        { ...metadata, status: "canceled", cancellationReason: input.reason },
+        {
+          version: (BigInt(record.version) + 1n).toString(),
+          updatedAt: context.eventTime,
+          updatedBy: context.actor,
+          status: "canceled",
+          cancellationReason: input.reason,
+        },
       );
-      return this.get(id);
+    } else {
+      await this.closeLockedVisit(
+        locked,
+        input,
+        identity.userId,
+        verifySession,
+      );
     }
+    return this.get(id);
+  }
+
+  private async closeLockedVisit(
+    {
+      visits,
+      record,
+      context,
+    }: Awaited<ReturnType<VisitRepository["writableVisit"]>>,
+    input: VisitClose,
+    staffUserId: string,
+    verifySession: () => Promise<void>,
+  ) {
+    const id = record.id;
     const pending = await getVerifiedRepository(
       this.manager,
       OperationChecklistItemEntity,
@@ -263,7 +305,7 @@ export class VisitRepository {
         visitId: id,
         kind: "pickup",
         personName: input.pickupName,
-        staffUserId: identity.userId,
+        staffUserId,
         createdAt: context.eventTime,
         createdBy: context.actor,
       }),
@@ -271,13 +313,80 @@ export class VisitRepository {
     await visits.update(
       { id },
       {
-        ...metadata,
+        version: (BigInt(record.version) + 1n).toString(),
+        updatedAt: context.eventTime,
+        updatedBy: context.actor,
         status: "closed",
         closedAt: context.eventTime,
         resultSummary: input.resultSummary,
         pendingItemsReason: input.pendingItemsReason ?? null,
       },
     );
-    return this.get(id);
+  }
+
+  async transfer(
+    id: string,
+    version: string,
+    input: VisitTransfer,
+    identity: { userId: string; actorId: string },
+    verifySession: () => Promise<void>,
+  ) {
+    const locked = await this.writableVisit(id, version, "visit.close");
+    const { visits, record, context } = locked;
+    if (
+      context.actor !== identity.actorId ||
+      !(await permissionAllowed(
+        this.manager,
+        "visit.create",
+        input.destinationLocationId,
+      ))
+    )
+      throw new VisitFailure("forbidden");
+
+    await this.closeLockedVisit(locked, input, identity.userId, verifySession);
+
+    // RLS checks each write against its own location. Only change the
+    // transaction-local location, leaving tenant, actor and request intact.
+    await setVisitTransferDestination(
+      this.manager,
+      input.destinationLocationId,
+    );
+    await verifySession();
+    const destination = await visits.save(
+      visits.create({
+        tenantId: context.tenant,
+        locationId: input.destinationLocationId,
+        customerId: record.customerId,
+        vehicleId: record.vehicleId,
+        previousVisitId: record.id,
+        transferReason: input.reason,
+        customerNameSnapshot: record.customerNameSnapshot,
+        plateSnapshot: record.plateSnapshot,
+        complaint: input.intake.complaint,
+        odometerKm: input.intake.odometerKm ?? null,
+        odometerUnavailableReason:
+          input.intake.odometerUnavailableReason ?? null,
+        status: "open",
+        createdAt: context.eventTime,
+        createdBy: context.actor,
+      }),
+    );
+    const handovers = getVerifiedRepository(this.manager, VisitHandoverEntity);
+    await handovers.save(
+      handovers.create({
+        tenantId: context.tenant,
+        visitId: destination.id,
+        kind: "dropoff",
+        personName: input.intake.dropOffName,
+        personPhone: input.intake.dropOffPhone,
+        staffUserId: identity.userId,
+        createdAt: context.eventTime,
+        createdBy: context.actor,
+      }),
+    );
+    return {
+      source: await this.get(id),
+      destination: await this.get(destination.id),
+    };
   }
 }

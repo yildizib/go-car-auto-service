@@ -27,6 +27,7 @@ enum VisitCopy {
   handovers,
   appointment,
   previousVisit,
+  nextVisit,
   result,
   pendingReason,
   cancellationReason,
@@ -59,9 +60,68 @@ enum VisitCopy {
   confirmCancel,
   visitClosed,
   visitCanceled,
+  transferVisit,
+  sourceLocation,
+  destinationLocation,
+  transferExplanation,
+  dropOffName,
+  dropOffPhone,
+  confirmTransfer,
+  transferComplete,
+  transferRequired,
 }
 
 const _labels = <VisitCopy, (String, String, String)>{
+  VisitCopy.nextVisit: (
+    'Next linked visit',
+    'Sonraki bağlı kayıt',
+    'Siguiente visita vinculada'
+  ),
+  VisitCopy.transferVisit: (
+    'Transfer visit',
+    'Servis kaydını aktar',
+    'Transferir visita'
+  ),
+  VisitCopy.sourceLocation: (
+    'Source location',
+    'Kaynak şube',
+    'Sede de origen'
+  ),
+  VisitCopy.destinationLocation: (
+    'Destination location',
+    'Hedef şube',
+    'Sede de destino'
+  ),
+  VisitCopy.transferExplanation: (
+    'This closes the source visit with pickup and opens a linked visit with drop-off at the destination.',
+    'Kaynak kayıt araç teslimiyle kapanır ve hedef şubede araç kabulüyle bağlı bir kayıt açılır.',
+    'La visita de origen se cierra con retiro y se abre una visita vinculada con entrega en el destino.'
+  ),
+  VisitCopy.dropOffName: (
+    'Drop-off person’s name',
+    'Aracı bırakan kişinin adı',
+    'Nombre de quien entrega'
+  ),
+  VisitCopy.dropOffPhone: (
+    'Drop-off person’s phone',
+    'Aracı bırakan kişinin telefonu',
+    'Teléfono de quien entrega'
+  ),
+  VisitCopy.confirmTransfer: (
+    'Confirm transfer',
+    'Aktarımı onayla',
+    'Confirmar transferencia'
+  ),
+  VisitCopy.transferComplete: (
+    'Transfer complete.',
+    'Aktarım tamamlandı.',
+    'Transferencia completada.'
+  ),
+  VisitCopy.transferRequired: (
+    'Choose a destination and check the required transfer fields.',
+    'Hedef şubeyi seçin ve zorunlu aktarım alanlarını kontrol edin.',
+    'Elige una sede de destino y revisa los campos obligatorios del traslado.'
+  ),
   VisitCopy.closeWithPickup: (
     'Close with pickup',
     'Teslim et ve kapat',

@@ -60,6 +60,10 @@ class Visit {
         closedAt = _instant(json['closedAt']),
         appointmentId = _id(json['appointmentId']),
         previousVisitId = _id(json['previousVisitId']),
+        nextVisitIds = List.unmodifiable(
+            (json['nextVisitIds'] as List? ?? const [])
+                .map((id) => DecimalId(id as String).value)),
+        locationName = json['locationName'] as String?,
         odometerKm = json['odometerKm'] as int?,
         odometerUnavailableReason =
             json['odometerUnavailableReason'] as String?,
@@ -80,6 +84,8 @@ class Visit {
   final String id, version, locationId, customerId, vehicleId;
   final String customerName, plate, status, createdAt;
   final String? closedAt, appointmentId, previousVisitId, complaint, updatedAt;
+  final String? locationName;
+  final List<String> nextVisitIds;
   final int? odometerKm;
   final String? odometerUnavailableReason, resultSummary, pendingItemsReason;
   final String? cancellationReason, transferReason;

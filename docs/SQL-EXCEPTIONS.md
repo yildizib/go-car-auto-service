@@ -6,6 +6,10 @@ The default server data path is a TypeORM entity repository or QueryBuilder obta
 
 For each retained runtime statement, record its source file, purpose, why the equivalent TypeORM API is insufficient, parameterization and role, and the integration test that protects its invariant. Review the generated SQL of TypeORM lock/query-builder operations before classifying them as equivalent. A server PR updates this register or explicitly reports that it adds no native SQL.
 
+GE-209 adds a fixed statement in `server/src/adapters/persistence/permissions/orm-permission-security.ts`. It binds the destination ID and changes transaction-local `app.location_id` only for `visit.transfer` and a destination authorized by `tenant_has_permission('visit.create', ...)`. TypeORM repository methods cannot update this PostgreSQL setting used by RLS. The verified staff transaction preserves the tenant, actor, and request; the visit repository holds the tenant administration lock, closes the source before switching, and rechecks the staff session before inserting at the destination. See `server/test/appointment-postgres.integration.ts` for authorization, per-location audit, concurrency, and rollback.
+
+`server/src/adapters/persistence/visit/visit.repository.ts` uses a fixed `array_agg` QueryBuilder expression to project successor IDs in visit detail without multiplying handover rows. The correlated query runs under the same verified tenant role and checks tenant, vehicle, and `previousVisitId`; ID values are cast to text before they cross the JSON boundary. The same PostgreSQL suite verifies both link directions in the transfer response and subsequent detail reads.
+
 | Category | Status and reason | Verification owner |
 | --- | --- | --- |
 | RLS policies, audit triggers, constraints, indexes, and grants in versioned migrations and role-provisioning CLI | PostgreSQL DDL has no entity CRUD equivalent. Schema synchronization and automatic runtime migrations remain disabled. | GE-013–GE-015 retain migration, role, RLS, and audit upgrade tests. |

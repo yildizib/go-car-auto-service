@@ -15,14 +15,19 @@ export type VisitEdit = {
   odometerUnavailableReason?: string | null;
 };
 
+export type VisitClose = {
+  resultSummary: string;
+  pickupName: string;
+  pendingItemsReason?: string | null;
+};
 export type VisitLifecycle =
-  | {
-      kind: "close";
-      resultSummary: string;
-      pickupName: string;
-      pendingItemsReason?: string | null;
-    }
+  | ({ kind: "close" } & VisitClose)
   | { kind: "cancel"; reason: string };
+export type VisitTransfer = VisitClose & {
+  destinationLocationId: string;
+  reason: string;
+  intake: VisitEdit & { dropOffName: string; dropOffPhone: string };
+};
 
 export interface VisitOperations {
   list(selection: AppointmentSelection, filter: VisitFilter): Promise<unknown>;
@@ -38,5 +43,11 @@ export interface VisitOperations {
     id: string,
     version: string,
     input: VisitLifecycle,
+  ): Promise<unknown>;
+  transfer(
+    selection: AppointmentSelection,
+    id: string,
+    version: string,
+    input: VisitTransfer,
   ): Promise<unknown>;
 }

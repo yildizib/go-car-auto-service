@@ -61,4 +61,25 @@ class VisitFacade {
               body: body,
             )));
   }
+
+  Future<({Visit source, Visit destination})> transfer(String tenant,
+      String location, String id, Map<String, Object?> body) async {
+    final value = DecimalId(id).value;
+    return _auth.authorizedOnce((token) async {
+      final data = await _transport.sendVisit(
+        'POST',
+        '/api/v1/visits/$value/transfer',
+        bearer: token,
+        tenantId: tenant,
+        locationId: location,
+        body: body,
+      );
+      return (
+        source: Visit.detailFromJson(
+            Map<String, Object?>.from(data['source'] as Map)),
+        destination: Visit.detailFromJson(
+            Map<String, Object?>.from(data['destination'] as Map)),
+      );
+    });
+  }
 }
