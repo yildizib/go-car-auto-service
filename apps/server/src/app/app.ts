@@ -36,5 +36,19 @@ export async function createApp(extraModules: Type[] = []): Promise<NestFastifyA
 
 export function buildOpenApi(app: NestFastifyApplication): OpenAPIObject {
   const config = new DocumentBuilder().setTitle('Go Electric API').setVersion('1').build();
-  return cleanupOpenApiDoc(SwaggerModule.createDocument(app, config));
+  const doc = cleanupOpenApiDoc(SwaggerModule.createDocument(app, config));
+  return relinkArrayItems(doc);
+}
+
+/**
+ * `@ApiResponse({ type: [XDto] })` points array items at `XDto`, a name that never becomes a
+ * component: the Zod schema is registered under its meta id (`X`). Re-point those refs.
+ */
+function relinkArrayItems(doc: OpenAPIObject): OpenAPIObject {
+  const known = new Set(Object.keys(doc.components?.schemas ?? {}));
+  const text = JSON.stringify(doc).replace(
+    /"\$ref":"#\/components\/schemas\/([^"]+?)Dto"/g,
+    (match, name: string) => (known.has(name) ? `"$ref":"#/components/schemas/${name}"` : match),
+  );
+  return JSON.parse(text) as OpenAPIObject;
 }
