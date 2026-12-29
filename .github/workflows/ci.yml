@@ -28,6 +28,7 @@ jobs:
       - run: npm install --global pnpm@${{ env.PNPM_VERSION }}
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
+      - run: node scripts/check-license.mjs
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test

@@ -42,3 +42,7 @@ The `db-backup` service dumps the database once a day (`BACKUP_SCHEDULE`, UTC) t
 - [Database design](docs/ERD.md)
 - [Development and release workflow](docs/WORKFLOW.md)
 - [Technical design](docs/superpowers/specs/2026-12-29-pwa-platform-design.md)
+
+## License
+
+GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`). See [LICENSE](LICENSE).

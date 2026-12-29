@@ -48,6 +48,7 @@ CI (`.github/workflows/ci.yml`) runs these gates on PRs to `develop` and `main` 
 | Gate | Command | CI job |
 | --- | --- | --- |
 | Formatting | `pnpm format:check` | `checks` |
+| License (`AGPL-3.0-or-later` in `LICENSE` and every manifest) | `node scripts/check-license.mjs` | `checks` |
 | Lint | `pnpm lint` | `checks` |
 | Types | `pnpm typecheck` | `checks` |
 | Unit and component tests | `pnpm test` | `checks` |
