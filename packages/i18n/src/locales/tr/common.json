@@ -256,6 +256,29 @@
       "customer_not_current": "Seçilen müşteri aracın güncel sahibi değil.",
       "location_not_assigned": "Bu lokasyona atanmadınız.",
       "location_inactive": "Lokasyon pasif."
+    },
+    "appointments": {
+      "title": "Randevular",
+      "date": "Tarih",
+      "time": "Saat",
+      "location": "Lokasyon",
+      "zone": "Saat dilimi: {{zone}}",
+      "note": "Not",
+      "add": "Yeni randevu",
+      "none": "Bu gün için randevu yok.",
+      "reschedule": "Düzenle",
+      "cancel": "İptal et",
+      "cancelReason": "İptal nedeni",
+      "confirmCancel": "İptali onayla",
+      "status": {
+        "scheduled": "Planlı",
+        "converted": "Ziyarete dönüştü",
+        "canceled": "İptal"
+      },
+      "errors": {
+        "timeRequired": "Tarih ve saat zorunlu.",
+        "reasonRequired": "İptal nedeni zorunlu."
+      }
     }
   }
 }

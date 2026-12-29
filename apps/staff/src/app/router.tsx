@@ -1,4 +1,5 @@
 import { createRouter, type RouterHistory } from '@tanstack/react-router';
+import { appointmentsRoute } from '../routes/appointments.js';
 import { authedRoute } from '../routes/authed.js';
 import { changePasswordRoute } from '../routes/change-password.js';
 import { customerDetailRoute } from '../routes/customer-detail.js';
@@ -15,7 +16,13 @@ const routeTree = rootRoute.addChildren([
   changePasswordRoute,
   selectTenantRoute,
   selectLocationRoute,
-  authedRoute.addChildren([indexRoute, teamRoute, customersRoute, customerDetailRoute]),
+  authedRoute.addChildren([
+    indexRoute,
+    teamRoute,
+    customersRoute,
+    customerDetailRoute,
+    appointmentsRoute,
+  ]),
 ]);
 
 export function createAppRouter(history?: RouterHistory) {

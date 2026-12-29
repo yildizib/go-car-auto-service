@@ -256,6 +256,29 @@
       "customer_not_current": "The selected customer is not the vehicle’s current owner.",
       "location_not_assigned": "You are not assigned to this location.",
       "location_inactive": "The location is inactive."
+    },
+    "appointments": {
+      "title": "Appointments",
+      "date": "Date",
+      "time": "Time",
+      "location": "Location",
+      "zone": "Time zone: {{zone}}",
+      "note": "Note",
+      "add": "New appointment",
+      "none": "No appointments on this day.",
+      "reschedule": "Edit",
+      "cancel": "Cancel appointment",
+      "cancelReason": "Cancellation reason",
+      "confirmCancel": "Confirm cancellation",
+      "status": {
+        "scheduled": "Scheduled",
+        "converted": "Converted to visit",
+        "canceled": "Canceled"
+      },
+      "errors": {
+        "timeRequired": "Date and time are required.",
+        "reasonRequired": "A cancellation reason is required."
+      }
     }
   }
 }

@@ -256,6 +256,29 @@
       "customer_not_current": "El cliente elegido no es el titular actual del vehículo.",
       "location_not_assigned": "No está asignado a esta sede.",
       "location_inactive": "La sede está inactiva."
+    },
+    "appointments": {
+      "title": "Citas",
+      "date": "Fecha",
+      "time": "Hora",
+      "location": "Sede",
+      "zone": "Zona horaria: {{zone}}",
+      "note": "Nota",
+      "add": "Nueva cita",
+      "none": "No hay citas este día.",
+      "reschedule": "Editar",
+      "cancel": "Cancelar cita",
+      "cancelReason": "Motivo de cancelación",
+      "confirmCancel": "Confirmar cancelación",
+      "status": {
+        "scheduled": "Programada",
+        "converted": "Convertida en visita",
+        "canceled": "Cancelada"
+      },
+      "errors": {
+        "timeRequired": "La fecha y la hora son obligatorias.",
+        "reasonRequired": "El motivo de cancelación es obligatorio."
+      }
     }
   }
 }
