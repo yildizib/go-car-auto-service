@@ -1,5 +1,7 @@
 import 'reflect-metadata';
+import type { IncomingMessage } from 'node:http';
 import { NestFactory } from '@nestjs/core';
+import { generateRequestId } from '../common/request-id.js';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { DocumentBuilder, SwaggerModule, type OpenAPIObject } from '@nestjs/swagger';
 import { cleanupOpenApiDoc } from 'nestjs-zod';
@@ -10,7 +12,10 @@ export const API_PREFIX = 'api/v1';
 export async function createApp(): Promise<NestFastifyApplication> {
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
-    new FastifyAdapter({ trustProxy: true }),
+    new FastifyAdapter({
+      trustProxy: true,
+      genReqId: (req: Pick<IncomingMessage, 'headers'>) => generateRequestId(req.headers),
+    }),
     { logger: ['error', 'warn', 'log'] },
   );
   app.setGlobalPrefix(API_PREFIX);
