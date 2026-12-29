@@ -5,8 +5,8 @@ import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
-import { router } from './router.js';
-import './app.css';
+import { router } from './app/router.js';
+import './app/app.css';
 
 const locale = readLocaleCookie();
 document.documentElement.lang = locale;

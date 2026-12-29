@@ -3,7 +3,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LANG_COOKIE, LanguageSwitcher, readLocaleCookie } from './language-switcher.js';
-import { renderWithProviders } from './test-utils.js';
+import { renderWithProviders } from '../testing/test-utils.js';
 
 const tr = resources.tr.common;
 

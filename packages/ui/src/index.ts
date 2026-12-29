@@ -1,6 +1,6 @@
-export { Button, buttonVariants, type ButtonProps } from './button.js';
-export { StatusBadge, type Tone } from './status-badge.js';
-export { cn } from './cn.js';
-export { HealthIndicator } from './health-indicator.js';
-export { LANG_COOKIE, LanguageSwitcher, readLocaleCookie } from './language-switcher.js';
-export { UpdateToast } from './update-toast.js';
+export { Button, buttonVariants, type ButtonProps } from './components/button.js';
+export { StatusBadge, type Tone } from './components/status-badge.js';
+export { HealthIndicator } from './features/health-indicator.js';
+export { LANG_COOKIE, LanguageSwitcher, readLocaleCookie } from './features/language-switcher.js';
+export { UpdateToast } from './features/update-toast.js';
+export { cn } from './lib/cn.js';

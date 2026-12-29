@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { buildOpenApi, createApp } from '../app.js';
+import { buildOpenApi, createApp } from '../app/app.js';
 
 // The pg pool connects lazily, so building the document needs no database.
 process.env.DATABASE_URL ??= 'postgres://openapi:openapi@127.0.0.1:1/openapi';

@@ -2,7 +2,7 @@ import { resources } from '@ge/i18n';
 import { screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HealthIndicator } from './health-indicator.js';
-import { json, renderWithProviders } from './test-utils.js';
+import { json, renderWithProviders } from '../testing/test-utils.js';
 
 const tr = resources.tr.common;
 

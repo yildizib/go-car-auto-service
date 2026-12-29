@@ -19,7 +19,7 @@ import type {
 
 import type { HealthResponse } from './model';
 
-import { geFetch } from '../fetcher';
+import { geFetch } from '../client/fetcher';
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 

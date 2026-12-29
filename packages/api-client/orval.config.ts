@@ -12,7 +12,7 @@ export default defineConfig({
       baseUrl: '',
       clean: true,
       override: {
-        mutator: { path: './src/fetcher.ts', name: 'geFetch' },
+        mutator: { path: './src/client/fetcher.ts', name: 'geFetch' },
         fetch: { includeHttpResponseReturnType: false },
       },
     },

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Button } from './button.js';
+import { Button } from '../components/button.js';
 
 /** Shown when a new service worker is waiting; reloading activates it. */
 export function UpdateToast({ onReload }: { onReload: () => void }) {

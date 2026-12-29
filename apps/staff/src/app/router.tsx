@@ -1,6 +1,6 @@
 import { createRouter } from '@tanstack/react-router';
-import { indexRoute } from './routes/index.js';
-import { rootRoute } from './routes/root.js';
+import { indexRoute } from '../routes/index.js';
+import { rootRoute } from '../routes/root.js';
 
 const routeTree = rootRoute.addChildren([indexRoute]);
 

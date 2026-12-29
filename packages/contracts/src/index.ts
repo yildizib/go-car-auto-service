@@ -1,1 +1,1 @@
-export * from './health.js';
+export * from './schemas/health.js';

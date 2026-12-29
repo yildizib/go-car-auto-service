@@ -92,6 +92,19 @@ compose.dev.yaml    Local hot-reload override
 docs/           (existing)
 ```
 
+**Source layout inside packages (user decision 2026-12-29).** No flat `src/`: files are grouped by responsibility, only entry files (`index.ts`, `main.ts(x)`) sit at the `src/` root, and tests live next to the file they test.
+
+```text
+packages/ui/src/          components/ (primitives)  features/ (composed widgets)  styles/  lib/  testing/  index.ts
+packages/api-client/src/  client/ (fetcher)  generated/ (orval output)  index.ts
+packages/contracts/src/   schemas/  index.ts
+packages/i18n/src/        locales/<lng>/  setup/ (createI18n, locale constants)  index.ts
+apps/staff|admin/src/     app/ (router, css)  layout/  pwa/  routes/  testing/  main.tsx
+apps/server/src/          app/ (createApp, AppModule)  <feature>/ (config, db, health, openapi, …)  main.ts
+```
+
+New code follows the same rule: a new UI widget goes in `features/`, a new server feature gets its own folder.
+
 ## 7. Same-domain topology and isolation
 
 ```text

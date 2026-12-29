@@ -1,7 +1,7 @@
 import { createRootRoute, Outlet } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { PwaUpdatePrompt } from '../pwa-update.js';
-import { Shell } from '../shell.js';
+import { PwaUpdatePrompt } from '../pwa/pwa-update.js';
+import { Shell } from '../layout/shell.js';
 
 function RootLayout() {
   return (

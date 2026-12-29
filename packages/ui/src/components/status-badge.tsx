@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { cn } from './cn.js';
+import { cn } from '../lib/cn.js';
 
 export type Tone = 'ok' | 'warn' | 'err' | 'info';
 

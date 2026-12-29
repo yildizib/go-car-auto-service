@@ -2,7 +2,7 @@
  * Go Electric design tokens (from docs/pwa-prototype/styles.css), as Tailwind v4 theme
  * variables. Import after `@import "tailwindcss";`.
  */
-@source ".";
+@source "..";
 
 @theme {
   --font-sans:

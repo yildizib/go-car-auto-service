@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resources, SUPPORTED_LOCALES } from './index.js';
+import { resources, SUPPORTED_LOCALES } from '../index.js';
 
 type Tree = { [key: string]: string | Tree };
 

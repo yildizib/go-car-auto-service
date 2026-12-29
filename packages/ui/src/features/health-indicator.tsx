@@ -1,6 +1,6 @@
 import { useGetHealth } from '@ge/api-client';
 import { useTranslation } from 'react-i18next';
-import { StatusBadge } from './status-badge.js';
+import { StatusBadge } from '../components/status-badge.js';
 
 const POLL_MS = 30_000;
 

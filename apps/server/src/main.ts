@@ -1,4 +1,4 @@
-import { createApp } from './app.js';
+import { createApp } from './app/app.js';
 import { loadEnv } from './config/env.js';
 
 const env = loadEnv();
