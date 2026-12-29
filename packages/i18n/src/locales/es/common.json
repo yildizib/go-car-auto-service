@@ -59,5 +59,72 @@
   },
   "location": {
     "label": "Sede"
+  },
+  "team": {
+    "nav": "Equipo y Sedes",
+    "title": "Equipo, Roles y Sedes",
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "edit": "Editar",
+    "loading": "Cargando…",
+    "empty": "Sin registros.",
+    "active": "Activo",
+    "inactive": "Inactivo",
+    "tabs": {
+      "users": "Usuarios",
+      "roles": "Roles",
+      "locations": "Sedes"
+    },
+    "users": {
+      "add": "Añadir usuario",
+      "loginName": "Usuario",
+      "displayName": "Nombre completo",
+      "roles": "Roles",
+      "locations": "Sedes",
+      "deactivate": "Desactivar",
+      "activate": "Activar",
+      "resetPassword": "Restablecer contraseña",
+      "mustChange": "Debe cambiar la contraseña"
+    },
+    "roles": {
+      "add": "Añadir rol",
+      "name": "Nombre del rol",
+      "permissions": "Permisos",
+      "protected": "Rol protegido de Admin Tenant: los permisos no se pueden cambiar.",
+      "deactivate": "Desactivar",
+      "activate": "Activar",
+      "group": {
+        "appointment": "Citas",
+        "customer": "Clientes",
+        "vehicle": "Vehículos",
+        "visit": "Visitas",
+        "work": "Trabajo",
+        "administration": "Administración"
+      }
+    },
+    "locations": {
+      "add": "Añadir sede",
+      "name": "Nombre de la sede",
+      "timeZone": "Zona horaria",
+      "deactivate": "Desactivar",
+      "activate": "Activar"
+    },
+    "tempPassword": {
+      "title": "Contraseña temporal",
+      "once": "Esta contraseña no se volverá a mostrar. Entréguela al usuario de forma segura.",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "close": "Cerrar"
+    },
+    "errors": {
+      "last_admin": "No se puede cambiar el último Admin Tenant activo.",
+      "protected_role": "Un rol protegido no se puede cambiar.",
+      "version_conflict": "Otra persona cambió este registro. Recargue e inténtelo de nuevo.",
+      "login_taken": "Este usuario ya existe.",
+      "shared_login": "Este usuario pertenece a varios talleres; no se puede restablecer la contraseña.",
+      "location_inactive": "No se puede asignar una sede inactiva.",
+      "nameRequired": "El nombre es obligatorio.",
+      "generic": "No se pudo completar la acción. Inténtelo de nuevo."
+    }
   }
 }

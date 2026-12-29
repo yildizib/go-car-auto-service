@@ -201,6 +201,7 @@ All routes are under `/api/v1/tenant` and need `user.manage`, `role.manage` or `
 - **Roles.** Permission keys come from the fixed catalog; an unknown key is `400`. The protected admin role cannot change permissions or status (`409 protected_role`). A role edit takes effect on the member's next request.
 - **Locations.** The time zone must be a valid IANA zone (`400` otherwise). Deactivating a location removes it from selection and makes location-scoped writes with that location return `409 location_inactive`.
 - **Last admin.** Removing the protected role from, or deactivating, the last active holder returns `409 last_admin`. The check locks the tenant's protected role row, so two concurrent removals leave exactly one admin.
+- **Staff screen.** `/team` in the staff PWA has Users, Roles and Locations tabs; a tab shows only when the session holds its permission, and the shell link appears when any of the three is held. A temporary password is shown once in a dialog and dropped from memory when it closes. The protected admin role is read-only. A user form lists roles and locations only when the actor also holds `role.manage` / `location.manage`, because those lists need them.
 
 ## F15. View audit
 

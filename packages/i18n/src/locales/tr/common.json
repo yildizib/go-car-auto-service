@@ -59,5 +59,72 @@
   },
   "location": {
     "label": "Şube"
+  },
+  "team": {
+    "nav": "Ekip & Lokasyon",
+    "title": "Ekip, Roller & Lokasyonlar",
+    "save": "Kaydet",
+    "cancel": "Vazgeç",
+    "edit": "Düzenle",
+    "loading": "Yükleniyor…",
+    "empty": "Kayıt yok.",
+    "active": "Aktif",
+    "inactive": "Pasif",
+    "tabs": {
+      "users": "Kullanıcılar",
+      "roles": "Roller",
+      "locations": "Lokasyonlar"
+    },
+    "users": {
+      "add": "Kullanıcı ekle",
+      "loginName": "Kullanıcı adı",
+      "displayName": "Ad Soyad",
+      "roles": "Roller",
+      "locations": "Lokasyonlar",
+      "deactivate": "Pasifleştir",
+      "activate": "Aktifleştir",
+      "resetPassword": "Parolayı sıfırla",
+      "mustChange": "Parola değişmeli"
+    },
+    "roles": {
+      "add": "Rol ekle",
+      "name": "Rol adı",
+      "permissions": "Yetkiler",
+      "protected": "Korumalı Tenant Admin rolü: yetkiler değiştirilemez.",
+      "deactivate": "Pasifleştir",
+      "activate": "Aktifleştir",
+      "group": {
+        "appointment": "Randevu",
+        "customer": "Müşteri",
+        "vehicle": "Araç",
+        "visit": "Ziyaret",
+        "work": "İş",
+        "administration": "Yönetim"
+      }
+    },
+    "locations": {
+      "add": "Lokasyon ekle",
+      "name": "Lokasyon adı",
+      "timeZone": "Saat dilimi",
+      "deactivate": "Pasifleştir",
+      "activate": "Aktifleştir"
+    },
+    "tempPassword": {
+      "title": "Geçici parola",
+      "once": "Bu parola bir daha gösterilmeyecek. Kullanıcıya güvenli şekilde iletin.",
+      "copy": "Kopyala",
+      "copied": "Kopyalandı",
+      "close": "Kapat"
+    },
+    "errors": {
+      "last_admin": "Son aktif Tenant Admin değiştirilemez.",
+      "protected_role": "Korumalı rol değiştirilemez.",
+      "version_conflict": "Kayıt başka biri tarafından değiştirildi. Sayfayı yenileyip tekrar deneyin.",
+      "login_taken": "Bu kullanıcı adı zaten kullanılıyor.",
+      "shared_login": "Bu kullanıcı birden fazla işletmede kayıtlı; parolası sıfırlanamaz.",
+      "location_inactive": "Pasif lokasyon atanamaz.",
+      "nameRequired": "Ad zorunludur.",
+      "generic": "İşlem tamamlanamadı. Tekrar deneyin."
+    }
   }
 }

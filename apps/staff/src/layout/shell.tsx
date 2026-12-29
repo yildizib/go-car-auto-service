@@ -1,8 +1,11 @@
 import { Button, HealthIndicator, LanguageSwitcher } from '@ge/ui';
+import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../auth/use-session.js';
 import { LocationSwitcher } from './location-switcher.js';
+
+const ADMIN_PERMISSIONS = ['user.manage', 'role.manage', 'location.manage'];
 
 export function Shell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
@@ -27,6 +30,13 @@ export function Shell({ children }: { children: ReactNode }) {
           <LanguageSwitcher />
         </div>
       </header>
+      {session?.permissions.some((p) => ADMIN_PERMISSIONS.some((a) => a === p)) ? (
+        <nav className="mx-auto flex max-w-3xl gap-3 px-4 pt-3">
+          <Link to="/team" className="text-sm font-bold text-brand underline">
+            {t('team.nav')}
+          </Link>
+        </nav>
+      ) : null}
       <main className="mx-auto max-w-3xl p-4">{children}</main>
     </div>
   );

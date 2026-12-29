@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 const KNOWN = new Set(['invalid_credentials', 'temporary_password_expired', 'rate_limited']);
 
-function codeOf(error: unknown): string | undefined {
+export function codeOf(error: unknown): string | undefined {
   if (!(error instanceof ApiError)) return undefined;
   const body = error.body;
   if (typeof body !== 'object' || body === null || !('code' in body)) return undefined;
