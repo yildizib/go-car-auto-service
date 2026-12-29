@@ -1,0 +1,40 @@
+# Go Electric
+
+**TR —** Go Electric, elektrikli otomobil ve hafif ticari araç servisleri için çok kiracılı (multi-tenant) bir SaaS'tır. Personel uygulaması randevu, araç kabul, iş emri, parça ve teslim süreçlerini yönetir; platform yönetim paneli kiracıları ve destek oturumlarını yönetir. İki istemci de kurulabilir PWA'dır ve aynı alan adında çalışır: personel `/`, platform yönetimi `/admin/`. Tüm iş verisi çevrimiçidir; cihazda iş verisi tutulmaz.
+
+**EN —** Go Electric is a multi-tenant SaaS for electric car and van workshops. The staff app covers appointments, vehicle intake, work orders, parts, and handover; the platform admin app manages tenants and support sessions. Both clients are installable PWAs on the same domain: staff at `/`, platform admin at `/admin/`. All business data is online-only; nothing is stored on the device.
+
+## Quick start
+
+Requirements: Docker with Compose v2.
+
+```sh
+cp .env.example .env
+docker compose up --build
+```
+
+Open <http://localhost:8080> (staff) and <http://localhost:8080/admin/> (platform admin). The API is at <http://localhost:8080/api/v1/health>. Only the `proxy` service is published to the host; the database, API, and OCR services are reachable only inside the Compose network.
+
+### Development (hot reload)
+
+```sh
+docker compose -f compose.yaml -f compose.dev.yaml up --build
+```
+
+Same URLs; the PWAs run through Vite dev servers and the API in watch mode.
+
+### Testing on a phone in the LAN
+
+Service workers and camera access need HTTPS. Set `SITE_ADDRESS=https://<your-LAN-IP>` and `TLS_MODE=internal` in `.env`, restart, then trust Caddy's local root CA on the phone (`docker compose exec proxy cat /data/caddy/pki/authorities/local/root.crt`).
+
+### Server
+
+On the server set `SITE_ADDRESS` to the domain, `HTTP_PORT=80`, `HTTPS_PORT=443`, strong passwords, and `MEDIA_PATH` to the mounted disk; then `docker compose up -d --build`. Caddy obtains certificates automatically. Update with `git pull && docker compose up -d --build`.
+
+## Documentation
+
+- [Product plan](docs/PLAN.md)
+- [Screen flows](docs/FLOWS.md)
+- [Database design](docs/ERD.md)
+- [Development and release workflow](docs/WORKFLOW.md)
+- [Technical design](docs/superpowers/specs/2026-12-29-pwa-platform-design.md)

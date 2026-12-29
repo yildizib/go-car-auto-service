@@ -8,13 +8,14 @@ This is the entry point for the product plan. The [screen flows](FLOWS.md), [dat
 
 - Build an online-only, multi-tenant SaaS for electric car and van service businesses. Pilot with one tenant and one location without hard-coding either limit.
 - Build the staff client as an installable, responsive **Progressive Web App (PWA)** using **React + TypeScript + Vite**. The service worker caches only the static app shell and versioned assets for fast loading and installability; all business data remains online-only (no offline data sync or local business database).
-- Ship the platform administrator interface as a **separate installable PWA** on its own subdomain with its own manifest, build, deployment, platform identity, and server authorization path. Staff routes never expose platform administration.
+- Ship the platform administrator interface as a **separate installable PWA** on the same domain under `/admin/` with its own manifest, build, deployment, platform identity, and server authorization path. Staff routes never expose platform administration.
 - Provide Turkish, English, and Spanish UI and checklist template text. Staff-entered free text remains in its original language.
 - The server application clock creates all automatic timestamps (`created_at`, `updated_at`, visit, handover, timeline, and audit) in UTC. Ordinary mutations send no client event time. APIs return UTC ISO 8601 timestamps with `Z`; apps display them in the device's local time. Appointments are the only special case: staff choose a date and time in the service location's configured IANA zone. The client sends that local choice, zone, and UTC offset; server code validates them and stores the resulting UTC instant plus a snapshot of the location zone. Appointment screens label the service-location time and zone. Appointment day lists use the location's local day, converted to a UTC range in server code. No app-level time-zone setting or customer time-zone preference is needed in V1.
-- Use a TypeScript/NestJS/TypeORM/PostgreSQL modular monolith. Separate domain rules and use cases from HTTP and persistence adapters. Use migrations and transactions. API instances are stateless and may run concurrently.
+- Use a TypeScript/NestJS/Drizzle/PostgreSQL modular monolith. Separate domain rules and use cases from HTTP and persistence adapters. Use migrations and transactions. API instances are stateless and may run concurrently.
 - Use a shared PostgreSQL database with tenant-scoped rows, composite tenant foreign keys, and PostgreSQL row-level security. A tenant can have many service locations. Customers and vehicles are shared among locations of the same tenant and are never shared across independent tenants.
 - Store media behind a storage port. The first VPS deployment uses private files on a shared externally mounted HDD; an S3-compatible adapter is the later multi-host path. Back up the database and media off-site with encryption and test restores.
-- Pilot the staff PWA on modern mobile and desktop browsers (installable via Web App Manifest and HTTPS) and deploy the separate platform admin PWA on its own subdomain.
+- Pilot the staff PWA on modern mobile and desktop browsers (installable via Web App Manifest and HTTPS) and deploy the separate platform admin PWA under `/admin/` on the same domain.
+- Run the whole stack with Docker Compose locally and on the server; only the reverse proxy is exposed.
 
 ## People, vehicles, and locations
 

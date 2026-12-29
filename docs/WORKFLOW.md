@@ -12,7 +12,7 @@ This is Go Electric's issue-based `develop`/`main` workflow for its React/Vite P
 
 ## Versioning and release paths
 
-Server and web clients use independent SemVer versions: `server/vX.Y.Z` and `client/vX.Y.Z`. The staff PWA and the separate platform admin PWA are built and deployed separately (different subdomains, manifests, and bundles). During the pilot, `0.x` versions communicate that the product is still evolving.
+Server and web clients use independent SemVer versions: `server/vX.Y.Z` and `client/vX.Y.Z`. The staff PWA and the separate platform admin PWA are built and deployed separately (same domain: staff at `/`, admin at `/admin/`; separate manifests, service-worker scopes, and bundles). During the pilot, `0.x` versions communicate that the product is still evolving.
 
 ```mermaid
 flowchart LR
