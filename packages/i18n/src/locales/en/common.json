@@ -175,5 +175,87 @@
         "generic": "The tenant could not be provisioned. Try again."
       }
     }
+  },
+  "frontDesk": {
+    "nav": {
+      "appointments": "Appointments",
+      "customers": "Customers & vehicles",
+      "visits": "Visits",
+      "label": "Menu"
+    },
+    "common": {
+      "loading": "Loading…",
+      "empty": "No records.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "active": "Active",
+      "inactive": "Inactive",
+      "open": "Open",
+      "back": "Back"
+    },
+    "customers": {
+      "title": "Customers & vehicles",
+      "searchLabel": "Search (name, phone, plate)",
+      "customersHeading": "Customers",
+      "vehiclesHeading": "Vehicles",
+      "add": "New customer",
+      "kind": {
+        "label": "Type",
+        "person": "Individual",
+        "organization": "Organization"
+      },
+      "displayName": "Name / company",
+      "contactName": "Primary contact name",
+      "contactPhone": "Phone",
+      "contactEmail": "Email",
+      "errors": {
+        "nameRequired": "This field is required.",
+        "contactRequired": "An organization needs a primary contact name."
+      },
+      "created": "{{name}} created.",
+      "openCreated": "Open customer",
+      "duplicates": {
+        "title": "Similar records exist",
+        "intro": "The customer was created anyway. Could it be the same person?"
+      },
+      "noOwner": "No customer assigned",
+      "detail": {
+        "title": "Customer",
+        "contacts": "Contacts",
+        "vehicles": "Add vehicle",
+        "history": "History",
+        "visits": "Visits",
+        "appointments": "Appointments",
+        "noHistory": "No history yet.",
+        "notFound": "Customer not found.",
+        "primary": "primary"
+      }
+    },
+    "vehicles": {
+      "plate": "Plate",
+      "vin": "VIN",
+      "make": "Make",
+      "model": "Model",
+      "year": "Year",
+      "plateRequired": "Plate is required.",
+      "vinWarning": "Check the VIN: the vehicle was saved anyway.",
+      "added": "{{plate}} added."
+    },
+    "errors": {
+      "generic": "The action could not be completed. Try again.",
+      "version_conflict": "The record was changed by someone else. Refresh and try again.",
+      "vin_taken": "This VIN is already registered on another vehicle.",
+      "primary_contact_required": "An organization needs a primary contact.",
+      "vehicle_locked": "Plate and VIN of a delivered vehicle cannot be changed.",
+      "has_open_visit": "A record with an open visit cannot be deactivated.",
+      "wrong_location": "This record belongs to another location; switch to it first.",
+      "appointment_not_scheduled": "The appointment is no longer scheduled.",
+      "appointment_already_converted": "This appointment was already converted into a visit.",
+      "customer_inactive": "The customer is inactive.",
+      "vehicle_inactive": "The vehicle is inactive.",
+      "customer_not_current": "The selected customer is not the vehicle’s current owner.",
+      "location_not_assigned": "You are not assigned to this location.",
+      "location_inactive": "The location is inactive."
+    }
   }
 }

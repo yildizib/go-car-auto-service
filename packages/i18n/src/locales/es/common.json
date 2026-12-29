@@ -175,5 +175,87 @@
         "generic": "No se pudo crear el tenant. Inténtelo de nuevo."
       }
     }
+  },
+  "frontDesk": {
+    "nav": {
+      "appointments": "Citas",
+      "customers": "Clientes y vehículos",
+      "visits": "Visitas",
+      "label": "Menú"
+    },
+    "common": {
+      "loading": "Cargando…",
+      "empty": "Sin registros.",
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "active": "Activo",
+      "inactive": "Inactivo",
+      "open": "Abrir",
+      "back": "Volver"
+    },
+    "customers": {
+      "title": "Clientes y vehículos",
+      "searchLabel": "Buscar (nombre, teléfono, matrícula)",
+      "customersHeading": "Clientes",
+      "vehiclesHeading": "Vehículos",
+      "add": "Nuevo cliente",
+      "kind": {
+        "label": "Tipo",
+        "person": "Particular",
+        "organization": "Empresa"
+      },
+      "displayName": "Nombre / empresa",
+      "contactName": "Nombre del contacto principal",
+      "contactPhone": "Teléfono",
+      "contactEmail": "Correo",
+      "errors": {
+        "nameRequired": "Este campo es obligatorio.",
+        "contactRequired": "Una empresa necesita un contacto principal."
+      },
+      "created": "{{name}} creado.",
+      "openCreated": "Abrir cliente",
+      "duplicates": {
+        "title": "Existen registros similares",
+        "intro": "El cliente se creó igualmente. ¿Podría ser la misma persona?"
+      },
+      "noOwner": "Sin cliente asignado",
+      "detail": {
+        "title": "Cliente",
+        "contacts": "Contactos",
+        "vehicles": "Añadir vehículo",
+        "history": "Historial",
+        "visits": "Visitas",
+        "appointments": "Citas",
+        "noHistory": "Aún no hay historial.",
+        "notFound": "Cliente no encontrado.",
+        "primary": "principal"
+      }
+    },
+    "vehicles": {
+      "plate": "Matrícula",
+      "vin": "VIN",
+      "make": "Marca",
+      "model": "Modelo",
+      "year": "Año",
+      "plateRequired": "La matrícula es obligatoria.",
+      "vinWarning": "Revise el VIN: el vehículo se guardó igualmente.",
+      "added": "{{plate}} añadido."
+    },
+    "errors": {
+      "generic": "No se pudo completar la acción. Inténtelo de nuevo.",
+      "version_conflict": "Otra persona modificó el registro. Actualice e inténtelo de nuevo.",
+      "vin_taken": "Este VIN ya está registrado en otro vehículo.",
+      "primary_contact_required": "Una empresa necesita un contacto principal.",
+      "vehicle_locked": "La matrícula y el VIN de un vehículo entregado no se pueden cambiar.",
+      "has_open_visit": "Un registro con una visita abierta no se puede desactivar.",
+      "wrong_location": "Este registro pertenece a otra sede; cámbiese a ella primero.",
+      "appointment_not_scheduled": "La cita ya no está programada.",
+      "appointment_already_converted": "Esta cita ya se convirtió en visita.",
+      "customer_inactive": "El cliente está inactivo.",
+      "vehicle_inactive": "El vehículo está inactivo.",
+      "customer_not_current": "El cliente elegido no es el titular actual del vehículo.",
+      "location_not_assigned": "No está asignado a esta sede.",
+      "location_inactive": "La sede está inactiva."
+    }
   }
 }

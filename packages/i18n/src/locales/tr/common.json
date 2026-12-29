@@ -175,5 +175,87 @@
         "generic": "Tenant oluşturulamadı. Tekrar deneyin."
       }
     }
+  },
+  "frontDesk": {
+    "nav": {
+      "appointments": "Randevular",
+      "customers": "Müşteri & Araç",
+      "visits": "Ziyaretler",
+      "label": "Menü"
+    },
+    "common": {
+      "loading": "Yükleniyor…",
+      "empty": "Kayıt yok.",
+      "save": "Kaydet",
+      "cancel": "Vazgeç",
+      "active": "Aktif",
+      "inactive": "Pasif",
+      "open": "Aç",
+      "back": "Geri"
+    },
+    "customers": {
+      "title": "Müşteri & Araç",
+      "searchLabel": "Ara (ad, telefon, plaka)",
+      "customersHeading": "Müşteriler",
+      "vehiclesHeading": "Araçlar",
+      "add": "Yeni müşteri",
+      "kind": {
+        "label": "Tür",
+        "person": "Bireysel",
+        "organization": "Kurumsal"
+      },
+      "displayName": "Ad / Unvan",
+      "contactName": "Birincil iletişim adı",
+      "contactPhone": "Telefon",
+      "contactEmail": "E-posta",
+      "errors": {
+        "nameRequired": "Bu alan zorunlu.",
+        "contactRequired": "Kurumsal müşteri için birincil iletişim adı zorunlu."
+      },
+      "created": "{{name}} oluşturuldu.",
+      "openCreated": "Müşteriyi aç",
+      "duplicates": {
+        "title": "Benzer kayıtlar var",
+        "intro": "Müşteri yine de oluşturuldu. Aynı kişi olabilir mi?"
+      },
+      "noOwner": "Müşteri atanmamış",
+      "detail": {
+        "title": "Müşteri",
+        "contacts": "İletişim",
+        "vehicles": "Araç ekle",
+        "history": "Geçmiş",
+        "visits": "Ziyaretler",
+        "appointments": "Randevular",
+        "noHistory": "Geçmiş yok.",
+        "notFound": "Müşteri bulunamadı.",
+        "primary": "birincil"
+      }
+    },
+    "vehicles": {
+      "plate": "Plaka",
+      "vin": "Şasi no (VIN)",
+      "make": "Marka",
+      "model": "Model",
+      "year": "Yıl",
+      "plateRequired": "Plaka zorunlu.",
+      "vinWarning": "Bu şasi no için uyarı: kayıt yine de eklendi, değerleri kontrol edin.",
+      "added": "{{plate}} eklendi."
+    },
+    "errors": {
+      "generic": "İşlem tamamlanamadı. Tekrar deneyin.",
+      "version_conflict": "Kayıt başka biri tarafından değiştirildi. Yenileyip tekrar deneyin.",
+      "vin_taken": "Bu şasi no başka bir araçta kayıtlı.",
+      "primary_contact_required": "Kurumsal müşteri için birincil iletişim gerekli.",
+      "vehicle_locked": "Teslim edilmiş aracın plaka/şasi bilgisi değiştirilemez.",
+      "has_open_visit": "Açık ziyareti olan kayıt pasifleştirilemez.",
+      "wrong_location": "Bu kayıt başka bir lokasyona ait; o lokasyonu seçin.",
+      "appointment_not_scheduled": "Randevu artık planlı durumda değil.",
+      "appointment_already_converted": "Bu randevu zaten ziyarete dönüştürüldü.",
+      "customer_inactive": "Müşteri pasif.",
+      "vehicle_inactive": "Araç pasif.",
+      "customer_not_current": "Seçilen müşteri aracın güncel sahibi değil.",
+      "location_not_assigned": "Bu lokasyona atanmadınız.",
+      "location_inactive": "Lokasyon pasif."
+    }
   }
 }
