@@ -279,6 +279,36 @@
         "timeRequired": "Tarih ve saat zorunlu.",
         "reasonRequired": "İptal nedeni zorunlu."
       }
+    },
+    "intake": {
+      "title": "Araç kabul",
+      "receive": "Kabul et",
+      "select": "Seç",
+      "change": "Değiştir",
+      "stepCustomer": "1. Müşteri",
+      "stepVehicle": "2. Araç",
+      "stepHandover": "3. Teslim bilgileri",
+      "newCustomer": "Yeni müşteri",
+      "newVehicle": "Yeni araç",
+      "summaryCustomer": "Müşteri",
+      "summaryVehicle": "Araç",
+      "dropoffName": "Teslim eden adı",
+      "dropoffPhone": "Teslim eden telefon",
+      "nationalId": "Kimlik no (yalnızca yazılır, gösterilmez)",
+      "odometerKnown": "Kilometre girilecek",
+      "odometerKm": "Kilometre",
+      "odometerUnavailable": "Kilometre okunamıyor",
+      "unavailableReason": "Okunamama nedeni",
+      "submit": "Ziyareti aç",
+      "makePrimary": "Bu müşteriyi aracın birincil müşterisi yap",
+      "errors": {
+        "odometerRequired": "Kilometre ya da okunamama nedeni gerekli.",
+        "nameRequired": "Teslim eden adı gerekli.",
+        "phoneRequired": "Teslim eden telefon gerekli."
+      }
+    },
+    "visits": {
+      "title": "Ziyaret"
     }
   }
 }

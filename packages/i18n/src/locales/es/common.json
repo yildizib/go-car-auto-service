@@ -279,6 +279,36 @@
         "timeRequired": "La fecha y la hora son obligatorias.",
         "reasonRequired": "El motivo de cancelación es obligatorio."
       }
+    },
+    "intake": {
+      "title": "Recepción del vehículo",
+      "receive": "Recibir",
+      "select": "Elegir",
+      "change": "Cambiar",
+      "stepCustomer": "1. Cliente",
+      "stepVehicle": "2. Vehículo",
+      "stepHandover": "3. Datos de entrega",
+      "newCustomer": "Nuevo cliente",
+      "newVehicle": "Nuevo vehículo",
+      "summaryCustomer": "Cliente",
+      "summaryVehicle": "Vehículo",
+      "dropoffName": "Entregado por",
+      "dropoffPhone": "Teléfono de quien entrega",
+      "nationalId": "Documento de identidad (solo escritura, nunca se muestra)",
+      "odometerKnown": "Indicar kilometraje",
+      "odometerKm": "Kilometraje",
+      "odometerUnavailable": "Kilometraje ilegible",
+      "unavailableReason": "Motivo por el que no se lee",
+      "submit": "Abrir visita",
+      "makePrimary": "Hacer de este cliente el principal del vehículo",
+      "errors": {
+        "odometerRequired": "Se requiere el kilometraje o un motivo.",
+        "nameRequired": "El nombre de quien entrega es obligatorio.",
+        "phoneRequired": "El teléfono de quien entrega es obligatorio."
+      }
+    },
+    "visits": {
+      "title": "Visita"
     }
   }
 }

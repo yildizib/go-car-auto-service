@@ -279,6 +279,36 @@
         "timeRequired": "Date and time are required.",
         "reasonRequired": "A cancellation reason is required."
       }
+    },
+    "intake": {
+      "title": "Vehicle intake",
+      "receive": "Receive",
+      "select": "Select",
+      "change": "Change",
+      "stepCustomer": "1. Customer",
+      "stepVehicle": "2. Vehicle",
+      "stepHandover": "3. Drop-off details",
+      "newCustomer": "New customer",
+      "newVehicle": "New vehicle",
+      "summaryCustomer": "Customer",
+      "summaryVehicle": "Vehicle",
+      "dropoffName": "Dropped off by",
+      "dropoffPhone": "Drop-off phone",
+      "nationalId": "National ID (write-only, never shown)",
+      "odometerKnown": "Enter odometer",
+      "odometerKm": "Odometer (km)",
+      "odometerUnavailable": "Odometer unreadable",
+      "unavailableReason": "Reason it is unreadable",
+      "submit": "Open visit",
+      "makePrimary": "Make this customer the vehicle’s primary customer",
+      "errors": {
+        "odometerRequired": "An odometer reading or a reason is required.",
+        "nameRequired": "Drop-off name is required.",
+        "phoneRequired": "Drop-off phone is required."
+      }
+    },
+    "visits": {
+      "title": "Visit"
     }
   }
 }

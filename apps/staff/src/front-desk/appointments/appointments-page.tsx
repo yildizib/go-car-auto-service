@@ -7,6 +7,7 @@ import {
 } from '@ge/api-client';
 import { Button, StatusBadge, TextField } from '@ge/ui';
 import { useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../../auth/use-session.js';
@@ -186,6 +187,19 @@ export function AppointmentsPage() {
             ) : null}
             {a.status === 'scheduled' ? (
               <div className="mt-2 flex flex-wrap gap-2">
+                {can('visit.create') ? (
+                  <Link
+                    to="/intake"
+                    search={{
+                      appointmentId: a.id,
+                      ...(a.customer ? { customerId: a.customer.id } : {}),
+                      ...(a.vehicle ? { vehicleId: a.vehicle.id } : {}),
+                    }}
+                    className="inline-flex items-center rounded-md bg-brand px-3 py-1.5 text-sm font-bold text-white"
+                  >
+                    {t('frontDesk.intake.receive')}
+                  </Link>
+                ) : null}
                 {can('appointment.update') ? (
                   <Button
                     variant="soft"
