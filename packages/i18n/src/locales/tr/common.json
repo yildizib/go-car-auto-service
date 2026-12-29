@@ -1,0 +1,11 @@
+{
+  "app": { "staffTitle": "Go Electric Servis", "adminTitle": "Go Electric Platform" },
+  "status": {
+    "ok": "Hazır",
+    "checking": "Bağlantı kontrol ediliyor…",
+    "unavailable": "Servise şu anda ulaşılamıyor. Bağlantınızı kontrol edip tekrar deneyin."
+  },
+  "language": { "label": "Dil", "tr": "Türkçe", "en": "English", "es": "Español" },
+  "update": { "available": "Yeni sürüm hazır.", "reload": "Yenile" },
+  "notFound": "Sayfa bulunamadı."
+}

@@ -1,0 +1,14 @@
+/* Platform admin palette (prototype body.theme-admin). Import after theme.css. */
+.theme-admin {
+  --color-bg: #f3f5f9;
+  --color-surface: #ffffff;
+  --color-surface-soft: #eef2f8;
+  --color-ink: #111b2a;
+  --color-ink-2: #34445a;
+  --color-muted: #637388;
+  --color-line: #d9e1ec;
+  --color-brand: #132238;
+  --color-brand-2: #1e3759;
+  --color-accent: #5fa8ff;
+  --color-accent-ink: #0a1f38;
+}

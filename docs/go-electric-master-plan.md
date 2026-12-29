@@ -1,3 +1,5 @@
+> **Superseded.** This Turkish draft describes an earlier Flutter-based plan. The current plan is [PLAN.md](PLAN.md) and the technical design is [superpowers/specs/2026-12-29-pwa-platform-design.md](superpowers/specs/2026-12-29-pwa-platform-design.md). Do not update this file.
+
 # Go Electric V1 — Ürün, ekranlar, veritabanı ve teslim planı
 
 ## 1. Ürün ve dokümantasyon

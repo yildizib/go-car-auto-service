@@ -1,0 +1,11 @@
+{
+  "app": { "staffTitle": "Go Electric Service", "adminTitle": "Go Electric Platform" },
+  "status": {
+    "ok": "Ready",
+    "checking": "Checking connection…",
+    "unavailable": "The service is unavailable right now. Check your connection and try again."
+  },
+  "language": { "label": "Language", "tr": "Türkçe", "en": "English", "es": "Español" },
+  "update": { "available": "A new version is ready.", "reload": "Reload" },
+  "notFound": "Page not found."
+}

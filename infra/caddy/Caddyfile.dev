@@ -1,0 +1,29 @@
+# Dev proxy (compose.dev.yaml): same single entry point, routed to the Vite dev servers.
+{$SITE_ADDRESS} {
+	import tls/{$TLS_MODE}.caddy
+
+	header {
+		# Dev only: Vite's HMR client needs websockets and the React refresh preamble is inline.
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' ws: wss:; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		Cache-Control no-store
+		-Server
+	}
+
+	redir /admin /admin/ 308
+
+	handle /api/* {
+		reverse_proxy {
+			dynamic a api 3000
+		}
+	}
+
+	handle /admin/* {
+		reverse_proxy admin-dev:5174
+	}
+
+	handle {
+		reverse_proxy staff-dev:5173
+	}
+}

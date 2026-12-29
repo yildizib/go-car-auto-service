@@ -4,15 +4,15 @@ This is Go Electric's issue-based `develop`/`main` workflow for its React/Vite P
 
 ## Branches and reviews
 
-- `main` is the released line. `develop` is the integration line. Protect both: changes arrive through reviewed PRs with required checks; no direct commits or force merges.
-- Track each reviewable unit in an issue. Agent-created branches start from `develop` and use `codex/feature/<slug>-<issue>`, `codex/fix/<slug>-<issue>`, or `codex/chore/<slug>-<issue>`. Use one branch and PR for one cohesive issue; use multiple commits when useful.
-- Commit subjects use `#<issue>: <imperative summary>` after the user has authorized a commit. PRs for ordinary work target `develop`. The user owns review and merge decisions.
+- `main` is the released line. `develop` is the integration line and the repository's default branch on GitHub. Protect both: changes arrive through reviewed PRs with required checks; no direct commits or force merges.
+- Track each reviewable unit in a GitHub issue, opened when planned work starts (for example, one issue per delivery slice). Agent-created branches start from `develop` and use `codex/feature/<slug>-<issue>`, `codex/fix/<slug>-<issue>`, or `codex/chore/<slug>-<issue>`. Use one branch and PR for one cohesive issue; use multiple commits when useful.
+- Commit subjects use `#<issue>: <imperative summary>` after the user has authorized a commit. AI-assisted commits end with the `Co-Authored-By` trailer and, as the last line, `AI-<model>` naming the model ID (for example `AI-claude-opus-5-5`). PRs for ordinary work target `develop`. The user owns review and merge decisions.
 - Urgent production fixes branch from `main` as `codex/hotfix/<slug>-<issue>`, target `main`, and are then brought back into `develop`.
 - Do not create a branch, commit, push, PR, merge, tag, deploy, or publish merely because this document describes the workflow. The user's explicit request controls those actions.
 
 ## Versioning and release paths
 
-Server and web clients use independent SemVer versions: `server/vX.Y.Z` and `client/vX.Y.Z`. The staff PWA and the separate platform admin PWA are built and deployed separately (different subdomains, manifests, and bundles). During the pilot, `0.x` versions communicate that the product is still evolving.
+Server and web clients use independent SemVer versions: `server/vX.Y.Z` and `client/vX.Y.Z`. The staff PWA and the separate platform admin PWA are built and deployed separately (same domain: staff at `/`, admin at `/admin/`; separate manifests, service-worker scopes, and bundles). During the pilot, `0.x` versions communicate that the product is still evolving.
 
 ```mermaid
 flowchart LR
@@ -43,4 +43,23 @@ Before requesting review, run checks relevant to the change:
 | Infrastructure | Container configuration validation, non-root runtime check, backup and restore test when storage or database operations change |
 | Documentation | Markdown links, Mermaid syntax, terminology, and agreement among plan, flows, ERD, and release rules |
 
-CI should run the relevant gates on PRs to `develop` and `main`. Exact command names and pinned tool versions belong here once project manifests and CI exist; use only commands applicable to this repository.
+CI (`.github/workflows/ci.yml`) runs these gates on PRs to `develop` and `main` and on pushes to them. Pinned tools: Node 26, pnpm 11.20.0 (installed with `npm install --global`; Node 26 has no corepack), Python 3.13 with uv for OCR, Docker Compose v2.
+
+| Gate | Command | CI job |
+| --- | --- | --- |
+| Formatting | `pnpm format:check` | `checks` |
+| License (`AGPL-3.0-or-later` in `LICENSE` and every manifest) | `node scripts/check-license.mjs` | `checks` |
+| Lint | `pnpm lint` | `checks` |
+| Types | `pnpm typecheck` | `checks` |
+| Unit and component tests | `pnpm test` | `checks` |
+| API contract drift | `pnpm api:check` (regenerates OpenAPI + client, fails on diff) | `checks` |
+| Build | `pnpm build` | `checks` |
+| PWA manifest and SW scope | `node scripts/check-pwa.mjs apps/staff/dist / --deny '/^\/admin\//,/^\/api\//'` and `node scripts/check-pwa.mjs apps/admin/dist /admin/ --deny '/^\/api\//'` | `checks` |
+| Database integration (Testcontainers) | `pnpm --filter @ge/server test:int` | `integration` |
+| OCR service | `cd apps/ocr && uv run pytest` | `integration` |
+| Compose stack smoke | `cp .env.example .env && docker compose up -d --build --wait && ./scripts/smoke-stack.sh` | `stack` |
+| Database backup and restore | `./scripts/check-backup.sh` (against the running stack) | `stack` |
+| Visual parity with `docs/pwa-prototype` | `pnpm --filter @ge/e2e test:visual`, then review the side-by-side screenshots in `e2e/visual-output/` and record the verdict | `stack` (screenshots uploaded as an artifact) |
+| End-to-end PWA | `pnpm turbo run build --filter='@ge/e2e^...'` once, then `pnpm --filter @ge/e2e test:e2e` (against the running stack) | `stack` |
+
+Locally, `docker compose -f compose.yaml -f compose.dev.yaml up --build` runs the hot-reload stack; PWA and CSP behaviour is verified only on the default stack.

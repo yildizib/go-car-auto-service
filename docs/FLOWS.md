@@ -205,7 +205,7 @@ flowchart LR
 
 ## F16. Platform administration
 
-The separate platform admin PWA (own subdomain, manifest, build, and auth path) requires strong MFA. Platform Admin creates tenants and their first Tenant Admin. A support session requires tenant, reason, and expiry; it is read-only and every support read is audited. Platform identity is never a tenant role.
+The separate platform admin PWA (served under `/admin/` on the same domain, with its own manifest, build, service-worker scope, and auth path) requires strong MFA. Platform Admin creates tenants and their first Tenant Admin. A support session requires tenant, reason, and expiry; it is read-only and every support read is audited. Platform identity is never a tenant role.
 
 ```mermaid
 flowchart LR

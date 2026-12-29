@@ -1,0 +1,10 @@
+{
+  "extends": "@ge/config/tsconfig.node.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2023", "DOM"]
+  },
+  "include": ["tests", "playwright.config.ts", "playwright.visual.config.ts"]
+}

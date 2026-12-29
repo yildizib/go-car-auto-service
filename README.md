@@ -1,0 +1,48 @@
+# Go Electric
+
+**TR —** Go Electric, elektrikli otomobil ve hafif ticari araç servisleri için çok kiracılı (multi-tenant) bir SaaS'tır. Personel uygulaması randevu, araç kabul, iş emri, parça ve teslim süreçlerini yönetir; platform yönetim paneli kiracıları ve destek oturumlarını yönetir. İki istemci de kurulabilir PWA'dır ve aynı alan adında çalışır: personel `/`, platform yönetimi `/admin/`. Tüm iş verisi çevrimiçidir; cihazda iş verisi tutulmaz.
+
+**EN —** Go Electric is a multi-tenant SaaS for electric car and van workshops. The staff app covers appointments, vehicle intake, work orders, parts, and handover; the platform admin app manages tenants and support sessions. Both clients are installable PWAs on the same domain: staff at `/`, platform admin at `/admin/`. All business data is online-only; nothing is stored on the device.
+
+## Quick start
+
+Requirements: Docker with Compose v2.
+
+```sh
+cp .env.example .env
+docker compose up --build
+```
+
+Open <http://localhost:8080> (staff) and <http://localhost:8080/admin/> (platform admin). The API is at <http://localhost:8080/api/v1/health>. Only the `proxy` service is published to the host; the database, API, and OCR services are reachable only inside the Compose network.
+
+### Development (hot reload)
+
+```sh
+docker compose -f compose.yaml -f compose.dev.yaml up --build
+```
+
+Same URLs; the PWAs run through Vite dev servers (HMR over the proxy) and the API in watch mode. The repository is bind-mounted, so edits on the host reload immediately. A one-shot `deps` service installs dependencies into named volumes and builds the shared `packages/*` first; after changing a shared package or the lockfile, run `docker compose -f compose.yaml -f compose.dev.yaml run --rm deps`. Still only `proxy` publishes ports. Service workers are not registered in dev mode; test PWA behaviour on the default (production) stack.
+
+### Testing on a phone in the LAN
+
+Service workers and camera access need HTTPS. Set `SITE_ADDRESS=https://<your-LAN-IP>` and `TLS_MODE=internal` in `.env`, restart, open `https://<your-LAN-IP>:8443` (the `HTTPS_PORT`), then trust Caddy's local root CA on the phone (`docker compose exec proxy cat /data/caddy/pki/authorities/local/root.crt`).
+
+### Server
+
+On the server set `SITE_ADDRESS` to the domain, `HTTP_PORT=80`, `HTTPS_PORT=443`, strong URL-safe passwords for the three `*_PASSWORD` values (e.g. `openssl rand -hex 32`; they are embedded in connection URLs), and `PGDATA_PATH`, `MEDIA_PATH`, `BACKUP_PATH` to directories on the mounted physical disk (`sudo chown -R 1000:1000 <MEDIA_PATH>`); then `docker compose up -d --build`. Caddy obtains certificates automatically. Update with `git pull && docker compose up -d --build`.
+
+### Backups
+
+The `db-backup` service dumps the database once a day (`BACKUP_SCHEDULE`, UTC) to `<BACKUP_PATH>/YYYY-MM-DD.sql.gz`, for example `2026-12-29.sql.gz`, and deletes dumps older than `BACKUP_RETENTION_DAYS`. Run one now with `docker compose exec db-backup ge-backup`; verify with `./scripts/check-backup.sh`. Restore steps: [technical design §7a](docs/superpowers/specs/2026-12-29-pwa-platform-design.md).
+
+## Documentation
+
+- [Product plan](docs/PLAN.md)
+- [Screen flows](docs/FLOWS.md)
+- [Database design](docs/ERD.md)
+- [Development and release workflow](docs/WORKFLOW.md)
+- [Technical design](docs/superpowers/specs/2026-12-29-pwa-platform-design.md)
+
+## License
+
+GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`). See [LICENSE](LICENSE).
