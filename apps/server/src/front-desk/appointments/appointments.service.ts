@@ -19,7 +19,7 @@ type Row = typeof appointment.$inferSelect;
 export class AppointmentsService {
   constructor(private readonly history: HistoryWriter) {}
 
-  private async view(tx: Tx, actor: Actor, rows: Row[]): Promise<AppointmentView[]> {
+  async toViews(tx: Tx, actor: Actor, rows: Row[]): Promise<AppointmentView[]> {
     const customers = new Map<string, string>();
     const vehicles = new Map<string, string>();
     const cids = [...new Set(rows.flatMap((r) => (r.customerId ? [r.customerId] : [])))];
@@ -66,7 +66,7 @@ export class AppointmentsService {
         ),
       )
       .orderBy(asc(appointment.scheduledAt), asc(appointment.id));
-    return this.view(tx, actor, rows);
+    return this.toViews(tx, actor, rows);
   }
 
   private async load(tx: Tx, actor: Actor, id: string): Promise<Row> {
@@ -129,7 +129,7 @@ export class AppointmentsService {
       eventData: { scheduledAt: body.scheduledAt },
       locationId,
     });
-    return (await this.view(tx, actor, [created]))[0] as AppointmentView;
+    return (await this.toViews(tx, actor, [created]))[0] as AppointmentView;
   }
 
   async update(
@@ -171,7 +171,7 @@ export class AppointmentsService {
       eventData: { scheduledAt: after.scheduledAt.toISOString() },
       locationId: after.locationId,
     });
-    return (await this.view(tx, actor, [after]))[0] as AppointmentView;
+    return (await this.toViews(tx, actor, [after]))[0] as AppointmentView;
   }
 
   async cancel(
@@ -209,6 +209,6 @@ export class AppointmentsService {
       eventData: { reason: body.reason },
       locationId: after.locationId,
     });
-    return (await this.view(tx, actor, [after]))[0] as AppointmentView;
+    return (await this.toViews(tx, actor, [after]))[0] as AppointmentView;
   }
 }

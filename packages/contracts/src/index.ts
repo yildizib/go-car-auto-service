@@ -8,4 +8,5 @@ export * from './schemas/customers.js';
 export * from './schemas/vehicles.js';
 export * from './schemas/appointments.js';
 export * from './schemas/history.js';
+export * from './schemas/history-views.js';
 export * from './schemas/visits.js';
