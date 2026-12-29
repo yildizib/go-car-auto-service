@@ -1,0 +1,106 @@
+# Local hot-reload override:
+#   docker compose -f compose.yaml -f compose.dev.yaml up --build
+# The repo is bind-mounted; node_modules live in named volumes (Linux binaries, not the host's).
+# Still only `proxy` publishes ports.
+
+x-dev-node: &dev-node
+  build:
+    context: .
+    dockerfile: infra/node-dev.Dockerfile
+  image: goelectric/node-dev:local
+  working_dir: /repo
+  networks: [internal]
+  volumes: &dev-volumes
+    - .:/repo
+    - nm_root:/repo/node_modules
+    - nm_server:/repo/apps/server/node_modules
+    - nm_staff:/repo/apps/staff/node_modules
+    - nm_admin:/repo/apps/admin/node_modules
+    - nm_config:/repo/packages/config/node_modules
+    - nm_contracts:/repo/packages/contracts/node_modules
+    - nm_api_client:/repo/packages/api-client/node_modules
+    - nm_i18n:/repo/packages/i18n/node_modules
+    - nm_ui:/repo/packages/ui/node_modules
+    - nm_e2e:/repo/e2e/node_modules
+    - pnpm_store:/pnpm-store
+
+services:
+  deps:
+    <<: *dev-node
+    # Needs registry egress; the `internal` network has none. Ports: none.
+    networks: [build]
+    command:
+      - sh
+      - -c
+      - pnpm install --frozen-lockfile --store-dir /pnpm-store && pnpm --filter "./packages/*" run build
+    restart: 'no'
+
+  staff-dev:
+    <<: *dev-node
+    command: ['pnpm', '--filter', '@ge/staff', 'dev']
+    environment:
+      VITE_HMR_CLIENT_PORT: ${HTTP_PORT:-8080}
+    depends_on:
+      deps:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  admin-dev:
+    <<: *dev-node
+    command: ['pnpm', '--filter', '@ge/admin', 'dev']
+    environment:
+      VITE_HMR_CLIENT_PORT: ${HTTP_PORT:-8080}
+    depends_on:
+      deps:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: infra/node-dev.Dockerfile
+    image: goelectric/node-dev:local
+    working_dir: /repo
+    command: ['pnpm', '--filter', '@ge/server', 'start:dev']
+    volumes: *dev-volumes
+    depends_on:
+      deps:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:3000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      interval: 5s
+      timeout: 3s
+      start_period: 60s
+      retries: 30
+
+  proxy:
+    build: !reset null
+    image: caddy:2-alpine
+    volumes:
+      - ./infra/caddy/Caddyfile.dev:/etc/caddy/Caddyfile:ro
+      - ./infra/caddy/tls:/etc/caddy/tls:ro
+    depends_on:
+      staff-dev:
+        condition: service_started
+      admin-dev:
+        condition: service_started
+
+networks:
+  build: {}
+
+volumes:
+  nm_root:
+  nm_server:
+  nm_staff:
+  nm_admin:
+  nm_config:
+  nm_contracts:
+  nm_api_client:
+  nm_i18n:
+  nm_ui:
+  nm_e2e:
+  pnpm_store:

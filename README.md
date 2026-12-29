@@ -21,7 +21,7 @@ Open <http://localhost:8080> (staff) and <http://localhost:8080/admin/> (platfor
 docker compose -f compose.yaml -f compose.dev.yaml up --build
 ```
 
-Same URLs; the PWAs run through Vite dev servers and the API in watch mode.
+Same URLs; the PWAs run through Vite dev servers (HMR over the proxy) and the API in watch mode. The repository is bind-mounted, so edits on the host reload immediately. A one-shot `deps` service installs dependencies into named volumes and builds the shared `packages/*` first; after changing a shared package or the lockfile, run `docker compose -f compose.yaml -f compose.dev.yaml run --rm deps`. Still only `proxy` publishes ports. Service workers are not registered in dev mode; test PWA behaviour on the default (production) stack.
 
 ### Testing on a phone in the LAN
 
