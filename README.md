@@ -29,7 +29,7 @@ Service workers and camera access need HTTPS. Set `SITE_ADDRESS=https://<your-LA
 
 ### Server
 
-On the server set `SITE_ADDRESS` to the domain, `HTTP_PORT=80`, `HTTPS_PORT=443`, strong passwords, and `PGDATA_PATH`, `MEDIA_PATH`, `BACKUP_PATH` to directories on the mounted physical disk (`sudo chown -R 1000:1000 <MEDIA_PATH>`); then `docker compose up -d --build`. Caddy obtains certificates automatically. Update with `git pull && docker compose up -d --build`.
+On the server set `SITE_ADDRESS` to the domain, `HTTP_PORT=80`, `HTTPS_PORT=443`, strong URL-safe passwords for the three `*_PASSWORD` values (e.g. `openssl rand -hex 32`; they are embedded in connection URLs), and `PGDATA_PATH`, `MEDIA_PATH`, `BACKUP_PATH` to directories on the mounted physical disk (`sudo chown -R 1000:1000 <MEDIA_PATH>`); then `docker compose up -d --build`. Caddy obtains certificates automatically. Update with `git pull && docker compose up -d --build`.
 
 ### Backups
 
