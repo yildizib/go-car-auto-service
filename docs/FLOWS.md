@@ -231,3 +231,5 @@ flowchart LR
   E --> F["Read-only support session"]
   F --> G["Audit every read"]
 ```
+
+**Admin PWA screens.** `/admin/login` runs the two steps in one card: password, then the 6-digit code. The challenge token is held in component state only. `/admin/tenants` lists tenants with their location and active-user counts. `/admin/provision` posts the tenant form; the temporary password appears once in a handoff card and is discarded when the view is left or closed. A taken admin login (`409 login_taken`) is shown on the admin login field.

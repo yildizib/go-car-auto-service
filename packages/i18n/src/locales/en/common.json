@@ -126,5 +126,54 @@
       "nameRequired": "Name is required.",
       "generic": "The action could not be completed. Try again."
     }
+  },
+  "admin": {
+    "login": {
+      "title": "Platform sign-in",
+      "badge": "Separate identity · Password + TOTP",
+      "next": "Continue to MFA →",
+      "code": "One-time 6-digit code",
+      "signIn": "Sign in securely"
+    },
+    "nav": {
+      "tenants": "Tenants",
+      "provision": "Provision tenant"
+    },
+    "tenants": {
+      "title": "Tenants",
+      "empty": "No tenants yet.",
+      "locations": "Locations",
+      "users": "Active users",
+      "created": "Created",
+      "status": {
+        "active": "Active",
+        "inactive": "Inactive",
+        "suspended": "Suspended"
+      }
+    },
+    "provision": {
+      "title": "Provision tenant",
+      "name": "Workshop name",
+      "locale": "Default language",
+      "locationName": "First location name",
+      "timeZone": "Time zone",
+      "adminLogin": "Admin login name",
+      "adminName": "Admin full name",
+      "submit": "Provision",
+      "submitting": "Provisioning…",
+      "done": {
+        "title": "Tenant provisioned",
+        "login": "Admin login name",
+        "password": "Temporary password",
+        "once": "This password will not be shown again. Pass it on to the admin securely.",
+        "copy": "Copy",
+        "copied": "Copied",
+        "close": "Close"
+      },
+      "errors": {
+        "login_taken": "This admin login name is already taken.",
+        "generic": "The tenant could not be provisioned. Try again."
+      }
+    }
   }
 }

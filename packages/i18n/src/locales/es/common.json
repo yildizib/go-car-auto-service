@@ -126,5 +126,54 @@
       "nameRequired": "El nombre es obligatorio.",
       "generic": "No se pudo completar la acción. Inténtelo de nuevo."
     }
+  },
+  "admin": {
+    "login": {
+      "title": "Acceso a la plataforma",
+      "badge": "Identidad separada · Contraseña + TOTP",
+      "next": "Continuar a MFA →",
+      "code": "Código de un solo uso de 6 dígitos",
+      "signIn": "Entrar de forma segura"
+    },
+    "nav": {
+      "tenants": "Tenants",
+      "provision": "Crear tenant"
+    },
+    "tenants": {
+      "title": "Tenants",
+      "empty": "Aún no hay tenants.",
+      "locations": "Sedes",
+      "users": "Usuarios activos",
+      "created": "Creado",
+      "status": {
+        "active": "Activo",
+        "inactive": "Inactivo",
+        "suspended": "Suspendido"
+      }
+    },
+    "provision": {
+      "title": "Crear tenant",
+      "name": "Nombre del taller",
+      "locale": "Idioma predeterminado",
+      "locationName": "Nombre de la primera sede",
+      "timeZone": "Zona horaria",
+      "adminLogin": "Usuario del administrador",
+      "adminName": "Nombre del administrador",
+      "submit": "Crear",
+      "submitting": "Creando…",
+      "done": {
+        "title": "Tenant creado",
+        "login": "Usuario del administrador",
+        "password": "Contraseña temporal",
+        "once": "Esta contraseña no se volverá a mostrar. Entréguela al administrador de forma segura.",
+        "copy": "Copiar",
+        "copied": "Copiado",
+        "close": "Cerrar"
+      },
+      "errors": {
+        "login_taken": "Este usuario administrador ya existe.",
+        "generic": "No se pudo crear el tenant. Inténtelo de nuevo."
+      }
+    }
   }
 }

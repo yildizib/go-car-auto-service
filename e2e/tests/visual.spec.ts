@@ -24,7 +24,7 @@ interface TokenSource {
 
 const surfaces = [
   { name: 'staff', prototype: 'staff.html', app: '/login' },
-  { name: 'admin', prototype: 'admin.html', app: '/admin/' },
+  { name: 'admin', prototype: 'admin.html', app: '/admin/login' },
 ] as const;
 
 const prototypeSource: TokenSource = { brandVar: '--brand', accentVar: '--accent' };

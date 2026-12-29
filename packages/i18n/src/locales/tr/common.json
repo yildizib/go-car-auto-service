@@ -126,5 +126,54 @@
       "nameRequired": "Ad zorunludur.",
       "generic": "İşlem tamamlanamadı. Tekrar deneyin."
     }
+  },
+  "admin": {
+    "login": {
+      "title": "Platform girişi",
+      "badge": "Ayrı kimlik · Parola + TOTP",
+      "next": "MFA adımına geç →",
+      "code": "Tek kullanımlık 6 haneli kod",
+      "signIn": "Güvenli giriş yap"
+    },
+    "nav": {
+      "tenants": "Tenantlar",
+      "provision": "Tenant oluştur"
+    },
+    "tenants": {
+      "title": "Tenantlar",
+      "empty": "Henüz tenant yok.",
+      "locations": "Lokasyon",
+      "users": "Aktif kullanıcı",
+      "created": "Oluşturulma",
+      "status": {
+        "active": "Aktif",
+        "inactive": "Pasif",
+        "suspended": "Askıda"
+      }
+    },
+    "provision": {
+      "title": "Tenant oluştur",
+      "name": "İşletme adı",
+      "locale": "Varsayılan dil",
+      "locationName": "İlk lokasyon adı",
+      "timeZone": "Saat dilimi",
+      "adminLogin": "Yönetici kullanıcı adı",
+      "adminName": "Yönetici adı soyadı",
+      "submit": "Oluştur",
+      "submitting": "Oluşturuluyor…",
+      "done": {
+        "title": "Tenant oluşturuldu",
+        "login": "Yönetici kullanıcı adı",
+        "password": "Geçici parola",
+        "once": "Bu parola bir daha gösterilmeyecek. Yöneticiye güvenli şekilde iletin.",
+        "copy": "Kopyala",
+        "copied": "Kopyalandı",
+        "close": "Kapat"
+      },
+      "errors": {
+        "login_taken": "Bu yönetici kullanıcı adı zaten kullanılıyor.",
+        "generic": "Tenant oluşturulamadı. Tekrar deneyin."
+      }
+    }
   }
 }

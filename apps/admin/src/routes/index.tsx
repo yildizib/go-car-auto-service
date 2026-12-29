@@ -1,12 +1,8 @@
-import { createRoute } from '@tanstack/react-router';
-import { rootRoute } from './root.js';
-
-function Home() {
-  return <section className="rounded-lg bg-surface p-4 shadow-card" aria-label="home" />;
-}
+import { createRoute, Navigate } from '@tanstack/react-router';
+import { authedRoute } from './authed.js';
 
 export const indexRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => authedRoute,
   path: '/',
-  component: Home,
+  component: () => <Navigate to="/tenants" replace />,
 });
