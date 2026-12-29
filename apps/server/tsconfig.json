@@ -1,0 +1,10 @@
+{
+  "extends": "@ge/config/tsconfig.node.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "exactOptionalPropertyTypes": false
+  },
+  "include": ["src", "test"]
+}
