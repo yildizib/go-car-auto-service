@@ -2,6 +2,9 @@ import { Module } from '@nestjs/common';
 import { StaffAuthModule } from '../auth/staff/auth.module.js';
 import { AppointmentsController } from './appointments/appointments.controller.js';
 import { AppointmentsService } from './appointments/appointments.service.js';
+import { HistoryReader } from './history/history.reader.js';
+import { VisitsController } from './visits/visits.controller.js';
+import { VisitsService } from './visits/visits.service.js';
 import { HistoryWriter } from './history/history.writer.js';
 import { CustomersController } from './customers/customers.controller.js';
 import { CustomersService } from './customers/customers.service.js';
@@ -10,7 +13,14 @@ import { VehiclesService } from './vehicles/vehicles.service.js';
 
 @Module({
   imports: [StaffAuthModule],
-  controllers: [CustomersController, VehiclesController, AppointmentsController],
-  providers: [CustomersService, VehiclesService, AppointmentsService, HistoryWriter],
+  controllers: [CustomersController, VehiclesController, AppointmentsController, VisitsController],
+  providers: [
+    CustomersService,
+    VehiclesService,
+    AppointmentsService,
+    VisitsService,
+    HistoryWriter,
+    HistoryReader,
+  ],
 })
 export class FrontDeskModule {}
