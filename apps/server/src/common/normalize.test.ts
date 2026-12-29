@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   digitsOnly,
   foldSearch,
+  canonicalPhone,
   maskNationalId,
   normalizePlate,
   normalizeVin,
@@ -25,6 +26,12 @@ describe('normalize', () => {
   });
   it('keeps digits only', () => {
     expect(digitsOnly('+90 (532) 111 22 33')).toBe('905321112233');
+  });
+  it('canonicalises phone numbers across formats', () => {
+    expect(canonicalPhone('0532 111 22 33')).toBe('5321112233');
+    expect(canonicalPhone('+90 532 111 22 33')).toBe('5321112233');
+    expect(canonicalPhone('0090 532 111 22 33')).toBe('5321112233');
+    expect(canonicalPhone('5321112233')).toBe('5321112233');
   });
   it('masks all but the last three characters of a national id', () => {
     expect(maskNationalId('12345678901')).toBe('********901');

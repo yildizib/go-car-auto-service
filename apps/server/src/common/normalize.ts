@@ -45,6 +45,16 @@ export function digitsOnly(input: string): string {
   return input.replace(/\D+/g, '');
 }
 
+/**
+ * Phone digits comparable across formats: `0532 111 22 33`, `+90 532 111 22 33` and
+ * `5321112233` all become `5321112233`. Numbers that do not look Turkish keep their digits.
+ */
+export function canonicalPhone(input: string): string {
+  let digits = digitsOnly(input).replace(/^00/, '');
+  if (digits.startsWith('90') && digits.length === 12) digits = digits.slice(2);
+  return digits.replace(/^0+/, '');
+}
+
 /** All but the last three characters become `*`. */
 export function maskNationalId(value: string | null): string | null {
   if (value === null) return null;

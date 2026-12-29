@@ -26,3 +26,7 @@ export function validRange(v: { from: string; to: string }): boolean {
   const span = Date.parse(v.to) - Date.parse(v.from);
   return span > 0 && span <= MAX_RANGE_MS;
 }
+
+/** `?q=` for the customer and vehicle searches; blank returns the most recent records. */
+export const SearchQuerySchema = z.object({ q: z.string().trim().max(100).optional() });
+export type SearchQuery = z.infer<typeof SearchQuerySchema>;
