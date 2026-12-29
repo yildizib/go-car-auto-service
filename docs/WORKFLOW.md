@@ -43,4 +43,20 @@ Before requesting review, run checks relevant to the change:
 | Infrastructure | Container configuration validation, non-root runtime check, backup and restore test when storage or database operations change |
 | Documentation | Markdown links, Mermaid syntax, terminology, and agreement among plan, flows, ERD, and release rules |
 
-CI should run the relevant gates on PRs to `develop` and `main`. Exact command names and pinned tool versions belong here once project manifests and CI exist; use only commands applicable to this repository.
+CI (`.github/workflows/ci.yml`) runs these gates on PRs to `develop` and `main` and on pushes to them. Pinned tools: Node 26, pnpm 11.20.0 (installed with `npm install --global`; Node 26 has no corepack), Python 3.13 with uv for OCR, Docker Compose v2.
+
+| Gate | Command | CI job |
+| --- | --- | --- |
+| Formatting | `pnpm format:check` | `checks` |
+| Lint | `pnpm lint` | `checks` |
+| Types | `pnpm typecheck` | `checks` |
+| Unit and component tests | `pnpm test` | `checks` |
+| API contract drift | `pnpm api:check` (regenerates OpenAPI + client, fails on diff) | `checks` |
+| Build | `pnpm build` | `checks` |
+| PWA manifest and SW scope | `node scripts/check-pwa.mjs apps/staff/dist / --deny '/^\/admin\//,/^\/api\//'` and `node scripts/check-pwa.mjs apps/admin/dist /admin/ --deny '/^\/api\//'` | `checks` |
+| Database integration (Testcontainers) | `pnpm --filter @ge/server test:int` | `integration` |
+| OCR service | `cd apps/ocr && uv run pytest` | `integration` |
+| Compose stack smoke | `cp .env.example .env && docker compose up -d --build --wait && ./scripts/smoke-stack.sh` | `stack` |
+| End-to-end PWA | `pnpm --filter @ge/e2e test:e2e` (against the running stack) | `stack` |
+
+Locally, `docker compose -f compose.yaml -f compose.dev.yaml up --build` runs the hot-reload stack; PWA and CSP behaviour is verified only on the default stack.
