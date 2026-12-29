@@ -23,6 +23,8 @@
 - All configuration via `.env` (from `.env.example`); no secrets in the repo or client bundles.
 - Detailed docs in English under `docs/`; root prose files only `README.md` and `AGENTS.md`.
 - Containers run as non-root where the image allows it (`api`, `migrate`, `ocr`).
+- License: **AGPL-3.0-or-later** (user decision 2026-12-29). Root `LICENSE` holds the unmodified AGPLv3 text; every `package.json` and `pyproject.toml` declares `AGPL-3.0-or-later`.
+- Source layout (user decision 2026-12-29): no flat `src/`. Each package groups files by responsibility in sub-folders; only entry files (`index.ts`, `main.ts(x)`) sit at the `src/` root. Tests live next to the file they test.
 - Commits/branches only with the user's authorization (WORKFLOW.md). Work on branch `codex/feature/foundation` created from `develop`.
 
 ## Review Focus
@@ -269,6 +271,41 @@
 - [ ] **Step 1: Implement** workflow and WORKFLOW.md command table.
 - [ ] **Step 2: Verify locally:** run every command of `checks` and `integration` in sequence → all exit 0. (The workflow itself runs once a GitHub remote exists — no remote is configured yet.)
 - [ ] **Step 3: Commit** `ci: add checks, integration, and compose smoke workflow`.
+
+---
+
+### Task 12: License (AGPL-3.0-or-later)
+
+**Files:**
+- Create: `LICENSE` (verbatim GNU AGPLv3 text from gnu.org)
+- Modify: every `package.json` (root, `apps/*`, `packages/*`, `e2e`) → `"license": "AGPL-3.0-or-later"`; `apps/ocr/pyproject.toml` → `license = "AGPL-3.0-or-later"`; `README.md` (License section); `docs/PLAN.md`; spec §3.
+- Test: `scripts/check-license.mjs`
+
+**Interfaces:**
+- Produces: `node scripts/check-license.mjs` — exits 1 if `LICENSE` is missing or not AGPLv3, or any workspace manifest lacks `AGPL-3.0-or-later`. CI `checks` runs it.
+
+- [ ] **Step 1: Write** `scripts/check-license.mjs`; run it → FAIL (no `LICENSE`, manifests lack the field).
+- [ ] **Step 2: Implement** the files above; run it → PASS. Network note: the AGPLv3 text is fetched from gnu.org only with the user's permission (AGENTS.md).
+- [ ] **Step 3: Commit** `chore: license under AGPL-3.0-or-later`.
+
+---
+
+### Task 13: Grouped source layout
+
+Pure moves plus import/path updates; no behavior change.
+
+**Target layout:**
+- `packages/ui/src/`: `components/` (button, status-badge — primitives), `features/` (health-indicator, language-switcher, update-toast), `styles/` (theme.css, admin-theme.css), `lib/` (cn.ts), `testing/` (test-setup.ts, test-utils.tsx), `index.ts`. Package `exports` keep the public names `@ge/ui/theme.css` and `@ge/ui/admin-theme.css`, pointing at `styles/`.
+- `packages/api-client/src/`: `client/` (fetcher + test), `generated/` (unchanged, orval output), `index.ts`.
+- `packages/contracts/src/`: `schemas/` (health + test), `index.ts`.
+- `packages/i18n/src/`: `locales/<lng>/*.json`, `setup/` (createI18n, locale constants, parity test), `index.ts`.
+- `apps/staff/src/` and `apps/admin/src/`: `app/` (router.tsx, app.css), `layout/` (shell + test), `pwa/` (pwa-update.tsx), `routes/`, `testing/` (test-setup.ts), `main.tsx`.
+- `apps/server/src/`: `app/` (app.ts, app.module.ts), feature folders unchanged (`config/`, `db/`, `health/`, `openapi/`), `main.ts`.
+- `apps/ocr` (`app/`, `tests/`) and `e2e/tests/` are already grouped.
+
+- [ ] **Step 1:** Move files with `git mv`; update imports, `index.html` entry, vitest `setupFiles`, `tsconfig.build.json` excludes, orval output path, package `exports`.
+- [ ] **Step 2: Verify:** `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build` + both `check-pwa` runs → exit 0; `docker compose up -d --build --wait && ./scripts/smoke-stack.sh` → all checks passed; e2e green.
+- [ ] **Step 3:** Update spec §6 Repository layout. **Commit** `refactor: group package sources by responsibility`.
 
 ---
 

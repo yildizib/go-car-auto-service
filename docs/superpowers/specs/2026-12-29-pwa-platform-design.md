@@ -35,6 +35,7 @@ Go Electric is an online-only, multi-tenant service-management SaaS for EV works
 | Both PWAs on the **same domain**: staff at `/`, platform admin at `/admin/`. No subdomain. | PLAN.md lines 11, 17; FLOWS.md F16; WORKFLOW.md §Versioning |
 | ORM is **Drizzle**. | PLAN.md line 14 ("TypeORM") |
 | The whole stack runs with **Docker Compose**, locally and on the server, with **a single exposed entry point** (the proxy). | — (adds to PLAN.md / WORKFLOW.md infrastructure) |
+| License is **AGPL-3.0-or-later** (GNU Affero GPL v3 or any later version). | — (new) |
 
 ## 4. Approaches considered
 

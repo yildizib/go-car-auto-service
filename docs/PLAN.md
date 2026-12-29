@@ -16,6 +16,7 @@ This is the entry point for the product plan. The [screen flows](FLOWS.md), [dat
 - Store media behind a storage port. The first VPS deployment uses private files on a shared externally mounted HDD; an S3-compatible adapter is the later multi-host path. Back up the database and media off-site with encryption and test restores.
 - Pilot the staff PWA on modern mobile and desktop browsers (installable via Web App Manifest and HTTPS) and deploy the separate platform admin PWA under `/admin/` on the same domain.
 - Run the whole stack with Docker Compose locally and on the server; only the reverse proxy is exposed.
+- License the source under the **GNU AGPL v3.0 or later** (`AGPL-3.0-or-later`). Because users reach the software over a network, operators of modified versions must offer their source to those users.
 
 ## People, vehicles, and locations
 
