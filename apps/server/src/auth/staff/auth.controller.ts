@@ -18,7 +18,14 @@ import { Inject } from '@nestjs/common';
 import { requestIdOf } from '../../common/request-id.js';
 import { ENV } from '../../config/config.module.js';
 import type { Env } from '../../config/env.js';
-import { STAFF_REFRESH_TTL_MS, StaffAuthService, type Issued } from './auth.service.js';
+import { CurrentAuth } from './current-actor.js';
+import { AllowPendingPassword, AllowWithoutTenant, Public } from './permissions.decorator.js';
+import {
+  STAFF_REFRESH_TTL_MS,
+  StaffAuthService,
+  type Authenticated,
+  type Issued,
+} from './auth.service.js';
 
 export const STAFF_REFRESH_COOKIE = 'ge_rt';
 const COOKIE_PATH = '/api/v1/auth';
@@ -32,6 +39,8 @@ class SessionViewDto extends createZodDto(SessionViewSchema) {}
 class ErrorDto extends createZodDto(ErrorResponseSchema) {}
 
 @ApiTags('auth')
+@AllowPendingPassword()
+@AllowWithoutTenant()
 @Controller('auth')
 export class StaffAuthController {
   constructor(
@@ -40,6 +49,7 @@ export class StaffAuthController {
   ) {}
 
   @Post('login')
+  @Public()
   @HttpCode(200)
   @RouteConfig({ rateLimit: { max: 10, timeWindow: '1 minute' } })
   @ApiOperation({ operationId: 'login', summary: 'Sign in with a login name and password' })
@@ -55,6 +65,7 @@ export class StaffAuthController {
   }
 
   @Post('refresh')
+  @Public()
   @HttpCode(200)
   @ApiOperation({ operationId: 'refreshSession', summary: 'Rotate the refresh cookie' })
   @ApiResponse({ status: 200, type: AuthResponseDto })
@@ -75,6 +86,7 @@ export class StaffAuthController {
   }
 
   @Post('logout')
+  @Public()
   @HttpCode(204)
   @ApiOperation({ operationId: 'logout', summary: 'Revoke the session and clear the cookie' })
   @ApiResponse({ status: 204 })
@@ -93,11 +105,10 @@ export class StaffAuthController {
   @ApiResponse({ status: 401, type: ErrorDto })
   async changePassword(
     @Body() body: PasswordChangeDto,
+    @CurrentAuth() auth: Authenticated,
     @Req() req: FastifyRequest,
   ): Promise<AuthResponse> {
-    const requestId = requestIdOf(req);
-    const auth = await this.auth.authenticate(requestId, req.headers.authorization);
-    const { accessToken, session } = await this.auth.changePassword(requestId, auth, body);
+    const { accessToken, session } = await this.auth.changePassword(requestIdOf(req), auth, body);
     return { accessToken, session };
   }
 
@@ -108,11 +119,14 @@ export class StaffAuthController {
   @ApiResponse({ status: 404, type: ErrorDto, description: 'tenant_not_found' })
   async selectTenant(
     @Body() body: SelectTenantDto,
+    @CurrentAuth() auth: Authenticated,
     @Req() req: FastifyRequest,
   ): Promise<AuthResponse> {
-    const requestId = requestIdOf(req);
-    const auth = await this.auth.authenticate(requestId, req.headers.authorization);
-    const { accessToken, session } = await this.auth.selectTenant(requestId, auth, body.tenantId);
+    const { accessToken, session } = await this.auth.selectTenant(
+      requestIdOf(req),
+      auth,
+      body.tenantId,
+    );
     return { accessToken, session };
   }
 
@@ -124,12 +138,11 @@ export class StaffAuthController {
   @ApiResponse({ status: 409, type: ErrorDto, description: 'location_inactive' })
   async selectLocation(
     @Body() body: SelectLocationDto,
+    @CurrentAuth() auth: Authenticated,
     @Req() req: FastifyRequest,
   ): Promise<AuthResponse> {
-    const requestId = requestIdOf(req);
-    const auth = await this.auth.authenticate(requestId, req.headers.authorization);
     const { accessToken, session } = await this.auth.selectLocation(
-      requestId,
+      requestIdOf(req),
       auth,
       body.locationId,
     );
@@ -140,10 +153,8 @@ export class StaffAuthController {
   @ApiOperation({ operationId: 'getMe', summary: 'The signed-in user session view' })
   @ApiResponse({ status: 200, type: SessionViewDto })
   @ApiResponse({ status: 401, type: ErrorDto })
-  async me(@Req() req: FastifyRequest): Promise<SessionView> {
-    const requestId = requestIdOf(req);
-    const auth = await this.auth.authenticate(requestId, req.headers.authorization);
-    return this.auth.me(requestId, auth);
+  async me(@CurrentAuth() auth: Authenticated, @Req() req: FastifyRequest): Promise<SessionView> {
+    return this.auth.me(requestIdOf(req), auth);
   }
 
   private respond(reply: FastifyReply, issued: Issued): AuthResponse {

@@ -3,11 +3,13 @@ import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { HealthResponseSchema, type HealthResponse } from '@ge/contracts';
 import type { FastifyReply } from 'fastify';
 import { createZodDto } from 'nestjs-zod';
+import { Public } from '../auth/staff/permissions.decorator.js';
 import { HealthService } from './health.service.js';
 
 class HealthResponseDto extends createZodDto(HealthResponseSchema) {}
 
 @ApiTags('health')
+@Public()
 @Controller('health')
 export class HealthController {
   constructor(private readonly health: HealthService) {}

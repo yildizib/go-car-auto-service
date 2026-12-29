@@ -3,6 +3,7 @@ import type { IncomingMessage } from 'node:http';
 import fastifyCookie from '@fastify/cookie';
 import fastifyRateLimit from '@fastify/rate-limit';
 import { HttpException, HttpStatus } from '@nestjs/common';
+import type { Type } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { generateRequestId } from '../common/request-id.js';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
@@ -12,9 +13,10 @@ import { AppModule } from './app.module.js';
 
 export const API_PREFIX = 'api/v1';
 
-export async function createApp(): Promise<NestFastifyApplication> {
+/** `extraModules` lets tests mount probe routes next to the real modules. */
+export async function createApp(extraModules: Type[] = []): Promise<NestFastifyApplication> {
   const app = await NestFactory.create<NestFastifyApplication>(
-    AppModule,
+    extraModules.length > 0 ? { module: AppModule, imports: extraModules } : AppModule,
     new FastifyAdapter({
       trustProxy: true,
       genReqId: (req: Pick<IncomingMessage, 'headers'>) => generateRequestId(req.headers),
