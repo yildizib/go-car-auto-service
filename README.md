@@ -31,6 +31,16 @@ Service workers and camera access need HTTPS. Set `SITE_ADDRESS=https://<your-LA
 
 On the server set `SITE_ADDRESS` to the domain, `HTTP_PORT=80`, `HTTPS_PORT=443`, strong URL-safe passwords for the three `*_PASSWORD` values (e.g. `openssl rand -hex 32`; they are embedded in connection URLs), and `PGDATA_PATH`, `MEDIA_PATH`, `BACKUP_PATH` to directories on the mounted physical disk (`sudo chown -R 1000:1000 <MEDIA_PATH>`); then `docker compose up -d --build`. Caddy obtains certificates automatically. Update with `git pull && docker compose up -d --build`.
 
+### Existing database without the `ge_platform` role
+
+`infra/postgres/roles.sql` runs only when the database is first created. A database made before slice 1 either needs a re-init (`docker compose down`, then remove the `PGDATA_PATH` directory; the data is lost) or this snippet once, as the Postgres superuser, before the new migrations run:
+
+```sql
+CREATE ROLE ge_platform NOLOGIN NOSUPERUSER NOCREATEROLE NOCREATEDB NOBYPASSRLS;
+GRANT ge_platform TO ge_app;
+GRANT USAGE ON SCHEMA public TO ge_platform;
+```
+
 ### Backups
 
 The `db-backup` service dumps the database once a day (`BACKUP_SCHEDULE`, UTC) to `<BACKUP_PATH>/YYYY-MM-DD.sql.gz`, for example `2026-12-29.sql.gz`, and deletes dumps older than `BACKUP_RETENTION_DAYS`. Run one now with `docker compose exec db-backup ge-backup`; verify with `./scripts/check-backup.sh`. Restore steps: [technical design §7a](docs/superpowers/specs/2026-12-29-pwa-platform-design.md).

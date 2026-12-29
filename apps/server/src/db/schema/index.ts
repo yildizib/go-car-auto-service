@@ -1,3 +1,5 @@
-// Tables are added from slice 1 on. Every tenant-scoped table must enable and
-// FORCE row-level security; test/db/rls-guard.int.test.ts enforces that.
-export {};
+// Every tenant-scoped table must enable and FORCE row-level security in a migration;
+// test/db/rls-guard.int.test.ts enforces that.
+export * from './identity.js';
+export * from './audit.js';
+export * from './permissions-catalog.js';
