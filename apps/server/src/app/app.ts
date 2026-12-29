@@ -1,5 +1,8 @@
 import 'reflect-metadata';
 import type { IncomingMessage } from 'node:http';
+import fastifyCookie from '@fastify/cookie';
+import fastifyRateLimit from '@fastify/rate-limit';
+import { HttpException, HttpStatus } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { generateRequestId } from '../common/request-id.js';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
@@ -18,6 +21,12 @@ export async function createApp(): Promise<NestFastifyApplication> {
     }),
     { logger: ['error', 'warn', 'log'] },
   );
+  await app.register(fastifyCookie);
+  await app.register(fastifyRateLimit, {
+    global: false,
+    errorResponseBuilder: () =>
+      new HttpException({ code: 'rate_limited' }, HttpStatus.TOO_MANY_REQUESTS),
+  });
   app.setGlobalPrefix(API_PREFIX);
   app.enableShutdownHooks();
   return app;
