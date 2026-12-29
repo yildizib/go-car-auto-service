@@ -65,7 +65,8 @@ test('api is never served from the SW cache', async ({ page, context }) => {
 test('admin deep link renders the admin shell, not the staff app', async ({ page }) => {
   await page.goto('/admin/tenants');
   await expect(page.getByRole('heading', { name: tr.app.adminTitle })).toBeVisible();
-  await expect(page.getByText(tr.notFound)).toBeVisible();
+  await expect(page).toHaveURL(/\/admin\/login$/u);
+  await expect(page.getByRole('heading', { name: tr.admin.login.title })).toBeVisible();
   await expect(page.getByRole('heading', { name: tr.app.staffTitle })).toHaveCount(0);
 });
 
