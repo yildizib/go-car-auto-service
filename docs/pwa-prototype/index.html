@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Go Electric — PWA Tasarım Prototipi</title>
+    <link rel="stylesheet" href="styles.css" />
+    <style>
+      .launcher { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+      .launcher-box { width: min(880px, 100%); display: grid; gap: 22px; }
+      .app-card {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 22px;
+        padding: 26px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        box-shadow: var(--shadow);
+        transition: transform 0.15s, box-shadow 0.15s;
+      }
+      .app-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+      .app-card.admin { background: #132238; color: #fff; border-color: #132238; }
+      .app-card.admin .muted { color: rgba(255,255,255,0.72); }
+      .app-icon { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; font-size: 22px; font-weight: 900; }
+      .app-icon.staff { background: var(--accent); color: var(--accent-ink); }
+      .app-icon.adm { background: #5fa8ff; color: #0a1f38; }
+    </style>
+  </head>
+  <body>
+    <div class="launcher">
+      <div class="launcher-box">
+        <div>
+          <span class="badge ok" style="margin-bottom:10px">Çift PWA Tasarım Prototipi · Tam Gezinilebilir</span>
+          <h1 style="font-size:clamp(28px,4vw,40px)">Go Electric V1</h1>
+          <p class="muted" style="margin-top:8px;max-width:620px">
+            Servis ekibi uygulaması (mobil alt bar + masaüstü sol menü + global ⌘K arama) ve ayrı Platform Admin PWA uygulaması için sıfırdan tasarlanmış, bellek içi çalışan HTML prototip.
+          </p>
+        </div>
+
+        <div class="grid grid-2">
+          <a class="app-card" href="staff.html">
+            <div class="app-icon staff">↯</div>
+            <h2>Servis PWA (Tenant)</h2>
+            <p class="muted small">Randevu, araç kabulü (kamera/OCR), bakım kontrol listesi, parça & fotoğraf, teslim/iptal, tek bakışta servis geçmişi, müşteri/araç arama ve ekip yönetimi.</p>
+            <div class="gap" style="margin-top:6px">
+              <span class="badge ok">Mobil Öncelikli</span>
+              <span class="badge gray">⌘K Global Arama</span>
+              <span class="badge gray">TR / EN / ES</span>
+            </div>
+            <div style="margin-top:8px"><span class="btn accent">Servis PWA'yı Aç →</span></div>
+          </a>
+
+          <a class="app-card admin" href="admin.html">
+            <div class="app-icon adm">🛡</div>
+            <h2>Platform Admin PWA</h2>
+            <p class="muted small">Ayrı subdomain, ayrı kimlik ve ayrı tema. MFA/TOTP girişi, yeni tenant + ilk admin oluşturma, geçici parola teslimi ve gerekçeli/süreli salt okunur destek oturumu.</p>
+            <div class="gap" style="margin-top:6px">
+              <span class="badge info">Ayrı Uygulama</span>
+              <span class="badge info">MFA / TOTP</span>
+              <span class="badge info">Denetimli Destek</span>
+            </div>
+            <div style="margin-top:8px"><span class="btn" style="background:#5fa8ff;color:#0a1f38">Platform Admin PWA'yı Aç →</span></div>
+          </a>
+        </div>
+
+        <div class="sim-note">
+          Tasarım simülasyonu: Tüm veriler tarayıcı belleğindedir; gerçek API, veritabanı, OCR veya kimlik doğrulama yoktur.
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,218 @@
+# Screen flows
+
+Status: V1 planning baseline. These are screen and state contracts, not implemented screens. Every action is authorized again on the server. Mobile layouts use steps; desktop layouts may show adjacent panels without changing the flow. The server creates automatic event timestamps in UTC; clients send no event time for ordinary actions. APIs return UTC instants, which apps display in the device's local time. Appointment entry is the exception: it uses the service location's local date/time and IANA zone, with a UTC offset.
+
+## F1. Sign in and active location
+
+The Tenant Admin creates staff with a temporary password. First login forces a password change. A user with several tenant memberships chooses one; a user assigned to several locations chooses an active location. The active location stays visible in the app header.
+
+```mermaid
+flowchart LR
+  A["Sign in"] --> B{"Temporary password?"}
+  B -->|Yes| C["Change password"]
+  B -->|No| D["Choose tenant if needed"]
+  C --> D
+  D --> E["Choose active location if needed"]
+  E --> F["Home: appointments, open visits, search"]
+```
+
+## F2. Appointment
+
+The list has location and date filters. Its date defaults to "today" at the selected service location; server code converts that local day to a half-open UTC range. A new appointment needs contact name, phone, local date/time at that location, and reason; plate is optional. The form shows the location's configured IANA zone. If a local hour occurs twice, the form asks which occurrence is intended. The app sends local date/time, zone ID, and UTC offset. Server code checks that the zone matches the location and the offset matches that local time, rejects nonexistent daylight-saving times, uses the offset to resolve ambiguous times, and stores the UTC instant plus a snapshot of the location zone. The API returns the UTC instant and zone ID. Appointment screens show the location-local time with a zone label. Customer and vehicle master records may be linked now or resolved at arrival. Editing and cancellation create server-timed history and audit events.
+
+```mermaid
+flowchart LR
+  A["Appointment list: service-location day"] --> B["New appointment"]
+  B --> C["Contact, location-local time, reason, optional plate"]
+  C --> D["Confirm location zone; send local time, zone, offset"]
+  D --> H["Server validates and stores UTC instant plus location zone"]
+  H --> E{"Next action"}
+  E -->|Edit or cancel| F["Update with history"]
+  E -->|Vehicle arrived| G["Start intake"]
+```
+
+## F3. Find or create customer and vehicle
+
+Search covers the current tenant across locations. Show possible duplicate customers/vehicles, but do not auto-merge them. A customer is an individual or organization. An organization requires a primary contact. A vehicle has one current primary customer, with earlier associations retained.
+
+```mermaid
+flowchart LR
+  A["Search customer or vehicle"] --> B{"Match found?"}
+  B -->|Yes| C["Select existing records"]
+  B -->|No| D["Create person or organization"]
+  D --> E["Create vehicle and link customer"]
+  C --> F["Confirm match"]
+  E --> F
+```
+
+## F4. Plate, VIN, and odometer capture
+
+In the PWA, staff can capture a photo with the device camera or pick an image file. If server-side OCR is enabled, it returns a candidate only; always show it for confirmation or correction before saving. When OCR is unavailable or fails, fall back to manual entry. Keep the source image with the intake record. VIN may be absent with a warning; foreign plates are free text.
+
+```mermaid
+flowchart LR
+  A["Plate, VIN, or odometer field"] --> B{"Input method"}
+  B -->|Camera / file upload| C["Upload image; run optional server OCR"]
+  B -->|Manual| F["Type value"]
+  C --> D{"Candidate found?"}
+  D -->|Yes| E["Confirm or correct candidate"]
+  D -->|No| F
+  E --> G["Apply confirmed value and link image"]
+  F --> G
+```
+
+## F5. Intake and visit creation
+
+Appointment details carry forward without duplicate entry; walk-ins start from an empty intake. Require the drop-off person's full name and phone. National ID/email are optional. Resolve customer/vehicle, capture the complaint and current odometer or a reason it is unavailable, and review before opening one visit at the active location. The receiving staff member and UTC time are recorded from the authenticated request and server application clock; the client sends no event time.
+
+```mermaid
+flowchart LR
+  A["Appointment arrival or walk-in"] --> B["Resolve customer and vehicle"]
+  B --> C["Confirm identifiers, odometer, complaint"]
+  C --> D["Drop-off person and intake images"]
+  D --> E["Review intake"]
+  E --> F["Open visit at fixed location"]
+```
+
+## F6. Visit list and detail
+
+There is a filtered list, not a separate work board. Show open, closed, and canceled visits, with location and date filters. Detail shows operations, photos, and timeline. Cross-location records within the tenant are readable; ordinary edits require assignment to that visit's location.
+
+```mermaid
+flowchart LR
+  A["Filtered visit list"] --> B["Visit detail"]
+  B --> C["Operations"]
+  B --> D["Photos"]
+  B --> E["Timeline"]
+  C --> F["Add maintenance or free operation"]
+```
+
+## F7. Maintenance operation
+
+Mileage may suggest templates, but the worker confirms one. Copy the published revision into the operation. Each item is pending, done, or not applicable; not applicable requires an item reason. Record the actor/time of each item change. Notes, images, and replaced parts belong to the maintenance operation as a whole.
+
+```mermaid
+flowchart LR
+  A["Add maintenance"] --> B["Choose suggested or other template"]
+  B --> C["Copy published checklist revision"]
+  C --> D["Mark items and not-applicable reasons"]
+  D --> E["General notes, images, parts"]
+  E --> F["Save and show actors"]
+```
+
+## F8. Free operation
+
+A short title and at least one note or image are required. Replaced parts are optional. The operation has no automatic owner; each contribution retains its own actor and timestamp.
+
+```mermaid
+flowchart LR
+  A["Add free operation"] --> B["Short title"]
+  B --> C["Note or image"]
+  C --> D["Optional replaced parts"]
+  D --> E["Review and save"]
+  E --> F["Actor and time in timeline"]
+```
+
+## F9. Add or void image and part
+
+Preview an image before linking it to intake or an operation. A part needs name and quantity; code is optional. There is no stock, price, or invoice effect. On an open visit, voiding preserves the original record and adds history.
+
+```mermaid
+flowchart LR
+  A["Visit or operation"] --> B{"Add"}
+  B -->|Image| C["Choose and preview"]
+  B -->|Part| D["Name, quantity, optional code"]
+  C --> E["Link and save"]
+  D --> E
+  E --> F["Actor and time recorded"]
+```
+
+## F10. Pickup, closure, and cancellation
+
+The default Chief and Tenant Admin roles can close/cancel. Closure needs a result summary, reasons for pending checklist items, and the pickup person's name. The delivering staff member and UTC instant come from the authenticated server operation and server application clock; the client sends no event time. The client shows the returned UTC instant in the device's local time. Cancellation needs a reason and has no pickup event. A closed visit is read-only.
+
+```mermaid
+flowchart LR
+  A["Open visit"] --> B{"Close or cancel"}
+  B -->|Close| C["Result and pending-item reasons"]
+  C --> D["Pickup person"]
+  D --> E["Confirm handover and lock visit"]
+  B -->|Cancel| F["Save cancellation reason"]
+```
+
+## F11. Customer, vehicle, and service history
+
+Search the whole tenant. A vehicle card shows its current customer and prior associations. Visits show their immutable service locations, operations, and timeline. Delivered vehicle master changes require a reasoned Tenant Admin amendment.
+
+```mermaid
+flowchart LR
+  A["Find customer or vehicle"] --> B["Customer card"]
+  B --> C["Vehicle and association history"]
+  C --> D["Visits with location labels"]
+  D --> E["Operations and timeline"]
+```
+
+## F12. Amend a closed visit or delivered vehicle
+
+The Tenant Admin sees old and new values and supplies a mandatory reason. Keep the old historical value. Write the amendment, human-readable timeline event, and technical audit event atomically.
+
+```mermaid
+flowchart LR
+  A["Locked visit or vehicle"] --> B["Admin amendment"]
+  B --> C["Old value, new value, reason"]
+  C --> D["Confirm"]
+  D --> E["Amendment, timeline, audit"]
+```
+
+## F13. Manage maintenance templates
+
+Tenant Admin edits Turkish, English, and Spanish labels and a mileage suggestion threshold. Publishing freezes a revision; existing operation copies remain unchanged. A change creates a new revision.
+
+```mermaid
+flowchart LR
+  A["Template list"] --> B["Create template or revision"]
+  B --> C["Three-language labels and items"]
+  C --> D["Mileage suggestion threshold"]
+  D --> E["Publish revision"]
+  E --> F["Available to new operations"]
+```
+
+## F14. Manage tenant users, roles, and locations
+
+Each tenant retains at least one active protected Tenant Admin. That admin can manage only their tenant's users, role-permission mapping, locations, templates, and settings. Location deletion is replaced by deactivation. Permission keys are fixed by the product; tenant roles are configurable.
+
+```mermaid
+flowchart LR
+  A["Tenant administration"] --> B{"Area"}
+  B -->|User| C["Temporary password, roles, locations"]
+  B -->|Role| D["Choose from permission catalog"]
+  B -->|Location| E["Create, edit, deactivate"]
+  C --> F["Save and audit"]
+  D --> F
+  E --> F
+```
+
+## F15. View audit
+
+Tenant Admin filters their own tenant's audit by time, actor, location, record, or action. The detail shows old/new values, reason, and request ID where relevant. Event times are returned in UTC and shown in the device's local time. Ordinary business reads are not audited; platform support reads are.
+
+```mermaid
+flowchart LR
+  A["Audit list"] --> B["Filter"]
+  B --> C["Event detail"]
+  C --> D["Actor, time, before/after, request ID"]
+```
+
+## F16. Platform administration
+
+The separate platform admin PWA (own subdomain, manifest, build, and auth path) requires strong MFA. Platform Admin creates tenants and their first Tenant Admin. A support session requires tenant, reason, and expiry; it is read-only and every support read is audited. Platform identity is never a tenant role.
+
+```mermaid
+flowchart LR
+  A["Separate platform admin PWA"] --> B["MFA sign-in"]
+  B --> C{"Action"}
+  C -->|Provision| D["Tenant and initial Tenant Admin"]
+  C -->|Support| E["Tenant, reason, expiry"]
+  E --> F["Read-only support session"]
+  F --> G["Audit every read"]
+```
