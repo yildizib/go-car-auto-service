@@ -15,6 +15,6 @@ export function config({ react = false, tsconfigRootDir }) {
         parserOptions: { projectService: true, tsconfigRootDir },
       },
     },
-    ...(react ? [reactHooks.configs['recommended-latest'] ?? reactHooks.configs.recommended] : []),
+    ...(react ? [reactHooks.configs.flat['recommended-latest']] : []),
   );
 }

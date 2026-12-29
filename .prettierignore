@@ -7,3 +7,4 @@ packages/api-client/src/generated
 packages/api-client/openapi.json
 .superpowers
 .data
+apps/server/drizzle/meta

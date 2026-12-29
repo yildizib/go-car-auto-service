@@ -1,0 +1,11 @@
+{
+  "app": { "staffTitle": "Go Electric Taller", "adminTitle": "Go Electric Plataforma" },
+  "status": {
+    "ok": "Listo",
+    "checking": "Comprobando la conexión…",
+    "unavailable": "El servicio no está disponible ahora. Compruebe su conexión e inténtelo de nuevo."
+  },
+  "language": { "label": "Idioma", "tr": "Türkçe", "en": "English", "es": "Español" },
+  "update": { "available": "Hay una nueva versión.", "reload": "Recargar" },
+  "notFound": "Página no encontrada."
+}

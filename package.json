@@ -14,7 +14,9 @@
     "test:int": "turbo run test:int",
     "dev": "turbo run dev",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "api:generate": "pnpm --filter @ge/server openapi:emit && pnpm --filter @ge/api-client generate",
+    "api:check": "sh scripts/check-api-client.sh"
   },
   "devDependencies": {
     "eslint": "^10.17.0",
