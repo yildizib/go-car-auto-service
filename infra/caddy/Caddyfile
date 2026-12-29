@@ -1,0 +1,44 @@
+# Go Electric — single public entry point.
+# SITE_ADDRESS: ":80" locally, "app.example.com" on a server, "https://<lan-ip>" for phone tests.
+# TLS_MODE: "auto" (Let's Encrypt for real domains / plain HTTP for ":80") or "internal" (local CA).
+{$SITE_ADDRESS} {
+	import tls/{$TLS_MODE}.caddy
+
+	encode zstd gzip
+
+	header {
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		-Server
+	}
+
+	redir /admin /admin/ 308
+
+	handle /api/* {
+		reverse_proxy {
+			dynamic a api 3000
+		}
+	}
+
+	# Hashed build output never changes; everything else (index.html, sw.js,
+	# manifest, icons, SPA fallbacks) must be revalidated so deploys are picked up.
+	@hashed path /assets/* /admin/assets/*
+	@unhashed {
+		not path /assets/* /admin/assets/* /api/*
+	}
+	header @hashed Cache-Control "public, max-age=31536000, immutable"
+	header @unhashed Cache-Control "no-cache"
+
+	handle /admin/* {
+		root * /srv
+		try_files {path} /admin/index.html
+		file_server
+	}
+
+	handle {
+		root * /srv/staff
+		try_files {path} /index.html
+		file_server
+	}
+}

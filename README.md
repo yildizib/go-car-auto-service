@@ -25,7 +25,7 @@ Same URLs; the PWAs run through Vite dev servers and the API in watch mode.
 
 ### Testing on a phone in the LAN
 
-Service workers and camera access need HTTPS. Set `SITE_ADDRESS=https://<your-LAN-IP>` and `TLS_MODE=internal` in `.env`, restart, then trust Caddy's local root CA on the phone (`docker compose exec proxy cat /data/caddy/pki/authorities/local/root.crt`).
+Service workers and camera access need HTTPS. Set `SITE_ADDRESS=https://<your-LAN-IP>` and `TLS_MODE=internal` in `.env`, restart, open `https://<your-LAN-IP>:8443` (the `HTTPS_PORT`), then trust Caddy's local root CA on the phone (`docker compose exec proxy cat /data/caddy/pki/authorities/local/root.crt`).
 
 ### Server
 

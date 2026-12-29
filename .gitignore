@@ -76,3 +76,9 @@ tmp/
 
 # PWA dev service worker output
 dev-dist/
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc

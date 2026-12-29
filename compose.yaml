@@ -1,0 +1,96 @@
+# Go Electric — the same stack locally and on the server.
+# Only `proxy` publishes ports; everything else lives on the internal network.
+name: goelectric
+
+x-server-image: &server-image
+  build:
+    context: .
+    dockerfile: apps/server/Dockerfile
+  image: goelectric/server:local
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: goelectric
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?set DB_OWNER_PASSWORD in .env}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?set DB_APP_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+      - ./infra/postgres/roles.sql:/etc/goelectric/roles.sql:ro
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'postgres', '-d', 'goelectric']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [internal]
+    restart: unless-stopped
+
+  migrate:
+    <<: *server-image
+    command: ['node', 'dist/db/migrate.js']
+    environment:
+      MIGRATION_DATABASE_URL: postgres://ge_owner:${DB_OWNER_PASSWORD}@postgres:5432/goelectric
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    networks: [internal]
+    restart: 'no'
+
+  api:
+    <<: *server-image
+    environment:
+      DATABASE_URL: postgres://ge_app:${DB_APP_PASSWORD}@postgres:5432/goelectric
+      APP_VERSION: ${APP_VERSION:-0.0.0}
+      OCR_URL: http://ocr:8000
+      PORT: '3000'
+    volumes:
+      - ${MEDIA_PATH:-./.data/media}:/data/media
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      ocr:
+        condition: service_healthy
+    networks: [internal]
+    restart: unless-stopped
+
+  ocr:
+    build:
+      context: apps/ocr
+    image: goelectric/ocr:local
+    networks: [internal]
+    restart: unless-stopped
+
+  proxy:
+    build:
+      context: .
+      dockerfile: infra/proxy/Dockerfile
+    image: goelectric/proxy:local
+    ports:
+      - '${HTTP_PORT:-8080}:80'
+      - '${HTTPS_PORT:-8443}:443'
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+      TLS_MODE: ${TLS_MODE:-auto}
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [internal, edge]
+    restart: unless-stopped
+
+networks:
+  internal:
+    internal: true
+  edge: {}
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
