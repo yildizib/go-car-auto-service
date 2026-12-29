@@ -192,6 +192,16 @@ flowchart LR
   E --> F
 ```
 
+### F14 behavior and status codes
+
+All routes are under `/api/v1/tenant` and need `user.manage`, `role.manage` or `location.manage` respectively. Every change checks the record's `version`; a stale one returns `409 version_conflict`. A record that belongs to another tenant is invisible and returns `404`, never `403`.
+
+- **Create user.** The response carries a 16-character temporary password exactly once; the list never returns it. Hand it to the person out of band. It expires after 72 hours and must be changed at first sign-in. If the login name already exists in another tenant, the user is attached to this tenant without a new password (`temporaryPassword` is `null`). A login name that is already a member of this tenant returns `409 login_taken`.
+- **Reset password.** Issues a new temporary password and revokes the user's sessions. A login this tenant only attached (it was created by another tenant) cannot be reset by it: `409 shared_login`.
+- **Roles.** Permission keys come from the fixed catalog; an unknown key is `400`. The protected admin role cannot change permissions or status (`409 protected_role`). A role edit takes effect on the member's next request.
+- **Locations.** The time zone must be a valid IANA zone (`400` otherwise). Deactivating a location removes it from selection and makes location-scoped writes with that location return `409 location_inactive`.
+- **Last admin.** Removing the protected role from, or deactivating, the last active holder returns `409 last_admin`. The check locks the tenant's protected role row, so two concurrent removals leave exactly one admin.
+
 ## F15. View audit
 
 Tenant Admin filters their own tenant's audit by time, actor, location, record, or action. The detail shows old/new values, reason, and request ID where relevant. Event times are returned in UTC and shown in the device's local time. Ordinary business reads are not audited; platform support reads are.
