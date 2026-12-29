@@ -23,6 +23,16 @@ export const PasswordChangeRequestSchema = z
   .meta({ id: 'PasswordChangeRequest' });
 export type PasswordChangeRequest = z.infer<typeof PasswordChangeRequestSchema>;
 
+export const SelectTenantRequestSchema = z
+  .object({ tenantId: z.uuid() })
+  .meta({ id: 'SelectTenantRequest' });
+export type SelectTenantRequest = z.infer<typeof SelectTenantRequestSchema>;
+
+export const SelectLocationRequestSchema = z
+  .object({ locationId: z.uuid() })
+  .meta({ id: 'SelectLocationRequest' });
+export type SelectLocationRequest = z.infer<typeof SelectLocationRequestSchema>;
+
 const LocationRefSchema = z.object({
   id: z.uuid(),
   name: z.string(),

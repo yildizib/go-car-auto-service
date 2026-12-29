@@ -1,5 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import type { AuthResponse, LoginRequest, PasswordChangeRequest } from '@ge/contracts';
 import { eq, sql } from 'drizzle-orm';
 import { AuditWriter } from '../../audit/audit.writer.js';
@@ -233,6 +240,48 @@ export class StaffAuthService {
     });
     if (!outcome) throw reject('invalid_credentials');
     return this.issue(requestId, outcome.user, auth.session.id, outcome.selection);
+  }
+
+  async selectTenant(requestId: string, auth: Authenticated, tenantId: string): Promise<Issued> {
+    const selection = await this.txRunner.user({ userId: auth.user.id, requestId }, async (tx) => {
+      const all = await this.views.resolve(tx, auth.user.id);
+      const membership = all.memberships.find((m) => m.tenantId === tenantId);
+      if (!membership) return null;
+      const chosen = await this.views.resolve(tx, auth.user.id, {
+        membershipId: membership.membershipId,
+      });
+      await this.sessions.updateSelection(tx, auth.session.familyId, {
+        activeTenantId: chosen.tenantId,
+        membershipId: chosen.membershipId,
+        activeLocationId: chosen.locationId,
+      });
+      return chosen;
+    });
+    if (!selection) throw new NotFoundException({ code: 'tenant_not_found' });
+    return this.issue(requestId, auth.user, auth.session.id, selection);
+  }
+
+  async selectLocation(
+    requestId: string,
+    auth: Authenticated,
+    locationId: string,
+  ): Promise<Issued> {
+    const selection = await this.txRunner.user({ userId: auth.user.id, requestId }, async (tx) => {
+      const current = await this.views.resolve(tx, auth.user.id, {
+        membershipId: auth.claims.mid,
+      });
+      if (!current.membershipId) throw new ForbiddenException({ code: 'tenant_required' });
+      const state = await this.views.locationState(tx, current.membershipId, locationId);
+      if (state === 'unassigned') throw new ForbiddenException({ code: 'location_not_assigned' });
+      if (state === 'inactive') throw new ConflictException({ code: 'location_inactive' });
+      await this.sessions.updateSelection(tx, auth.session.familyId, {
+        activeTenantId: current.tenantId,
+        membershipId: current.membershipId,
+        activeLocationId: locationId,
+      });
+      return { ...current, locationId };
+    });
+    return this.issue(requestId, auth.user, auth.session.id, selection);
   }
 
   private async issue(

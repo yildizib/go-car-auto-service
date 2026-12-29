@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { LoginRequestSchema, PasswordChangeRequestSchema, SessionViewSchema } from './auth.js';
+import {
+  LoginRequestSchema,
+  PasswordChangeRequestSchema,
+  SelectLocationRequestSchema,
+  SelectTenantRequestSchema,
+  SessionViewSchema,
+} from './auth.js';
 
 describe('auth schemas', () => {
   it('accepts a login request and trims the login name', () => {
@@ -56,5 +62,14 @@ describe('auth schemas', () => {
     expect(SessionViewSchema.safeParse({ ...base, permissions: ['nope.nothing'] }).success).toBe(
       false,
     );
+  });
+
+  it('requires uuids for tenant and location selection', () => {
+    expect(SelectTenantRequestSchema.safeParse({ tenantId: 'nope' }).success).toBe(false);
+    expect(SelectLocationRequestSchema.safeParse({ locationId: 'nope' }).success).toBe(false);
+    expect(
+      SelectTenantRequestSchema.safeParse({ tenantId: '8f14e45f-ceea-467a-9575-8a1d6c0b5a11' })
+        .success,
+    ).toBe(true);
   });
 });

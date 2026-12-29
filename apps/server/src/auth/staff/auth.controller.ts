@@ -6,6 +6,8 @@ import {
   ErrorResponseSchema,
   LoginRequestSchema,
   PasswordChangeRequestSchema,
+  SelectLocationRequestSchema,
+  SelectTenantRequestSchema,
   SessionViewSchema,
   type AuthResponse,
   type SessionView,
@@ -23,6 +25,8 @@ const COOKIE_PATH = '/api/v1/auth';
 
 class LoginDto extends createZodDto(LoginRequestSchema) {}
 class PasswordChangeDto extends createZodDto(PasswordChangeRequestSchema) {}
+class SelectTenantDto extends createZodDto(SelectTenantRequestSchema) {}
+class SelectLocationDto extends createZodDto(SelectLocationRequestSchema) {}
 class AuthResponseDto extends createZodDto(AuthResponseSchema) {}
 class SessionViewDto extends createZodDto(SessionViewSchema) {}
 class ErrorDto extends createZodDto(ErrorResponseSchema) {}
@@ -94,6 +98,41 @@ export class StaffAuthController {
     const requestId = requestIdOf(req);
     const auth = await this.auth.authenticate(requestId, req.headers.authorization);
     const { accessToken, session } = await this.auth.changePassword(requestId, auth, body);
+    return { accessToken, session };
+  }
+
+  @Post('session/tenant')
+  @HttpCode(200)
+  @ApiOperation({ operationId: 'selectTenant', summary: 'Choose the tenant to work in' })
+  @ApiResponse({ status: 200, type: AuthResponseDto })
+  @ApiResponse({ status: 404, type: ErrorDto, description: 'tenant_not_found' })
+  async selectTenant(
+    @Body() body: SelectTenantDto,
+    @Req() req: FastifyRequest,
+  ): Promise<AuthResponse> {
+    const requestId = requestIdOf(req);
+    const auth = await this.auth.authenticate(requestId, req.headers.authorization);
+    const { accessToken, session } = await this.auth.selectTenant(requestId, auth, body.tenantId);
+    return { accessToken, session };
+  }
+
+  @Post('session/location')
+  @HttpCode(200)
+  @ApiOperation({ operationId: 'selectLocation', summary: 'Choose the active location' })
+  @ApiResponse({ status: 200, type: AuthResponseDto })
+  @ApiResponse({ status: 403, type: ErrorDto, description: 'location_not_assigned' })
+  @ApiResponse({ status: 409, type: ErrorDto, description: 'location_inactive' })
+  async selectLocation(
+    @Body() body: SelectLocationDto,
+    @Req() req: FastifyRequest,
+  ): Promise<AuthResponse> {
+    const requestId = requestIdOf(req);
+    const auth = await this.auth.authenticate(requestId, req.headers.authorization);
+    const { accessToken, session } = await this.auth.selectLocation(
+      requestId,
+      auth,
+      body.locationId,
+    );
     return { accessToken, session };
   }
 

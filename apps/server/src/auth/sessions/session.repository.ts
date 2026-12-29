@@ -83,16 +83,26 @@ export class SessionRepository {
     return rows.length > 0;
   }
 
+  /** Applies to the live (not yet replaced) session of the family, so a stale token cannot lose it. */
   async updateSelection(
     tx: Tx,
-    id: string,
+    familyId: string,
     selection: {
       activeTenantId: string | null;
       membershipId: string | null;
       activeLocationId: string | null;
     },
   ): Promise<void> {
-    await tx.update(authSession).set(selection).where(eq(authSession.id, id));
+    await tx
+      .update(authSession)
+      .set(selection)
+      .where(
+        and(
+          eq(authSession.familyId, familyId),
+          isNull(authSession.replacedAt),
+          isNull(authSession.revokedAt),
+        ),
+      );
   }
 
   async revokeFamily(tx: Tx, familyId: string, now: Date): Promise<void> {

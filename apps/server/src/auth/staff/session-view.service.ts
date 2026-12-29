@@ -99,6 +99,31 @@ export class SessionViewService {
     };
   }
 
+  /** Whether a location is assigned to the membership and, if so, still active. */
+  async locationState(
+    tx: Tx,
+    membershipId: string,
+    locationId: string,
+  ): Promise<'active' | 'inactive' | 'unassigned'> {
+    const [row] = await tx
+      .select({ status: location.status })
+      .from(membershipLocation)
+      .innerJoin(
+        location,
+        and(
+          eq(location.tenantId, membershipLocation.tenantId),
+          eq(location.id, membershipLocation.locationId),
+        ),
+      )
+      .where(
+        and(
+          eq(membershipLocation.membershipId, membershipId),
+          eq(membershipLocation.locationId, locationId),
+        ),
+      );
+    return row ? row.status : 'unassigned';
+  }
+
   /** Permissions come from the database on every call, never from the token. */
   async permissions(tx: Tx, membershipId: string): Promise<PermissionKey[]> {
     const rows = await tx
