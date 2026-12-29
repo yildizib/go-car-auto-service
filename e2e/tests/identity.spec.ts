@@ -12,9 +12,7 @@ const newPassword = 'Changed-Pass-2026!';
 
 // Sign-in is rate limited per IP, so the flow runs once, serially, on the desktop project.
 test.describe.configure({ mode: 'serial' });
-test.beforeEach((_fixtures, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop', 'identity flow runs once per stack');
-});
+test.skip(({ isMobile }) => isMobile, 'identity flow runs once per stack, on desktop');
 
 const state = { adminTemp: '', techTemp: '', adminToken: '' };
 
