@@ -21,15 +21,27 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AppointmentView,
   AuthResponse,
+  CancelAppointmentRequest,
+  CreateAppointmentRequest,
+  CreateCustomerRequest,
+  CreateCustomerResponse,
   CreateLocationRequest,
   CreateRoleRequest,
   CreateUserRequest,
   CreateUserResponse,
+  CreateVehicleRequest,
+  CustomerSearchResult,
+  CustomerView,
   ErrorResponse,
   HealthResponse,
+  HistoryView,
+  ListAppointmentsParams,
+  ListVisitsParams,
   LocationView,
   LoginRequest,
+  OpenVisitRequest,
   PasswordChangeRequest,
   PermissionCatalog,
   PlatformAdminView,
@@ -41,14 +53,24 @@ import type {
   ProvisionTenantResponse,
   ResetPasswordResponse,
   RoleView,
+  SearchCustomersParams,
+  SearchVehiclesParams,
   SelectLocationRequest,
   SelectTenantRequest,
   SessionView,
+  SetVehicleCustomerRequest,
   TenantSummary,
+  UpdateAppointmentRequest,
+  UpdateCustomerRequest,
   UpdateLocationRequest,
   UpdateRoleRequest,
   UpdateUserRequest,
+  UpdateVehicleRequest,
   UserView,
+  VehicleSearchResult,
+  VehicleView,
+  VisitDetailView,
+  VisitView,
 } from './model';
 
 import { geFetch } from '../client/fetcher';
@@ -1803,6 +1825,1993 @@ export const useUpdateLocation = <TError = ErrorResponse, TContext = unknown>(
 > => {
   return useMutation(getUpdateLocationMutationOptions(options), queryClient);
 };
+
+export const getSearchCustomersUrl = (params?: SearchCustomersParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/customers?${stringifiedParams}`
+    : `/api/v1/customers`;
+};
+
+/**
+ * @summary Search customers (at most 20)
+ */
+export const searchCustomers = async (
+  params?: SearchCustomersParams,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<CustomerSearchResult[]> => {
+  return geFetch<CustomerSearchResult[]>(getSearchCustomersUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getSearchCustomersQueryKey = (params?: SearchCustomersParams) => {
+  const queryKey = [`/api/v1/customers`, ...(params ? [params] : [])] as const;
+  return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof searchCustomers>>, unknown>;
+};
+
+export const getSearchCustomersQueryOptions = <
+  TData = Awaited<ReturnType<typeof searchCustomers>>,
+  TError = unknown,
+>(
+  params?: SearchCustomersParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof searchCustomers>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getSearchCustomersQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof searchCustomers>>> = ({ signal }) =>
+    searchCustomers(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof searchCustomers>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchCustomers>>, TError> };
+};
+
+export type SearchCustomersQueryResult = NonNullable<Awaited<ReturnType<typeof searchCustomers>>>;
+export type SearchCustomersQueryError = unknown;
+
+/** @summary Search customers (at most 20) */
+export function useSearchCustomers<
+  TData = Awaited<ReturnType<typeof searchCustomers>>,
+  TError = unknown,
+>(
+  params: undefined | SearchCustomersParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof searchCustomers>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchCustomers>>,
+          TError,
+          Awaited<ReturnType<typeof searchCustomers>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchCustomers>>, TError>;
+};
+/** @summary Search customers (at most 20) */
+export function useSearchCustomers<
+  TData = Awaited<ReturnType<typeof searchCustomers>>,
+  TError = unknown,
+>(
+  params?: SearchCustomersParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof searchCustomers>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchCustomers>>,
+          TError,
+          Awaited<ReturnType<typeof searchCustomers>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchCustomers>>, TError>;
+};
+/** @summary Search customers (at most 20) */
+export function useSearchCustomers<
+  TData = Awaited<ReturnType<typeof searchCustomers>>,
+  TError = unknown,
+>(
+  params?: SearchCustomersParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof searchCustomers>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchCustomers>>, TError>;
+};
+/** @summary Search customers (at most 20) */
+export function useSearchCustomers<
+  TData = Awaited<ReturnType<typeof searchCustomers>>,
+  TError = unknown,
+>(
+  params?: SearchCustomersParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof searchCustomers>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchCustomers>>, TError>;
+} {
+  const queryOptions = getSearchCustomersQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchCustomers>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getCreateCustomerUrl = () => {
+  return `/api/v1/customers`;
+};
+
+/**
+ * @summary Register a customer
+ */
+export const createCustomer = async (
+  createCustomerRequest: CreateCustomerRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<CreateCustomerResponse> => {
+  return geFetch<CreateCustomerResponse>(getCreateCustomerUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createCustomerRequest),
+  });
+};
+
+export const getCreateCustomerMutationKey = () => ['createCustomer'] as const;
+
+export const getCreateCustomerMutationOptions = <TError = unknown, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createCustomer>>,
+    TError,
+    CreateCustomerMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createCustomer>>,
+  TError,
+  CreateCustomerMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateCustomerMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createCustomer>>,
+    CreateCustomerMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createCustomer(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateCustomerMutationResult = NonNullable<Awaited<ReturnType<typeof createCustomer>>>;
+export type CreateCustomerMutationBody = CreateCustomerRequest;
+export type CreateCustomerMutationError = unknown;
+export type CreateCustomerMutationVariables = { data: CreateCustomerRequest };
+
+/** @summary Register a customer */
+export const useCreateCustomer = <TError = unknown, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createCustomer>>,
+      TError,
+      CreateCustomerMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createCustomer>>,
+  TError,
+  CreateCustomerMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateCustomerMutationOptions(options), queryClient);
+};
+
+export const getGetCustomerUrl = (id: string) => {
+  return `/api/v1/customers/${id}`;
+};
+
+/**
+ * @summary Read a customer
+ */
+export const getCustomer = async (
+  id: string,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<CustomerView> => {
+  return geFetch<CustomerView>(getGetCustomerUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetCustomerQueryKey = (id: string) => {
+  const queryKey = [`/api/v1/customers/${id}`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getCustomer>>,
+    ErrorResponse
+  >;
+};
+
+export const getGetCustomerQueryOptions = <
+  TData = Awaited<ReturnType<typeof getCustomer>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getCustomer>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetCustomerQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getCustomer>>> = ({ signal }) =>
+    getCustomer(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getCustomer>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCustomer>>, TError>;
+  };
+};
+
+export type GetCustomerQueryResult = NonNullable<Awaited<ReturnType<typeof getCustomer>>>;
+export type GetCustomerQueryError = ErrorResponse;
+
+/** @summary Read a customer */
+export function useGetCustomer<
+  TData = Awaited<ReturnType<typeof getCustomer>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getCustomer>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCustomer>>,
+          TError,
+          Awaited<ReturnType<typeof getCustomer>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCustomer>>, TError>;
+};
+/** @summary Read a customer */
+export function useGetCustomer<
+  TData = Awaited<ReturnType<typeof getCustomer>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getCustomer>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCustomer>>,
+          TError,
+          Awaited<ReturnType<typeof getCustomer>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCustomer>>, TError>;
+};
+/** @summary Read a customer */
+export function useGetCustomer<
+  TData = Awaited<ReturnType<typeof getCustomer>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getCustomer>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCustomer>>, TError>;
+};
+/** @summary Read a customer */
+export function useGetCustomer<
+  TData = Awaited<ReturnType<typeof getCustomer>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getCustomer>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCustomer>>, TError>;
+} {
+  const queryOptions = getGetCustomerQueryOptions(id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCustomer>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getUpdateCustomerUrl = (id: string) => {
+  return `/api/v1/customers/${id}`;
+};
+
+/**
+ * @summary Change a customer
+ */
+export const updateCustomer = async (
+  id: string,
+  updateCustomerRequest: UpdateCustomerRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<CustomerView> => {
+  return geFetch<CustomerView>(getUpdateCustomerUrl(id), {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateCustomerRequest),
+  });
+};
+
+export const getUpdateCustomerMutationKey = () => ['updateCustomer'] as const;
+
+export const getUpdateCustomerMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateCustomer>>,
+    TError,
+    UpdateCustomerMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateCustomer>>,
+  TError,
+  UpdateCustomerMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateCustomerMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateCustomer>>,
+    UpdateCustomerMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateCustomer(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateCustomerMutationResult = NonNullable<Awaited<ReturnType<typeof updateCustomer>>>;
+export type UpdateCustomerMutationBody = UpdateCustomerRequest;
+export type UpdateCustomerMutationError = ErrorResponse;
+export type UpdateCustomerMutationVariables = { id: string; data: UpdateCustomerRequest };
+
+/** @summary Change a customer */
+export const useUpdateCustomer = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateCustomer>>,
+      TError,
+      UpdateCustomerMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateCustomer>>,
+  TError,
+  UpdateCustomerMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateCustomerMutationOptions(options), queryClient);
+};
+
+export const getSearchVehiclesUrl = (params?: SearchVehiclesParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/vehicles?${stringifiedParams}`
+    : `/api/v1/vehicles`;
+};
+
+/**
+ * @summary Search vehicles (at most 20)
+ */
+export const searchVehicles = async (
+  params?: SearchVehiclesParams,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<VehicleSearchResult[]> => {
+  return geFetch<VehicleSearchResult[]>(getSearchVehiclesUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getSearchVehiclesQueryKey = (params?: SearchVehiclesParams) => {
+  const queryKey = [`/api/v1/vehicles`, ...(params ? [params] : [])] as const;
+  return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof searchVehicles>>, unknown>;
+};
+
+export const getSearchVehiclesQueryOptions = <
+  TData = Awaited<ReturnType<typeof searchVehicles>>,
+  TError = unknown,
+>(
+  params?: SearchVehiclesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof searchVehicles>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getSearchVehiclesQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof searchVehicles>>> = ({ signal }) =>
+    searchVehicles(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof searchVehicles>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchVehicles>>, TError> };
+};
+
+export type SearchVehiclesQueryResult = NonNullable<Awaited<ReturnType<typeof searchVehicles>>>;
+export type SearchVehiclesQueryError = unknown;
+
+/** @summary Search vehicles (at most 20) */
+export function useSearchVehicles<
+  TData = Awaited<ReturnType<typeof searchVehicles>>,
+  TError = unknown,
+>(
+  params: undefined | SearchVehiclesParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof searchVehicles>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchVehicles>>,
+          TError,
+          Awaited<ReturnType<typeof searchVehicles>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchVehicles>>, TError>;
+};
+/** @summary Search vehicles (at most 20) */
+export function useSearchVehicles<
+  TData = Awaited<ReturnType<typeof searchVehicles>>,
+  TError = unknown,
+>(
+  params?: SearchVehiclesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof searchVehicles>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchVehicles>>,
+          TError,
+          Awaited<ReturnType<typeof searchVehicles>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchVehicles>>, TError>;
+};
+/** @summary Search vehicles (at most 20) */
+export function useSearchVehicles<
+  TData = Awaited<ReturnType<typeof searchVehicles>>,
+  TError = unknown,
+>(
+  params?: SearchVehiclesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof searchVehicles>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchVehicles>>, TError>;
+};
+/** @summary Search vehicles (at most 20) */
+export function useSearchVehicles<
+  TData = Awaited<ReturnType<typeof searchVehicles>>,
+  TError = unknown,
+>(
+  params?: SearchVehiclesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof searchVehicles>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchVehicles>>, TError>;
+} {
+  const queryOptions = getSearchVehiclesQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchVehicles>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getCreateVehicleUrl = () => {
+  return `/api/v1/vehicles`;
+};
+
+/**
+ * @summary Register a vehicle
+ */
+export const createVehicle = async (
+  createVehicleRequest: CreateVehicleRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<VehicleView> => {
+  return geFetch<VehicleView>(getCreateVehicleUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createVehicleRequest),
+  });
+};
+
+export const getCreateVehicleMutationKey = () => ['createVehicle'] as const;
+
+export const getCreateVehicleMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createVehicle>>,
+    TError,
+    CreateVehicleMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createVehicle>>,
+  TError,
+  CreateVehicleMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateVehicleMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createVehicle>>,
+    CreateVehicleMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createVehicle(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateVehicleMutationResult = NonNullable<Awaited<ReturnType<typeof createVehicle>>>;
+export type CreateVehicleMutationBody = CreateVehicleRequest;
+export type CreateVehicleMutationError = ErrorResponse;
+export type CreateVehicleMutationVariables = { data: CreateVehicleRequest };
+
+/** @summary Register a vehicle */
+export const useCreateVehicle = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createVehicle>>,
+      TError,
+      CreateVehicleMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createVehicle>>,
+  TError,
+  CreateVehicleMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateVehicleMutationOptions(options), queryClient);
+};
+
+export const getGetVehicleUrl = (id: string) => {
+  return `/api/v1/vehicles/${id}`;
+};
+
+/**
+ * @summary Read a vehicle
+ */
+export const getVehicle = async (
+  id: string,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<VehicleView> => {
+  return geFetch<VehicleView>(getGetVehicleUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetVehicleQueryKey = (id: string) => {
+  const queryKey = [`/api/v1/vehicles/${id}`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getVehicle>>,
+    ErrorResponse
+  >;
+};
+
+export const getGetVehicleQueryOptions = <
+  TData = Awaited<ReturnType<typeof getVehicle>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicle>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetVehicleQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getVehicle>>> = ({ signal }) =>
+    getVehicle(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getVehicle>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getVehicle>>, TError>;
+  };
+};
+
+export type GetVehicleQueryResult = NonNullable<Awaited<ReturnType<typeof getVehicle>>>;
+export type GetVehicleQueryError = ErrorResponse;
+
+/** @summary Read a vehicle */
+export function useGetVehicle<
+  TData = Awaited<ReturnType<typeof getVehicle>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicle>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVehicle>>,
+          TError,
+          Awaited<ReturnType<typeof getVehicle>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getVehicle>>, TError>;
+};
+/** @summary Read a vehicle */
+export function useGetVehicle<
+  TData = Awaited<ReturnType<typeof getVehicle>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicle>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVehicle>>,
+          TError,
+          Awaited<ReturnType<typeof getVehicle>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getVehicle>>, TError>;
+};
+/** @summary Read a vehicle */
+export function useGetVehicle<
+  TData = Awaited<ReturnType<typeof getVehicle>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicle>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getVehicle>>, TError>;
+};
+/** @summary Read a vehicle */
+export function useGetVehicle<
+  TData = Awaited<ReturnType<typeof getVehicle>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicle>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getVehicle>>, TError>;
+} {
+  const queryOptions = getGetVehicleQueryOptions(id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getVehicle>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getUpdateVehicleUrl = (id: string) => {
+  return `/api/v1/vehicles/${id}`;
+};
+
+/**
+ * @summary Change a vehicle
+ */
+export const updateVehicle = async (
+  id: string,
+  updateVehicleRequest: UpdateVehicleRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<VehicleView> => {
+  return geFetch<VehicleView>(getUpdateVehicleUrl(id), {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateVehicleRequest),
+  });
+};
+
+export const getUpdateVehicleMutationKey = () => ['updateVehicle'] as const;
+
+export const getUpdateVehicleMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateVehicle>>,
+    TError,
+    UpdateVehicleMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateVehicle>>,
+  TError,
+  UpdateVehicleMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateVehicleMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateVehicle>>,
+    UpdateVehicleMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateVehicle(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateVehicleMutationResult = NonNullable<Awaited<ReturnType<typeof updateVehicle>>>;
+export type UpdateVehicleMutationBody = UpdateVehicleRequest;
+export type UpdateVehicleMutationError = ErrorResponse;
+export type UpdateVehicleMutationVariables = { id: string; data: UpdateVehicleRequest };
+
+/** @summary Change a vehicle */
+export const useUpdateVehicle = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateVehicle>>,
+      TError,
+      UpdateVehicleMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateVehicle>>,
+  TError,
+  UpdateVehicleMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateVehicleMutationOptions(options), queryClient);
+};
+
+export const getSetVehicleCustomerUrl = (id: string) => {
+  return `/api/v1/vehicles/${id}/customer`;
+};
+
+/**
+ * @summary Change the primary customer
+ */
+export const setVehicleCustomer = async (
+  id: string,
+  setVehicleCustomerRequest: SetVehicleCustomerRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<VehicleView> => {
+  return geFetch<VehicleView>(getSetVehicleCustomerUrl(id), {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(setVehicleCustomerRequest),
+  });
+};
+
+export const getSetVehicleCustomerMutationKey = () => ['setVehicleCustomer'] as const;
+
+export const getSetVehicleCustomerMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setVehicleCustomer>>,
+    TError,
+    SetVehicleCustomerMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setVehicleCustomer>>,
+  TError,
+  SetVehicleCustomerMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSetVehicleCustomerMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setVehicleCustomer>>,
+    SetVehicleCustomerMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return setVehicleCustomer(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetVehicleCustomerMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setVehicleCustomer>>
+>;
+export type SetVehicleCustomerMutationBody = SetVehicleCustomerRequest;
+export type SetVehicleCustomerMutationError = ErrorResponse;
+export type SetVehicleCustomerMutationVariables = { id: string; data: SetVehicleCustomerRequest };
+
+/** @summary Change the primary customer */
+export const useSetVehicleCustomer = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof setVehicleCustomer>>,
+      TError,
+      SetVehicleCustomerMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof setVehicleCustomer>>,
+  TError,
+  SetVehicleCustomerMutationVariables,
+  TContext
+> => {
+  return useMutation(getSetVehicleCustomerMutationOptions(options), queryClient);
+};
+
+export const getListAppointmentsUrl = (params: ListAppointmentsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/appointments?${stringifiedParams}`
+    : `/api/v1/appointments`;
+};
+
+/**
+ * @summary Appointments in a half-open UTC range
+ */
+export const listAppointments = async (
+  params: ListAppointmentsParams,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<AppointmentView[]> => {
+  return geFetch<AppointmentView[]>(getListAppointmentsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getListAppointmentsQueryKey = (params?: ListAppointmentsParams) => {
+  const queryKey = [`/api/v1/appointments`, ...(params ? [params] : [])] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof listAppointments>>,
+    unknown
+  >;
+};
+
+export const getListAppointmentsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listAppointments>>,
+  TError = unknown,
+>(
+  params: ListAppointmentsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listAppointments>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListAppointmentsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listAppointments>>> = ({ signal }) =>
+    listAppointments(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listAppointments>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAppointments>>, TError> };
+};
+
+export type ListAppointmentsQueryResult = NonNullable<Awaited<ReturnType<typeof listAppointments>>>;
+export type ListAppointmentsQueryError = unknown;
+
+/** @summary Appointments in a half-open UTC range */
+export function useListAppointments<
+  TData = Awaited<ReturnType<typeof listAppointments>>,
+  TError = unknown,
+>(
+  params: ListAppointmentsParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listAppointments>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAppointments>>,
+          TError,
+          Awaited<ReturnType<typeof listAppointments>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAppointments>>, TError>;
+};
+/** @summary Appointments in a half-open UTC range */
+export function useListAppointments<
+  TData = Awaited<ReturnType<typeof listAppointments>>,
+  TError = unknown,
+>(
+  params: ListAppointmentsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listAppointments>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAppointments>>,
+          TError,
+          Awaited<ReturnType<typeof listAppointments>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAppointments>>, TError>;
+};
+/** @summary Appointments in a half-open UTC range */
+export function useListAppointments<
+  TData = Awaited<ReturnType<typeof listAppointments>>,
+  TError = unknown,
+>(
+  params: ListAppointmentsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listAppointments>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAppointments>>, TError>;
+};
+/** @summary Appointments in a half-open UTC range */
+export function useListAppointments<
+  TData = Awaited<ReturnType<typeof listAppointments>>,
+  TError = unknown,
+>(
+  params: ListAppointmentsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listAppointments>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAppointments>>, TError>;
+} {
+  const queryOptions = getListAppointmentsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAppointments>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getCreateAppointmentUrl = () => {
+  return `/api/v1/appointments`;
+};
+
+/**
+ * @summary Book an appointment at the active location
+ */
+export const createAppointment = async (
+  createAppointmentRequest: CreateAppointmentRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<AppointmentView> => {
+  return geFetch<AppointmentView>(getCreateAppointmentUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createAppointmentRequest),
+  });
+};
+
+export const getCreateAppointmentMutationKey = () => ['createAppointment'] as const;
+
+export const getCreateAppointmentMutationOptions = <
+  TError = unknown,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createAppointment>>,
+    TError,
+    CreateAppointmentMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createAppointment>>,
+  TError,
+  CreateAppointmentMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateAppointmentMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createAppointment>>,
+    CreateAppointmentMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createAppointment(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateAppointmentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createAppointment>>
+>;
+export type CreateAppointmentMutationBody = CreateAppointmentRequest;
+export type CreateAppointmentMutationError = unknown;
+export type CreateAppointmentMutationVariables = { data: CreateAppointmentRequest };
+
+/** @summary Book an appointment at the active location */
+export const useCreateAppointment = <TError = unknown, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createAppointment>>,
+      TError,
+      CreateAppointmentMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createAppointment>>,
+  TError,
+  CreateAppointmentMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateAppointmentMutationOptions(options), queryClient);
+};
+
+export const getUpdateAppointmentUrl = (id: string) => {
+  return `/api/v1/appointments/${id}`;
+};
+
+/**
+ * @summary Reschedule or edit an appointment
+ */
+export const updateAppointment = async (
+  id: string,
+  updateAppointmentRequest: UpdateAppointmentRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<AppointmentView> => {
+  return geFetch<AppointmentView>(getUpdateAppointmentUrl(id), {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateAppointmentRequest),
+  });
+};
+
+export const getUpdateAppointmentMutationKey = () => ['updateAppointment'] as const;
+
+export const getUpdateAppointmentMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAppointment>>,
+    TError,
+    UpdateAppointmentMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateAppointment>>,
+  TError,
+  UpdateAppointmentMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateAppointmentMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateAppointment>>,
+    UpdateAppointmentMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateAppointment(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateAppointmentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateAppointment>>
+>;
+export type UpdateAppointmentMutationBody = UpdateAppointmentRequest;
+export type UpdateAppointmentMutationError = ErrorResponse;
+export type UpdateAppointmentMutationVariables = { id: string; data: UpdateAppointmentRequest };
+
+/** @summary Reschedule or edit an appointment */
+export const useUpdateAppointment = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateAppointment>>,
+      TError,
+      UpdateAppointmentMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateAppointment>>,
+  TError,
+  UpdateAppointmentMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateAppointmentMutationOptions(options), queryClient);
+};
+
+export const getCancelAppointmentUrl = (id: string) => {
+  return `/api/v1/appointments/${id}/cancel`;
+};
+
+/**
+ * @summary Cancel an appointment
+ */
+export const cancelAppointment = async (
+  id: string,
+  cancelAppointmentRequest: CancelAppointmentRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<AppointmentView> => {
+  return geFetch<AppointmentView>(getCancelAppointmentUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(cancelAppointmentRequest),
+  });
+};
+
+export const getCancelAppointmentMutationKey = () => ['cancelAppointment'] as const;
+
+export const getCancelAppointmentMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof cancelAppointment>>,
+    TError,
+    CancelAppointmentMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof cancelAppointment>>,
+  TError,
+  CancelAppointmentMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCancelAppointmentMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof cancelAppointment>>,
+    CancelAppointmentMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return cancelAppointment(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CancelAppointmentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof cancelAppointment>>
+>;
+export type CancelAppointmentMutationBody = CancelAppointmentRequest;
+export type CancelAppointmentMutationError = ErrorResponse;
+export type CancelAppointmentMutationVariables = { id: string; data: CancelAppointmentRequest };
+
+/** @summary Cancel an appointment */
+export const useCancelAppointment = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof cancelAppointment>>,
+      TError,
+      CancelAppointmentMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof cancelAppointment>>,
+  TError,
+  CancelAppointmentMutationVariables,
+  TContext
+> => {
+  return useMutation(getCancelAppointmentMutationOptions(options), queryClient);
+};
+
+export const getListVisitsUrl = (params: ListVisitsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/visits?${stringifiedParams}` : `/api/v1/visits`;
+};
+
+/**
+ * @summary Visits opened in a half-open UTC range
+ */
+export const listVisits = async (
+  params: ListVisitsParams,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<VisitView[]> => {
+  return geFetch<VisitView[]>(getListVisitsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getListVisitsQueryKey = (params?: ListVisitsParams) => {
+  const queryKey = [`/api/v1/visits`, ...(params ? [params] : [])] as const;
+  return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listVisits>>, unknown>;
+};
+
+export const getListVisitsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listVisits>>,
+  TError = unknown,
+>(
+  params: ListVisitsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listVisits>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListVisitsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listVisits>>> = ({ signal }) =>
+    listVisits(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listVisits>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listVisits>>, TError> };
+};
+
+export type ListVisitsQueryResult = NonNullable<Awaited<ReturnType<typeof listVisits>>>;
+export type ListVisitsQueryError = unknown;
+
+/** @summary Visits opened in a half-open UTC range */
+export function useListVisits<TData = Awaited<ReturnType<typeof listVisits>>, TError = unknown>(
+  params: ListVisitsParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listVisits>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listVisits>>,
+          TError,
+          Awaited<ReturnType<typeof listVisits>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listVisits>>, TError>;
+};
+/** @summary Visits opened in a half-open UTC range */
+export function useListVisits<TData = Awaited<ReturnType<typeof listVisits>>, TError = unknown>(
+  params: ListVisitsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listVisits>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listVisits>>,
+          TError,
+          Awaited<ReturnType<typeof listVisits>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listVisits>>, TError>;
+};
+/** @summary Visits opened in a half-open UTC range */
+export function useListVisits<TData = Awaited<ReturnType<typeof listVisits>>, TError = unknown>(
+  params: ListVisitsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listVisits>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listVisits>>, TError>;
+};
+/** @summary Visits opened in a half-open UTC range */
+export function useListVisits<TData = Awaited<ReturnType<typeof listVisits>>, TError = unknown>(
+  params: ListVisitsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listVisits>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listVisits>>, TError>;
+} {
+  const queryOptions = getListVisitsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listVisits>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getOpenVisitUrl = () => {
+  return `/api/v1/visits`;
+};
+
+/**
+ * @summary Receive a vehicle and open a visit
+ */
+export const openVisit = async (
+  openVisitRequest: OpenVisitRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<VisitDetailView> => {
+  return geFetch<VisitDetailView>(getOpenVisitUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(openVisitRequest),
+  });
+};
+
+export const getOpenVisitMutationKey = () => ['openVisit'] as const;
+
+export const getOpenVisitMutationOptions = <TError = ErrorResponse, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof openVisit>>,
+    TError,
+    OpenVisitMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof openVisit>>,
+  TError,
+  OpenVisitMutationVariables,
+  TContext
+> => {
+  const mutationKey = getOpenVisitMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof openVisit>>,
+    OpenVisitMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return openVisit(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type OpenVisitMutationResult = NonNullable<Awaited<ReturnType<typeof openVisit>>>;
+export type OpenVisitMutationBody = OpenVisitRequest;
+export type OpenVisitMutationError = ErrorResponse;
+export type OpenVisitMutationVariables = { data: OpenVisitRequest };
+
+/** @summary Receive a vehicle and open a visit */
+export const useOpenVisit = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof openVisit>>,
+      TError,
+      OpenVisitMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof openVisit>>,
+  TError,
+  OpenVisitMutationVariables,
+  TContext
+> => {
+  return useMutation(getOpenVisitMutationOptions(options), queryClient);
+};
+
+export const getGetVisitUrl = (id: string) => {
+  return `/api/v1/visits/${id}`;
+};
+
+/**
+ * @summary Visit with handovers and timeline
+ */
+export const getVisit = async (
+  id: string,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<VisitDetailView> => {
+  return geFetch<VisitDetailView>(getGetVisitUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetVisitQueryKey = (id: string) => {
+  const queryKey = [`/api/v1/visits/${id}`] as const;
+  return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getVisit>>, ErrorResponse>;
+};
+
+export const getGetVisitQueryOptions = <
+  TData = Awaited<ReturnType<typeof getVisit>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getVisit>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetVisitQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getVisit>>> = ({ signal }) =>
+    getVisit(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getVisit>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getVisit>>, TError>;
+  };
+};
+
+export type GetVisitQueryResult = NonNullable<Awaited<ReturnType<typeof getVisit>>>;
+export type GetVisitQueryError = ErrorResponse;
+
+/** @summary Visit with handovers and timeline */
+export function useGetVisit<TData = Awaited<ReturnType<typeof getVisit>>, TError = ErrorResponse>(
+  id: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getVisit>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVisit>>,
+          TError,
+          Awaited<ReturnType<typeof getVisit>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getVisit>>, TError>;
+};
+/** @summary Visit with handovers and timeline */
+export function useGetVisit<TData = Awaited<ReturnType<typeof getVisit>>, TError = ErrorResponse>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getVisit>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVisit>>,
+          TError,
+          Awaited<ReturnType<typeof getVisit>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getVisit>>, TError>;
+};
+/** @summary Visit with handovers and timeline */
+export function useGetVisit<TData = Awaited<ReturnType<typeof getVisit>>, TError = ErrorResponse>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getVisit>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getVisit>>, TError>;
+};
+/** @summary Visit with handovers and timeline */
+export function useGetVisit<TData = Awaited<ReturnType<typeof getVisit>>, TError = ErrorResponse>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getVisit>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getVisit>>, TError>;
+} {
+  const queryOptions = getGetVisitQueryOptions(id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getVisit>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getGetCustomerHistoryUrl = (id: string) => {
+  return `/api/v1/customers/${id}/history`;
+};
+
+/**
+ * @summary Visits, appointments and timeline of a customer
+ */
+export const getCustomerHistory = async (
+  id: string,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<HistoryView> => {
+  return geFetch<HistoryView>(getGetCustomerHistoryUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetCustomerHistoryQueryKey = (id: string) => {
+  const queryKey = [`/api/v1/customers/${id}/history`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getCustomerHistory>>,
+    ErrorResponse
+  >;
+};
+
+export const getGetCustomerHistoryQueryOptions = <
+  TData = Awaited<ReturnType<typeof getCustomerHistory>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getCustomerHistory>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetCustomerHistoryQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getCustomerHistory>>> = ({ signal }) =>
+    getCustomerHistory(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getCustomerHistory>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCustomerHistory>>, TError>;
+  };
+};
+
+export type GetCustomerHistoryQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getCustomerHistory>>
+>;
+export type GetCustomerHistoryQueryError = ErrorResponse;
+
+/** @summary Visits, appointments and timeline of a customer */
+export function useGetCustomerHistory<
+  TData = Awaited<ReturnType<typeof getCustomerHistory>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getCustomerHistory>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCustomerHistory>>,
+          TError,
+          Awaited<ReturnType<typeof getCustomerHistory>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCustomerHistory>>, TError>;
+};
+/** @summary Visits, appointments and timeline of a customer */
+export function useGetCustomerHistory<
+  TData = Awaited<ReturnType<typeof getCustomerHistory>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getCustomerHistory>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCustomerHistory>>,
+          TError,
+          Awaited<ReturnType<typeof getCustomerHistory>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCustomerHistory>>, TError>;
+};
+/** @summary Visits, appointments and timeline of a customer */
+export function useGetCustomerHistory<
+  TData = Awaited<ReturnType<typeof getCustomerHistory>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getCustomerHistory>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCustomerHistory>>, TError>;
+};
+/** @summary Visits, appointments and timeline of a customer */
+export function useGetCustomerHistory<
+  TData = Awaited<ReturnType<typeof getCustomerHistory>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getCustomerHistory>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCustomerHistory>>, TError>;
+} {
+  const queryOptions = getGetCustomerHistoryQueryOptions(id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCustomerHistory>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getGetVehicleHistoryUrl = (id: string) => {
+  return `/api/v1/vehicles/${id}/history`;
+};
+
+/**
+ * @summary Visits, appointments, owners and timeline of a vehicle
+ */
+export const getVehicleHistory = async (
+  id: string,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<HistoryView> => {
+  return geFetch<HistoryView>(getGetVehicleHistoryUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetVehicleHistoryQueryKey = (id: string) => {
+  const queryKey = [`/api/v1/vehicles/${id}/history`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getVehicleHistory>>,
+    ErrorResponse
+  >;
+};
+
+export const getGetVehicleHistoryQueryOptions = <
+  TData = Awaited<ReturnType<typeof getVehicleHistory>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicleHistory>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetVehicleHistoryQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getVehicleHistory>>> = ({ signal }) =>
+    getVehicleHistory(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getVehicleHistory>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getVehicleHistory>>, TError>;
+  };
+};
+
+export type GetVehicleHistoryQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getVehicleHistory>>
+>;
+export type GetVehicleHistoryQueryError = ErrorResponse;
+
+/** @summary Visits, appointments, owners and timeline of a vehicle */
+export function useGetVehicleHistory<
+  TData = Awaited<ReturnType<typeof getVehicleHistory>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicleHistory>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVehicleHistory>>,
+          TError,
+          Awaited<ReturnType<typeof getVehicleHistory>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getVehicleHistory>>, TError>;
+};
+/** @summary Visits, appointments, owners and timeline of a vehicle */
+export function useGetVehicleHistory<
+  TData = Awaited<ReturnType<typeof getVehicleHistory>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicleHistory>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getVehicleHistory>>,
+          TError,
+          Awaited<ReturnType<typeof getVehicleHistory>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getVehicleHistory>>, TError>;
+};
+/** @summary Visits, appointments, owners and timeline of a vehicle */
+export function useGetVehicleHistory<
+  TData = Awaited<ReturnType<typeof getVehicleHistory>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicleHistory>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getVehicleHistory>>, TError>;
+};
+/** @summary Visits, appointments, owners and timeline of a vehicle */
+export function useGetVehicleHistory<
+  TData = Awaited<ReturnType<typeof getVehicleHistory>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getVehicleHistory>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getVehicleHistory>>, TError>;
+} {
+  const queryOptions = getGetVehicleHistoryQueryOptions(id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getVehicleHistory>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
 
 export const getPlatformLoginUrl = () => {
   return `/api/v1/platform/auth/login`;

@@ -152,6 +152,17 @@ flowchart LR
   D --> E["Operations and timeline"]
 ```
 
+### Front desk behavior and status codes (F2, F3, F5, F6, F11)
+
+All routes are under `/api/v1`. Reads span every location of the tenant; writes on appointments and visits need the session's active location to equal the record's location, otherwise `403 wrong_location`. A record of another tenant is invisible and returns `404`, never `403` (this includes IDs sent in a request body). A stale `version` returns `409 version_conflict`.
+
+- **Customers** (`customer.read|create|update`). Search is accent- and case-folded (Turkish `İ/ı` included). Create returns `201` with `duplicates` hints and never merges. An organization needs a primary contact (`400`; removing it later: `409 primary_contact_required`).
+- **Vehicles** (`vehicle.read|create|update_open`). The plate is normalised for matching (`34 abc 123`, `34-ABC-123` and `34ABC123` are one plate). A VIN already used in the tenant returns `409 vin_taken`. Changing the customer (`PUT /vehicles/:id/customer`) closes the old association and keeps it as history. Plate and VIN of a vehicle with a delivered visit are locked (`409 vehicle_locked`); deactivating a vehicle or customer with an open visit returns `409 has_open_visit`.
+- **Appointments** (`appointment.read|create|update|cancel`). `scheduledAt` is a UTC instant (ISO with `Z`) stored and returned unchanged. The list takes `locationId`, `from` (inclusive) and `to` (exclusive), at most 31 days (`400` otherwise). Only a `scheduled` appointment can be edited or cancelled (`409 appointment_not_scheduled`); cancelling needs a reason.
+- **Visits** (`visit.read|create`). `POST /visits` needs a drop-off name and phone and exactly one of `odometerKm` and `odometerUnavailableReason` (`400` otherwise). The customer must be the vehicle's current primary customer (`409 customer_not_current`); inactive customers or vehicles return `409 customer_inactive` / `409 vehicle_inactive`. Converting an appointment is atomic: of two parallel requests one gets `201`, the other `409 appointment_already_converted`. The drop-off national ID is stored but every response returns it masked (last three characters).
+- **History** (`history.read`). `GET /customers/:id/history` and `GET /vehicles/:id/history` return visits, appointments and a newest-first timeline with actor names; the vehicle view adds the owner associations.
+- **Atomicity.** Business writes, audit rows and history rows share one transaction; a failure leaves none of them behind.
+
 ## F12. Amend a closed visit or delivered vehicle
 
 The Tenant Admin sees old and new values and supplies a mandatory reason. Keep the old historical value. Write the amendment, human-readable timeline event, and technical audit event atomically.
