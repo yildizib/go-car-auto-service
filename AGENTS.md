@@ -8,3 +8,4 @@
 - Run the relevant checks (`pnpm lint`, `pnpm typecheck`, `pnpm test`, and the integration or stack checks the change touches) before reporting work as done.
 - Do not create a branch, commit, push, PR, merge, tag, deploy, or publish unless the user explicitly asks. Review, merge, and release decisions belong to the user.
 - Never spawn subagents; work sequentially.
+- Run shell commands through `rtk` (for example `rtk git status`, `rtk pnpm test`, `rtk docker compose ps`) to keep command output compact. Use `rtk <subcommand>` where one exists; otherwise wrap the command with `rtk summary`, `rtk err`, or `rtk test` as fits. Run a command without `rtk` only when its raw output is required (for example piping JSON into another tool).

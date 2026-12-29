@@ -1,0 +1,9 @@
+pnpm-lock.yaml
+dist
+coverage
+node_modules
+docs
+packages/api-client/src/generated
+packages/api-client/openapi.json
+.superpowers
+.data
