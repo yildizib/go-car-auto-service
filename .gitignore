@@ -68,3 +68,7 @@ uploads/
 storage/
 tmp/
 .cache/
+
+# Agent workspace / local task tracker
+.superpowers/
+.claude/tasks.json
