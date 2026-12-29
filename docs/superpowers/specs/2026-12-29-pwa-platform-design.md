@@ -35,6 +35,8 @@ Go Electric is an online-only, multi-tenant service-management SaaS for EV works
 | Both PWAs on the **same domain**: staff at `/`, platform admin at `/admin/`. No subdomain. | PLAN.md lines 11, 17; FLOWS.md F16; WORKFLOW.md §Versioning |
 | ORM is **Drizzle**. | PLAN.md line 14 ("TypeORM") |
 | The whole stack runs with **Docker Compose**, locally and on the server, with **a single exposed entry point** (the proxy). | — (adds to PLAN.md / WORKFLOW.md infrastructure) |
+| Database files, media, and backups are **bind-mounted on the server's physical disk**; a **daily gzip'd dump** lands in `backup/YYYY-MM-DD.sql.gz`. Local uses the same layout under `./.data`. | PLAN.md storage/backup line (adds the local daily dump) |
+| After every major task the UI is **visually checked against `docs/pwa-prototype`**. | — (adds to WORKFLOW.md gates) |
 | License is **AGPL-3.0-or-later** (GNU Affero GPL v3 or any later version). | — (new) |
 
 ## 4. Approaches considered
@@ -124,16 +126,18 @@ User requirement: the whole stack starts with Docker Compose, locally first, and
 | `api` | NestJS; scalable with `--scale api=N` | no |
 | `migrate` | One-shot job: runs Drizzle migrations as the owner DB role, then exits | no |
 | `ocr` | PaddleOCR HTTP service | no |
-| `postgres` | PostgreSQL with a named volume; init script creates the owner and app roles | no |
+| `postgres` | PostgreSQL; data bind-mounted from `${PGDATA_PATH}`; init script creates the owner and app roles | no |
+| `db-backup` | Same Postgres image + busybox cron: daily `pg_dump \| gzip` to `${BACKUP_PATH}/YYYY-MM-DD.sql.gz` (UTC date, e.g. `2026-12-29.sql.gz`), prunes dumps older than `${BACKUP_RETENTION_DAYS}` | no |
 
 - Start order via `depends_on`: `postgres` healthy → `migrate` completed successfully → `api` healthy → `proxy`. Every long-running service has a healthcheck.
-- Volumes: `pgdata`, `caddy_data`, and `media`, which bind-mounts `${MEDIA_PATH}` (the external HDD on the server, `./.data/media` locally; already git-ignored).
+- Storage (user decision 2026-12-29): database files, media, and backups are **bind mounts of host paths**, so on the server they sit on the mounted physical disk: `${PGDATA_PATH}` → `/var/lib/postgresql`, `${MEDIA_PATH}` → `/data/media`, `${BACKUP_PATH}` → `/backup`. Locally the same layout lives under `./.data/{postgres,media,backup}` (git-ignored). Only Caddy's certificate state uses named volumes (`caddy_data`, `caddy_config`).
+- Backups: `db-backup` runs `BACKUP_SCHEDULE` (cron, UTC; default `30 2 * * *`). Same-day re-runs replace that day's file atomically. Manual run: `docker compose exec db-backup ge-backup`. Restore into an empty database: `gunzip -c <BACKUP_PATH>/2026-12-29.sql.gz | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d <empty-db>`. `scripts/check-backup.sh` proves dump, naming, retention, and restore. Encrypted off-site copies remain Slice 4.
 - The proxy image is multi-stage: it builds `apps/staff` and `apps/admin` and copies both static outputs into Caddy. The API image is multi-stage, non-root.
 - Configuration lives only in `.env` (copied from `.env.example`). `SITE_ADDRESS` drives Caddy: `:80` inside the container by default locally, published on host port `${HTTP_PORT}` = 8080, so the app is at `http://localhost:8080` (no TLS; `localhost` is a secure context, so SWs and camera work), a real domain on the server (automatic Let's Encrypt on 80/443).
 - **Local, production-like:** `cp .env.example .env && docker compose up --build` → open `http://localhost:8080` and `/admin/`.
 - **Local, hot reload:** `docker compose -f compose.yaml -f compose.dev.yaml up`. The override swaps the static bundles for the two Vite dev servers and runs the API in watch mode with source mounts; Caddy still is the only entry point (HMR websockets go through it).
 - **Phone on the LAN:** camera/SW need HTTPS off `localhost`; set `SITE_ADDRESS=https://<lan-ip>` with Caddy `tls internal` and trust Caddy's local root CA on the phone (documented in README).
-- **Server:** clone the repo, `cp .env.example .env`, set `SITE_ADDRESS`, secrets, `MEDIA_PATH`, then `docker compose up -d --build`. Updates: `git pull && docker compose up -d --build`. A container registry can replace on-server builds later.
+- **Server:** clone the repo, `cp .env.example .env`, set `SITE_ADDRESS`, secrets, `PGDATA_PATH`/`MEDIA_PATH`/`BACKUP_PATH` (physical disk), then `docker compose up -d --build`. Updates: `git pull && docker compose up -d --build`. A container registry can replace on-server builds later.
 - **Bootstrap:** `docker compose run --rm api node dist/cli.js platform:create-admin` creates the first platform admin (prints a TOTP enrolment URI). In dev, a `seed` command loads a demo tenant matching the prototype data.
 - Debug DB access uses `docker compose exec postgres psql`; no DB port is published.
 

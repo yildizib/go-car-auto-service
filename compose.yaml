@@ -17,7 +17,8 @@ services:
       DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?set DB_OWNER_PASSWORD in .env}
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:?set DB_APP_PASSWORD in .env}
     volumes:
-      - pgdata:/var/lib/postgresql
+      # Physical disk on the server (PGDATA_PATH); ./.data/postgres locally — same layout.
+      - ${PGDATA_PATH:-./.data/postgres}:/var/lib/postgresql
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
       - ./infra/postgres/roles.sql:/etc/goelectric/roles.sql:ro
     healthcheck:
@@ -49,6 +50,7 @@ services:
       OCR_URL: http://ocr:8000
       PORT: '3000'
     volumes:
+      # Physical disk on the server (MEDIA_PATH); must be writable by uid 1000 (node).
       - ${MEDIA_PATH:-./.data/media}:/data/media
     depends_on:
       migrate:
@@ -62,6 +64,32 @@ services:
     build:
       context: apps/ocr
     image: goelectric/ocr:local
+    networks: [internal]
+    restart: unless-stopped
+
+  db-backup:
+    build:
+      context: infra/backup
+    image: goelectric/db-backup:local
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGDATABASE: goelectric
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      BACKUP_DIR: /backup
+      BACKUP_SCHEDULE: ${BACKUP_SCHEDULE:-30 2 * * *}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+    volumes:
+      # Physical disk on the server (BACKUP_PATH); ./.data/backup locally.
+      - ${BACKUP_PATH:-./.data/backup}:/backup
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'pgrep crond >/dev/null && pg_isready -q']
+      interval: 30s
+      timeout: 5s
+      retries: 3
     networks: [internal]
     restart: unless-stopped
 
@@ -91,6 +119,5 @@ networks:
   edge: {}
 
 volumes:
-  pgdata:
   caddy_data:
   caddy_config:

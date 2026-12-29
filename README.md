@@ -29,7 +29,11 @@ Service workers and camera access need HTTPS. Set `SITE_ADDRESS=https://<your-LA
 
 ### Server
 
-On the server set `SITE_ADDRESS` to the domain, `HTTP_PORT=80`, `HTTPS_PORT=443`, strong passwords, and `MEDIA_PATH` to the mounted disk; then `docker compose up -d --build`. Caddy obtains certificates automatically. Update with `git pull && docker compose up -d --build`.
+On the server set `SITE_ADDRESS` to the domain, `HTTP_PORT=80`, `HTTPS_PORT=443`, strong passwords, and `PGDATA_PATH`, `MEDIA_PATH`, `BACKUP_PATH` to directories on the mounted physical disk (`sudo chown -R 1000:1000 <MEDIA_PATH>`); then `docker compose up -d --build`. Caddy obtains certificates automatically. Update with `git pull && docker compose up -d --build`.
+
+### Backups
+
+The `db-backup` service dumps the database once a day (`BACKUP_SCHEDULE`, UTC) to `<BACKUP_PATH>/YYYY-MM-DD.sql.gz`, for example `2026-12-29.sql.gz`, and deletes dumps older than `BACKUP_RETENTION_DAYS`. Run one now with `docker compose exec db-backup ge-backup`; verify with `./scripts/check-backup.sh`. Restore steps: [technical design §7a](docs/superpowers/specs/2026-12-29-pwa-platform-design.md).
 
 ## Documentation
 

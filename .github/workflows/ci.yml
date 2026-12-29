@@ -64,6 +64,7 @@ jobs:
       - run: cp .env.example .env
       - run: docker compose up -d --build --wait
       - run: ./scripts/smoke-stack.sh
+      - run: ./scripts/check-backup.sh
       - run: pnpm --filter @ge/e2e exec playwright install --with-deps chromium
       - run: pnpm --filter @ge/e2e test:e2e
       - if: failure()

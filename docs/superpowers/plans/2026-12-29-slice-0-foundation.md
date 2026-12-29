@@ -25,6 +25,8 @@
 - Containers run as non-root where the image allows it (`api`, `migrate`, `ocr`).
 - License: **AGPL-3.0-or-later** (user decision 2026-12-29). Root `LICENSE` holds the unmodified AGPLv3 text; every `package.json` and `pyproject.toml` declares `AGPL-3.0-or-later`.
 - Source layout (user decision 2026-12-29): no flat `src/`. Each package groups files by responsibility in sub-folders; only entry files (`index.ts`, `main.ts(x)`) sit at the `src/` root. Tests live next to the file they test.
+- Storage (user decision 2026-12-29): Postgres data, media, and backups are host bind mounts (`PGDATA_PATH`, `MEDIA_PATH`, `BACKUP_PATH`) — the physical disk on the server, `./.data/{postgres,media,backup}` locally. Daily dump file name: `YYYY-MM-DD.sql.gz` (UTC; e.g. `2026-12-29.sql.gz`).
+- Visual parity (user decision 2026-12-29): after every major task that renders UI, run `pnpm --filter @ge/e2e test:visual`, look at the prototype/app screenshots side by side, and ledger `Task N: visual: <same|similar|differs: …>`. A "differs" verdict is fixed before the task is complete.
 - Commits/branches only with the user's authorization (WORKFLOW.md). Work on branch `codex/feature/foundation` created from `develop`.
 
 ## Review Focus
@@ -307,8 +309,34 @@ Pure moves plus import/path updates; no behavior change.
 - [ ] **Step 2: Verify:** `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build` + both `check-pwa` runs → exit 0; `docker compose up -d --build --wait && ./scripts/smoke-stack.sh` → all checks passed; e2e green.
 - [ ] **Step 3:** Update spec §6 Repository layout. **Commit** `refactor: group package sources by responsibility`.
 
+### Task 14: Physical-disk mounts and daily database backup
+
+**Files:**
+- Create: `infra/backup/{Dockerfile,entrypoint.sh,ge-backup.sh}`, `scripts/check-backup.sh`
+- Modify: `compose.yaml` (postgres `${PGDATA_PATH:-./.data/postgres}:/var/lib/postgresql`; drop `pgdata` named volume; new `db-backup` service), `.env.example` (`PGDATA_PATH`, `BACKUP_PATH`, `BACKUP_SCHEDULE=30 2 * * *`, `BACKUP_RETENTION_DAYS=14`), `.github/workflows/ci.yml` (stack job runs `check-backup.sh`), README, spec §3/§7a, PLAN.md, WORKFLOW.md.
+
+**Interfaces:**
+- `db-backup`: `postgres:18-alpine` + busybox `crond`; `ge-backup` = `pg_dump | gzip -9` → `/backup/.<day>.partial` → `gzip -t` → `mv` to `/backup/YYYY-MM-DD.sql.gz`; prunes `????-??-??.sql.gz` older than `BACKUP_RETENTION_DAYS`. Internal network only, no ports.
+
+- [ ] **Step 1:** Write `scripts/check-backup.sh` (cron entry exists; `ge-backup` produces today's file on the host mount; valid gzip; planted `2000-01-01.sql.gz` is pruned; dump restores into an empty DB with ≥1 Drizzle migration row). Run → FAIL (no service).
+- [ ] **Step 2:** Implement; `docker compose up -d --build --wait && ./scripts/check-backup.sh && ./scripts/smoke-stack.sh` → PASS. Cron fires: with `BACKUP_SCHEDULE='* * * * *'` the log shows `backup ok` within 70 s.
+- [ ] **Step 3: Commit** `feat(infra): bind-mount data dirs and add daily database backup`.
+
+### Task 15: Visual parity check against docs/pwa-prototype
+
+**Files:**
+- Create: `e2e/tests/visual.spec.ts`, `e2e/playwright.visual.config.ts`
+- Modify: `e2e/package.json` (`test:visual`), `e2e/.gitignore` (`visual-output/`), `.prettierignore`
+
+**Interfaces:**
+- `pnpm --filter @ge/e2e test:visual` opens `docs/pwa-prototype/staff.html` and `admin.html` (file://) and the running app (`/`, `/admin/`) at mobile and desktop sizes, writes `visual-output/<surface>-<project>-{prototype,app}.png`, and asserts the shared design tokens match: page background, header/brand colour, accent colour, base font family.
+
+- [ ] **Step 1:** Write the spec; run → FAIL if any token differs (prove with a deliberate token mutation).
+- [ ] **Step 2:** Make it pass; review the screenshots; ledger the verdict.
+- [ ] **Step 3: Commit** `test(e2e): add visual parity check against the prototype`.
+
 ---
 
 ## Not in this slice
 
-Identity, tenancy schema, RLS policies on real tables, platform-admin CLI bootstrap (`platform:create-admin`), and demo seed → Slice 1/2 plans. Real PaddleOCR → Slice 4. Backups → Slice 4.
+Identity, tenancy schema, RLS policies on real tables, platform-admin CLI bootstrap (`platform:create-admin`), and demo seed → Slice 1/2 plans. Real PaddleOCR → Slice 4. Encrypted off-site backups → Slice 4 (local daily dumps are Task 14).
