@@ -217,6 +217,8 @@ flowchart LR
 
 The separate platform admin PWA (served under `/admin/` on the same domain, with its own manifest, build, service-worker scope, and auth path) requires strong MFA. Platform Admin creates tenants and their first Tenant Admin. A support session requires tenant, reason, and expiry; it is read-only and every support read is audited. Platform identity is never a tenant role.
 
+The first platform admin is created from the server with the CLI (`node dist/cli/create-platform-admin.js --login <name>`, password on stdin); it prints the TOTP enrolment URI once. Sign-in has two steps: `POST /platform/auth/login` (password) returns only a five-minute challenge token, and `POST /platform/auth/totp` (six-digit code, a step never reused) returns the access token and the `ge_prt` refresh cookie. Both steps are rate limited, every failure is a generic `401 invalid_credentials`, and `platform.login.succeeded`, `platform.login.failed` and `platform.mfa.failed` are audited with no tenant. Staff tokens are never accepted on `/platform/*`, and platform tokens are never accepted on staff routes.
+
 ```mermaid
 flowchart LR
   A["Separate platform admin PWA"] --> B["MFA sign-in"]

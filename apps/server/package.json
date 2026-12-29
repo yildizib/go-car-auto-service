@@ -16,7 +16,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:int": "vitest run -c vitest.int.config.ts",
-    "openapi:emit": "pnpm build && node dist/openapi/emit.js"
+    "openapi:emit": "pnpm build && node dist/openapi/emit.js",
+    "platform:create-admin": "node dist/cli/create-platform-admin.js"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.6",

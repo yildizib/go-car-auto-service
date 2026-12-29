@@ -31,6 +31,16 @@ Service workers and camera access need HTTPS. Set `SITE_ADDRESS=https://<your-LA
 
 On the server set `SITE_ADDRESS` to the domain, `HTTP_PORT=80`, `HTTPS_PORT=443`, strong URL-safe passwords for the three `*_PASSWORD` values (e.g. `openssl rand -hex 32`; they are embedded in connection URLs), and `PGDATA_PATH`, `MEDIA_PATH`, `BACKUP_PATH` to directories on the mounted physical disk (`sudo chown -R 1000:1000 <MEDIA_PATH>`); also fresh `JWT_SECRET`, `PLATFORM_JWT_SECRET` (different) and `TOTP_ENCRYPTION_KEY` (`openssl rand -hex 32` each) and `COOKIE_SECURE=true`; then `docker compose up -d --build`. Caddy obtains certificates automatically. Update with `git pull && docker compose up -d --build`.
 
+### First platform admin
+
+Platform admins sign in with a password and an authenticator-app code, and they are created only from the server. With the stack running:
+
+```sh
+printf '%s\n' 'a-long-password' | docker compose run --rm -T api node dist/cli/create-platform-admin.js --login root
+```
+
+The password is read from stdin (at least 10 characters; typed without echo when run from a terminal). The command prints an `otpauth://` URI and the base32 secret **once**: add it to an authenticator app straight away, because only an encrypted copy is stored. An existing login name makes the command exit with `login already exists`. Without Docker, run `pnpm --filter @ge/server build` and then `pnpm --filter @ge/server platform:create-admin -- --login root` with `DATABASE_URL`, `TOTP_ENCRYPTION_KEY` and the other variables from `.env` exported.
+
 ### Existing database without the `ge_platform` role
 
 `infra/postgres/roles.sql` runs only when the database is first created. A database made before slice 1 either needs a re-init (`docker compose down`, then remove the `PGDATA_PATH` directory; the data is lost) or this snippet once, as the Postgres superuser, before the new migrations run:
