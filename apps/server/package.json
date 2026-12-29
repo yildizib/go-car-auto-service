@@ -29,8 +29,11 @@
   "devDependencies": {
     "@ge/config": "workspace:*",
     "@swc/core": "^1.16.32",
+    "@testcontainers/postgresql": "^12.2.4",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
+    "testcontainers": "^12.2.4",
     "unplugin-swc": "^2.0.0",
     "vitest": "^5.1.2"
   }
