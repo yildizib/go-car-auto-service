@@ -308,7 +308,42 @@
       }
     },
     "visits": {
-      "title": "Ziyaret"
+      "title": "Ziyaret",
+      "listTitle": "Ziyaretler",
+      "from": "Başlangıç tarihi",
+      "to": "Bitiş tarihi",
+      "status": "Durum",
+      "statusAll": "Tümü",
+      "open": "Açık",
+      "closed": "Kapalı",
+      "canceled": "İptal",
+      "none": "Bu aralıkta ziyaret yok.",
+      "newIntake": "Yeni kabul",
+      "handovers": "Teslimler",
+      "dropoff": "Teslim alma",
+      "pickup": "Teslim verme",
+      "timeline": "Zaman çizelgesi",
+      "nationalId": "Kimlik no",
+      "odometer": "Kilometre",
+      "by": "İşlemi yapan",
+      "back": "Ziyaretlere dön"
+    },
+    "events": {
+      "appointment.created": "Randevu oluşturuldu",
+      "appointment.updated": "Randevu güncellendi",
+      "appointment.canceled": "Randevu iptal edildi",
+      "appointment.converted": "Randevu ziyarete dönüştü",
+      "visit.opened": "Ziyaret açıldı",
+      "visit.handover.dropoff": "Araç teslim alındı",
+      "unknown": "Diğer işlem"
+    },
+    "history": {
+      "visits": "Ziyaretler",
+      "appointments": "Randevular",
+      "owners": "Sahiplik geçmişi",
+      "timeline": "Zaman çizelgesi",
+      "none": "Geçmiş kaydı yok.",
+      "current": "güncel"
     }
   }
 }

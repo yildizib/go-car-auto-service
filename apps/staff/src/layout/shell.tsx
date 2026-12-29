@@ -7,11 +7,16 @@ import { LocationSwitcher } from './location-switcher.js';
 
 const ADMIN_PERMISSIONS = ['user.manage', 'role.manage', 'location.manage'];
 
-type NavItem = { to: '/appointments' | '/customers' | '/team'; label: string; anyOf: string[] };
+type NavItem = {
+  to: '/appointments' | '/customers' | '/visits' | '/team';
+  label: string;
+  anyOf: string[];
+};
 /** Shell links, each shown only when the session holds one of its permissions. */
 const NAV: NavItem[] = [
   { to: '/appointments', label: 'frontDesk.nav.appointments', anyOf: ['appointment.read'] },
   { to: '/customers', label: 'frontDesk.nav.customers', anyOf: ['customer.read'] },
+  { to: '/visits', label: 'frontDesk.nav.visits', anyOf: ['visit.read'] },
   { to: '/team', label: 'team.nav', anyOf: ADMIN_PERMISSIONS },
 ];
 

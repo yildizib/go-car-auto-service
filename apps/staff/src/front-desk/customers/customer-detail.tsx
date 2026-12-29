@@ -10,12 +10,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../../auth/use-session.js';
-import { formatInstant } from '../../time/local-time.js';
 import { useFrontDeskErrorMessage } from '../use-front-desk-error.js';
+import { HistoryCard } from '../history/history-card.js';
 import { VehicleForm } from './vehicle-form.js';
 
 export function CustomerDetail({ customerId }: { customerId: string }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const errorMessage = useFrontDeskErrorMessage();
   const queryClient = useQueryClient();
   const { session } = useSession();
@@ -100,23 +100,7 @@ export function CustomerDetail({ customerId }: { customerId: string }) {
       {can('history.read') ? (
         <>
           <h3 className="text-sm font-extrabold">{t('frontDesk.customers.detail.history')}</h3>
-          {history.data &&
-          history.data.visits.length === 0 &&
-          history.data.appointments.length === 0 ? (
-            <p className="text-sm">{t('frontDesk.customers.detail.noHistory')}</p>
-          ) : null}
-          <ul className="grid gap-2">
-            {history.data?.visits.map((v) => (
-              <li key={v.id} className="rounded-lg bg-surface p-3 text-sm shadow-card">
-                <strong>{v.plate}</strong> · {formatInstant(v.openedAt, i18n.language)}
-              </li>
-            ))}
-            {history.data?.appointments.map((a) => (
-              <li key={a.id} className="rounded-lg bg-surface p-3 text-sm shadow-card">
-                {formatInstant(a.scheduledAt, i18n.language)} · {a.status}
-              </li>
-            ))}
-          </ul>
+          {history.data ? <HistoryCard history={history.data} /> : null}
         </>
       ) : null}
     </section>

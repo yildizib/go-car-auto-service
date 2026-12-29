@@ -308,7 +308,42 @@
       }
     },
     "visits": {
-      "title": "Visit"
+      "title": "Visit",
+      "listTitle": "Visits",
+      "from": "From date",
+      "to": "To date",
+      "status": "Status",
+      "statusAll": "All",
+      "open": "Open",
+      "closed": "Closed",
+      "canceled": "Canceled",
+      "none": "No visits in this range.",
+      "newIntake": "New intake",
+      "handovers": "Handovers",
+      "dropoff": "Drop-off",
+      "pickup": "Pick-up",
+      "timeline": "Timeline",
+      "nationalId": "National ID",
+      "odometer": "Odometer",
+      "by": "Handled by",
+      "back": "Back to visits"
+    },
+    "events": {
+      "appointment.created": "Appointment created",
+      "appointment.updated": "Appointment updated",
+      "appointment.canceled": "Appointment canceled",
+      "appointment.converted": "Appointment became a visit",
+      "visit.opened": "Visit opened",
+      "visit.handover.dropoff": "Vehicle received",
+      "unknown": "Other activity"
+    },
+    "history": {
+      "visits": "Visits",
+      "appointments": "Appointments",
+      "owners": "Ownership history",
+      "timeline": "Timeline",
+      "none": "No history yet.",
+      "current": "current"
     }
   }
 }

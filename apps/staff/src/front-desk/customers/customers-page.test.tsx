@@ -137,6 +137,39 @@ describe('customers and vehicles screens', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(tr.errors.vin_taken);
   });
 
+  it('the history card is hidden without history.read and shown with it', async () => {
+    const extra = {
+      [`GET /api/v1/customers/${CUSTOMER_ID}`]: () => json(200, customerView()),
+      [`GET /api/v1/customers/${CUSTOMER_ID}/history`]: () =>
+        json(200, {
+          visits: [],
+          appointments: [],
+          timeline: [
+            {
+              id: 'e1',
+              eventCode: 'visit.opened',
+              eventData: {},
+              actorName: 'Ayşe Usta',
+              occurredAt: '2026-12-30T09:05:00.000Z',
+              locationId: null,
+              visitId: null,
+              subjectType: 'visit',
+              subjectId: 'v1',
+            },
+          ],
+        }),
+    };
+    const mock = api(extra, ['customer.read']);
+    renderApp(`/customers/${CUSTOMER_ID}`);
+    await screen.findByText('Yeni Müşteri');
+    expect(screen.queryByText(tr.customers.detail.history)).not.toBeInTheDocument();
+    expect(calls(mock, `GET /api/v1/customers/${CUSTOMER_ID}/history`)).toHaveLength(0);
+    vi.unstubAllGlobals();
+    api(extra, ['customer.read', 'history.read']);
+    renderApp(`/customers/${CUSTOMER_ID}`);
+    expect(await screen.findByText(tr.events['visit.opened'])).toBeInTheDocument();
+  });
+
   it('hides the customers link without customer.read and shows it with it', async () => {
     api({}, ['visit.read']);
     renderApp('/');

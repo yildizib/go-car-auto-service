@@ -308,7 +308,42 @@
       }
     },
     "visits": {
-      "title": "Visita"
+      "title": "Visita",
+      "listTitle": "Visitas",
+      "from": "Desde",
+      "to": "Hasta",
+      "status": "Estado",
+      "statusAll": "Todas",
+      "open": "Abierta",
+      "closed": "Cerrada",
+      "canceled": "Cancelada",
+      "none": "No hay visitas en este rango.",
+      "newIntake": "Nueva recepción",
+      "handovers": "Entregas",
+      "dropoff": "Recepción",
+      "pickup": "Devolución",
+      "timeline": "Cronología",
+      "nationalId": "Documento",
+      "odometer": "Kilometraje",
+      "by": "Atendido por",
+      "back": "Volver a visitas"
+    },
+    "events": {
+      "appointment.created": "Cita creada",
+      "appointment.updated": "Cita actualizada",
+      "appointment.canceled": "Cita cancelada",
+      "appointment.converted": "La cita pasó a visita",
+      "visit.opened": "Visita abierta",
+      "visit.handover.dropoff": "Vehículo recibido",
+      "unknown": "Otra actividad"
+    },
+    "history": {
+      "visits": "Visitas",
+      "appointments": "Citas",
+      "owners": "Historial de propietarios",
+      "timeline": "Cronología",
+      "none": "Aún no hay historial.",
+      "current": "actual"
     }
   }
 }
