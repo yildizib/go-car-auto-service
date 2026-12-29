@@ -40,6 +40,9 @@ describe('staff tokens on platform routes', () => {
     );
     const guarded = routes.filter((r) => !OPEN.has(r.path.replace('/api/v1/platform/auth', '')));
     expect(guarded.length).toBeGreaterThan(0);
+    const listed = guarded.map((r) => `${r.method} ${r.path}`);
+    expect(listed).toContain('get /api/v1/platform/tenants');
+    expect(listed).toContain('post /api/v1/platform/tenants');
     for (const { path, method } of guarded) {
       const url = path.replace(/\{[^}]+\}/g, '00000000-0000-4000-8000-000000000000');
       const res = await t.app.inject({

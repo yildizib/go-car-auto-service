@@ -219,6 +219,8 @@ The separate platform admin PWA (served under `/admin/` on the same domain, with
 
 The first platform admin is created from the server with the CLI (`node dist/cli/create-platform-admin.js --login <name>`, password on stdin); it prints the TOTP enrolment URI once. Sign-in has two steps: `POST /platform/auth/login` (password) returns only a five-minute challenge token, and `POST /platform/auth/totp` (six-digit code, a step never reused) returns the access token and the `ge_prt` refresh cookie. Both steps are rate limited, every failure is a generic `401 invalid_credentials`, and `platform.login.succeeded`, `platform.login.failed` and `platform.mfa.failed` are audited with no tenant. Staff tokens are never accepted on `/platform/*`, and platform tokens are never accepted on staff routes.
 
+Tenant provisioning is `POST /platform/tenants` (list: `GET /platform/tenants`). One transaction creates the tenant, its first location, the four default roles with their permissions, and the first Tenant Admin (protected role, assigned to that location) with a generated temporary password valid for 72 hours that must be changed at first sign-in. The temporary password is returned once in the response and is never written to the audit log. A login name that already exists is rejected with `409 login_taken`; provisioning never attaches an existing login, and any failure rolls the whole transaction back. `platform.tenant.provisioned` is audited against the new tenant. The list shows, per tenant, active locations and active users (active membership of an active login), newest first.
+
 ```mermaid
 flowchart LR
   A["Separate platform admin PWA"] --> B["MFA sign-in"]
