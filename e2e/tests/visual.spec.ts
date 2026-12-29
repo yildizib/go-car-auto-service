@@ -23,7 +23,7 @@ interface TokenSource {
 }
 
 const surfaces = [
-  { name: 'staff', prototype: 'staff.html', app: '/' },
+  { name: 'staff', prototype: 'staff.html', app: '/login' },
   { name: 'admin', prototype: 'admin.html', app: '/admin/' },
 ] as const;
 

@@ -1,11 +1,63 @@
 {
-  "app": { "staffTitle": "Go Electric Servis", "adminTitle": "Go Electric Platform" },
+  "app": {
+    "staffTitle": "Go Electric Servis",
+    "adminTitle": "Go Electric Platform"
+  },
   "status": {
     "ok": "Hazır",
     "checking": "Bağlantı kontrol ediliyor…",
     "unavailable": "Servise şu anda ulaşılamıyor. Bağlantınızı kontrol edip tekrar deneyin."
   },
-  "language": { "label": "Dil", "tr": "Türkçe", "en": "English", "es": "Español" },
-  "update": { "available": "Yeni sürüm hazır.", "reload": "Yenile" },
-  "notFound": "Sayfa bulunamadı."
+  "language": {
+    "label": "Dil",
+    "tr": "Türkçe",
+    "en": "English",
+    "es": "Español"
+  },
+  "update": {
+    "available": "Yeni sürüm hazır.",
+    "reload": "Yenile"
+  },
+  "notFound": "Sayfa bulunamadı.",
+  "auth": {
+    "signIn": "Giriş yap",
+    "loginName": "Kullanıcı adı",
+    "password": "Parola",
+    "submit": "Giriş",
+    "signingIn": "Giriş yapılıyor…",
+    "loading": "Yükleniyor…",
+    "logout": "Çıkış",
+    "signedInAs": "Giriş yapan: {{name}}",
+    "changePassword": {
+      "title": "Parolanı değiştir",
+      "intro": "Devam etmeden önce yeni bir parola belirlemelisin.",
+      "current": "Mevcut parola",
+      "new": "Yeni parola",
+      "confirm": "Yeni parola (tekrar)",
+      "submit": "Parolayı kaydet"
+    },
+    "selectTenant": {
+      "title": "İşletme seç",
+      "intro": "Birden fazla işletmede yetkilisin. Çalışmak istediğini seç."
+    },
+    "selectLocation": {
+      "title": "Şube seç",
+      "intro": "Çalışacağın şubeyi seç."
+    },
+    "errors": {
+      "invalid_credentials": "Kullanıcı adı veya parola hatalı.",
+      "temporary_password_expired": "Geçici parolanın süresi doldu. Yöneticinden yeni bir parola iste.",
+      "rate_limited": "Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.",
+      "generic": "İşlem tamamlanamadı. Tekrar dene."
+    },
+    "validation": {
+      "required": "Bu alan zorunlu.",
+      "passwordTooShort": "Parola en az {{count}} karakter olmalı.",
+      "passwordMismatch": "Parolalar eşleşmiyor.",
+      "passwordSame": "Yeni parola mevcut paroladan farklı olmalı."
+    }
+  },
+  "location": {
+    "label": "Şube"
+  }
 }

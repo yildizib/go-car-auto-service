@@ -1,11 +1,63 @@
 {
-  "app": { "staffTitle": "Go Electric Taller", "adminTitle": "Go Electric Plataforma" },
+  "app": {
+    "staffTitle": "Go Electric Taller",
+    "adminTitle": "Go Electric Plataforma"
+  },
   "status": {
     "ok": "Listo",
     "checking": "Comprobando la conexión…",
     "unavailable": "El servicio no está disponible ahora. Compruebe su conexión e inténtelo de nuevo."
   },
-  "language": { "label": "Idioma", "tr": "Türkçe", "en": "English", "es": "Español" },
-  "update": { "available": "Hay una nueva versión.", "reload": "Recargar" },
-  "notFound": "Página no encontrada."
+  "language": {
+    "label": "Idioma",
+    "tr": "Türkçe",
+    "en": "English",
+    "es": "Español"
+  },
+  "update": {
+    "available": "Hay una nueva versión.",
+    "reload": "Recargar"
+  },
+  "notFound": "Página no encontrada.",
+  "auth": {
+    "signIn": "Iniciar sesión",
+    "loginName": "Usuario",
+    "password": "Contraseña",
+    "submit": "Entrar",
+    "signingIn": "Iniciando sesión…",
+    "loading": "Cargando…",
+    "logout": "Salir",
+    "signedInAs": "Sesión de {{name}}",
+    "changePassword": {
+      "title": "Cambia tu contraseña",
+      "intro": "Debes definir una contraseña nueva antes de continuar.",
+      "current": "Contraseña actual",
+      "new": "Contraseña nueva",
+      "confirm": "Contraseña nueva (otra vez)",
+      "submit": "Guardar contraseña"
+    },
+    "selectTenant": {
+      "title": "Elige un negocio",
+      "intro": "Tienes acceso a más de un negocio. Elige en cuál trabajar."
+    },
+    "selectLocation": {
+      "title": "Elige una sede",
+      "intro": "Elige la sede en la que trabajas."
+    },
+    "errors": {
+      "invalid_credentials": "El usuario o la contraseña no son correctos.",
+      "temporary_password_expired": "Tu contraseña temporal ha caducado. Pide una nueva a tu administrador.",
+      "rate_limited": "Demasiados intentos. Espera un momento e inténtalo de nuevo.",
+      "generic": "No se pudo completar. Inténtalo de nuevo."
+    },
+    "validation": {
+      "required": "Este campo es obligatorio.",
+      "passwordTooShort": "La contraseña debe tener al menos {{count}} caracteres.",
+      "passwordMismatch": "Las contraseñas no coinciden.",
+      "passwordSame": "La contraseña nueva debe ser distinta de la actual."
+    }
+  },
+  "location": {
+    "label": "Sede"
+  }
 }
