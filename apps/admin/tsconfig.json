@@ -1,0 +1,7 @@
+{
+  "extends": "@ge/config/tsconfig.react.json",
+  "compilerOptions": {
+    "types": ["vite/client", "vite-plugin-pwa/react", "@testing-library/jest-dom/vitest"]
+  },
+  "include": ["src", "vite.config.ts", "vitest.config.ts", "pwa-assets.config.ts"]
+}
