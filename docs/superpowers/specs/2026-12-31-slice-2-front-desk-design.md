@@ -12,13 +12,13 @@ Let reception staff do the front-desk job for real: find or register a customer 
 - Customers: person or organization (organization needs a primary contact), create, edit with `version` checks, deactivate.
 - Vehicles: plate (free text, foreign allowed), optional VIN with a warning when absent, make/model, create, edit, change of the current primary customer with the earlier associations kept.
 - Search over the whole tenant for customers (name, phone) and vehicles (plate, VIN). Possible duplicates are shown, never merged.
-- Appointments: list by location and location-local day, create, edit, cancel, with the zone rules of FLOWS F2.
+- Appointments: list by location and day, create, edit, cancel. Every instant is UTC; the app converts to and from the device's local time (FLOWS F2).
 - Intake (F5): open a visit at the active location from an appointment or as a walk-in; the drop-off person's name and phone are required; odometer or a reason it is unavailable; complaint. An appointment converts at most once.
 - Visits (F6): filtered list (status, location, date), detail with handovers and timeline. Operations and photos appear as empty sections until slice 3.
 - History (F11): customer card and vehicle card list associations and visits with their immutable service location.
 - Staff PWA screens for all of the above, in TR/EN/ES.
 - Database audit triggers on the new business tables (ERD §D), plus timeline rows for the events below.
-- Tests: two tenants and two locations in different IANA zones; see Verification.
+- Tests: two tenants and two locations; see Verification.
 
 ## Non-goals (later slices)
 
@@ -30,7 +30,7 @@ Let reception staff do the front-desk job for real: find or register a customer 
 ## Anti-goals
 
 - A record reachable across tenants by any guessed id, direct repository call, or search.
-- Trusting the device clock for anything except the appointment's chosen local time.
+- Trusting the device clock for anything except the appointment time the user chose.
 - Silent data repair: a customer or vehicle is never created, merged or relinked as a side effect of another action.
 
 ## Approaches considered
@@ -73,7 +73,7 @@ Follows ERD §B exactly, with these concretisations:
 | `POST /vehicles`, `PATCH /vehicles/:id` | `vehicle.create`, `vehicle.update_open` | `409 vin_taken`; edit rejected once a visit of this vehicle is closed (`409 vehicle_locked`, amendment arrives in slice 3) |
 | `PUT /vehicles/:id/customer` | `vehicle.update_open` | ends the open association, starts a new one |
 | `GET /vehicles/:id`, `GET /vehicles/:id/history` | `vehicle.read`, `history.read` | |
-| `GET /appointments?locationId&date` | `appointment.read` | `date` is the location-local day |
+| `GET /appointments?locationId&from&to` | `appointment.read` | `from`/`to` are UTC instants, half-open, at most 31 days |
 | `POST /appointments`, `PATCH /appointments/:id`, `POST /appointments/:id/cancel` | `appointment.create/update/cancel` | location write rule below |
 | `GET /visits?locationId&status&from&to` | `visit.read` | |
 | `POST /visits` | `visit.create` | intake; body carries `appointmentId?`, `customerId`, `vehicleId`, odometer or reason, complaint, drop-off person |
@@ -88,16 +88,15 @@ Rules shared by the visit and appointment writes:
 
 ### Appointment time
 
-- Request: `{ localDateTime: "YYYY-MM-DDTHH:mm", zoneId, utcOffset }`.
-- The server rejects a `zoneId` that differs from the location's zone, a local time that does not exist (DST gap, `422 nonexistent_local_time`), and an offset that fits neither reading of an ambiguous time (`422 offset_mismatch`). For an overlap the offset picks the occurrence.
-- Stored: the UTC instant and `scheduled_zone_id` (snapshot of the location zone). Responses carry the instant and the zone id; the client shows the local time with a zone label.
-- The day filter converts the location-local day to a half-open UTC range, so a 23- or 25-hour day on a DST change is correct.
-- The conversion code lives in one pure module with table-driven tests for gap, overlap, and both transition days of Europe/Istanbul-like (no DST) and Europe/Madrid and America/Mexico_City-like (DST) zones.
+- All instants are UTC. The form shows the device's time zone next to the time field; the app converts the chosen local date and time to a UTC instant (`scheduledAt`, ISO 8601 with `Z`) and sends only that. The server validates that it is a valid instant, stores it unchanged and returns it in UTC. There is no zone snapshot and no server-side zone, offset or daylight-saving handling.
+- The day list is requested as `from` and `to` (half-open UTC range) that the app computes from the device's local day, so a 23- or 25-hour day on a DST change is covered by the client's `Intl`/`Date` arithmetic. `GET /appointments` rejects a range longer than 31 days.
+- `location.time_zone` (slice 1) stays as location data and is not used by appointments.
+- Tests: the server stores and returns the same instant it was sent; the range filter is half-open (an instant exactly at `to` is excluded); the client conversion has table-driven tests around a spring-forward and a fall-back day.
 
 ### Staff PWA
 
 - New navigation entries: **Appointments**, **Customers & vehicles**, **Visits**, shown by permission. The location switcher from slice 1 stays in the header; appointments and visits default to the active location.
-- Screens: appointment list and form (with the location zone label and an "which occurrence?" prompt for an overlapping hour); customer/vehicle search with duplicate hints and the create forms (person or organization); intake wizard (appointment or walk-in → customer/vehicle → odometer and complaint → drop-off person → review); visit list and detail; customer and vehicle history cards.
+- Screens: appointment list and form (with the device's time-zone label); customer/vehicle search with duplicate hints and the create forms (person or organization); intake wizard (appointment or walk-in → customer/vehicle → odometer and complaint → drop-off person → review); visit list and detail; customer and vehicle history cards.
 - Missing VIN shows a warning, not an error. Foreign plates are accepted as typed.
 - All text goes through `@ge/i18n` with TR/EN/ES parity. Layout follows the prototype's appointment, intake and visit views; parity is checked after the UI tasks.
 
@@ -105,6 +104,7 @@ Rules shared by the visit and appointment writes:
 
 - Intake takes no photos in this slice; manual entry only. Intake images join the media work in slice 3.
 - Wizard resolves customer and vehicle first, then opens the visit (see Approaches).
+- Appointments are plain UTC instants converted by the app from the device's local time; no location-zone logic on the server (user decision, 2026-12-31). A tenant with locations in several time zones can revisit this later.
 
 ## Calls made by the designer (for you to check)
 
@@ -119,7 +119,7 @@ Rules shared by the visit and appointment writes:
 
 ## Verification
 
-- Integration tests (Testcontainers), two tenants, two locations in different zones:
+- Integration tests (Testcontainers), two tenants, two locations:
   - isolation: guessed ids, direct repository calls and search across tenants return nothing and write nothing;
   - wrong-location write denial and cross-location read for appointments and visits;
   - appointment-to-visit uniqueness, including two concurrent conversions;
@@ -127,13 +127,13 @@ Rules shared by the visit and appointment writes:
   - VIN uniqueness, absent VIN allowed, foreign plate accepted, plate and Turkish-letter search folding;
   - person and organization rules, primary contact, association history after a customer change;
   - audit and timeline rows commit and roll back with the business write; server-clock UTC timestamps despite an incorrect device clock;
-  - appointment gap, overlap, wrong zone, and location-local day lists across a DST change.
-- Unit tests: plate/VIN/search normalisation, the appointment time conversion, contract schemas.
+  - appointment instants stored and returned unchanged, and half-open UTC range day lists.
+- Unit tests: plate/VIN/search normalisation, the client's local-to-UTC conversion across DST days, contract schemas.
 - Staff PWA tests for the forms and wizard; an end-to-end flow (create customer and vehicle, book, receive, see history) in `e2e/tests/`.
 - Visual parity with `docs/pwa-prototype` after the UI tasks.
 
 ## Left to the builder
 
 - Internal module layout under `apps/server/src/` and `apps/staff/src/`.
-- The date library or `Intl` approach for zone conversion, provided the table-driven tests pass.
+- The client-side date handling (`Intl`/`Date` or a small library) for local-to-UTC conversion, provided the table-driven tests pass.
 - Exact copy in TR/EN/ES with key parity, and component-level layout.

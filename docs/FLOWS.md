@@ -1,6 +1,6 @@
 # Screen flows
 
-Status: V1 planning baseline. These are screen and state contracts, not implemented screens. Every action is authorized again on the server. Mobile layouts use steps; desktop layouts may show adjacent panels without changing the flow. The server creates automatic event timestamps in UTC; clients send no event time for ordinary actions. APIs return UTC instants, which apps display in the device's local time. Appointment entry is the exception: it uses the service location's local date/time and IANA zone, with a UTC offset.
+Status: V1 planning baseline. These are screen and state contracts, not implemented screens. Every action is authorized again on the server. Mobile layouts use steps; desktop layouts may show adjacent panels without changing the flow. The server creates automatic event timestamps in UTC; clients send no event time for ordinary actions. APIs return UTC instants, which apps display in the device's local time. Appointment entry follows the same rule: the app converts the chosen device-local date and time to a UTC instant and sends only that instant.
 
 ## F1. Sign in and active location
 
@@ -18,14 +18,14 @@ flowchart LR
 
 ## F2. Appointment
 
-The list has location and date filters. Its date defaults to "today" at the selected service location; server code converts that local day to a half-open UTC range. A new appointment needs contact name, phone, local date/time at that location, and reason; plate is optional. The form shows the location's configured IANA zone. If a local hour occurs twice, the form asks which occurrence is intended. The app sends local date/time, zone ID, and UTC offset. Server code checks that the zone matches the location and the offset matches that local time, rejects nonexistent daylight-saving times, uses the offset to resolve ambiguous times, and stores the UTC instant plus a snapshot of the location zone. The API returns the UTC instant and zone ID. Appointment screens show the location-local time with a zone label. Customer and vehicle master records may be linked now or resolved at arrival. Editing and cancellation create server-timed history and audit events.
+The list has location and date filters. Its date defaults to "today" on the device; the app converts that local day to a half-open UTC range and requests it. A new appointment needs contact name, phone, date and time, and reason; plate is optional. The form shows the device's time zone next to the time field. The app sends the chosen instant as UTC; the server stores it as is and the API returns it as UTC. Appointment screens display it in the device's local time. Customer and vehicle master records may be linked now or resolved at arrival. Editing and cancellation create server-timed history and audit events.
 
 ```mermaid
 flowchart LR
   A["Appointment list: service-location day"] --> B["New appointment"]
-  B --> C["Contact, location-local time, reason, optional plate"]
-  C --> D["Confirm location zone; send local time, zone, offset"]
-  D --> H["Server validates and stores UTC instant plus location zone"]
+  B --> C["Contact, device-local time, reason, optional plate"]
+  C --> D["Convert chosen time to a UTC instant"]
+  D --> H["Server stores the UTC instant"]
   H --> E{"Next action"}
   E -->|Edit or cancel| F["Update with history"]
   E -->|Vehicle arrived| G["Start intake"]

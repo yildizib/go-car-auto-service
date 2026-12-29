@@ -65,7 +65,7 @@ Go Electric is an online-only, multi-tenant service-management SaaS for EV works
 | API client | Generated from the server's OpenAPI document (`orval`, TanStack Query hooks) into `packages/api-client` |
 | Server | NestJS on the Fastify adapter, modular monolith (identity/tenant, customer-vehicle, appointment, visit, template, media, OCR, audit, platform) |
 | Database | PostgreSQL 16+, Drizzle ORM + drizzle-kit migrations, RLS |
-| Time | Temporal API (native if the Node version ships it, otherwise `@js-temporal/polyfill`) for zone/DST resolution on the server; `Intl` for client display |
+| Time | `Intl` for client display and local-to-UTC conversion; the server converts no time zones |
 | OCR | PaddleOCR in its own container, called over internal HTTP behind an `OcrPort` |
 | Media | `StoragePort` with a local-filesystem adapter (mounted HDD); S3 adapter later |
 | Reverse proxy | Caddy (automatic TLS) |
@@ -174,7 +174,7 @@ User requirement: the whole stack starts with Docker Compose, locally first, and
 
 **Concurrency**: mutable rows carry `version`; updates use `WHERE version = $n` and return `409 Conflict` on mismatch. Clients show a "record changed, reload" message.
 
-**Appointments and time zones**: the client sends local date-time, zone ID, and UTC offset; the server validates zone = location zone, rejects nonexistent local times, uses the offset for repeated times, stores the UTC instant and zone snapshot (as PLAN.md specifies). Day lists convert the location-local day to a half-open UTC range on the server.
+**Appointments and time zones** (revised 2026-12-31): the client converts the chosen device-local date and time to a UTC instant and sends only that; the server stores it unchanged. Day lists are requested as a half-open UTC range computed from the device's local day. There is no zone snapshot and no server-side DST handling.
 
 **Media**: uploads go to `POST /api/v1/media` (multipart), validated by type sniffing and size limit, stored under an opaque key via `StoragePort`, with metadata and SHA-256 in `MEDIA_ASSET`. Files are served only through an authorized API endpoint, never a public path. A reconciliation job removes files with no committed metadata.
 
@@ -192,7 +192,7 @@ User requirement: the whole stack starts with Docker Compose, locally first, and
 - Server state lives in TanStack Query; no client-side business store. Mutations invalidate affected queries. Offline: show a clear "no connection" banner; do not queue writes.
 - Forms use the shared Zod schemas; server validation errors map back to fields.
 - Camera input: `<input type="file" accept="image/*" capture="environment">` with file-picker fallback on desktop.
-- All instants from the API are UTC and formatted with `Intl.DateTimeFormat` in the device zone; appointment screens additionally show the location's local time and zone label.
+- All instants from the API are UTC and formatted with `Intl.DateTimeFormat` in the device zone; appointment screens use the same device-local display.
 - i18n: UI strings via i18next with TR default; checklist template text comes from the API in all three languages; staff free text is shown as entered.
 
 ## 10. Resolved conflicts with existing material
@@ -207,7 +207,7 @@ These follow PLAN.md's implementation order; each slice is shippable and testabl
 
 0. **Foundation** — monorepo, shared config, CI (typecheck, lint, unit, build), the full Compose stack of §7a (proxy, api with `/api/v1/health`, migrate, postgres; `ocr` as a stub until slice 4) starting with one command, empty staff and admin PWAs that install and pass the manifest/SW check at `/` and `/admin/`, root `README.md` and `AGENTS.md`, doc updates from §10.
 1. **Identity and tenancy** — schema for tenant/identity/roles/permissions/sessions, RLS, staff login with temporary-password change, tenant/location selection, permission guard, last-admin protection, platform login with TOTP and tenant provisioning, two-tenant isolation tests.
-2. **Front desk** — customer/vehicle search and create (person/organization, history of associations), appointments with zone handling, intake with handovers, visit list and detail, history view.
+2. **Front desk** — customer/vehicle search and create (person/organization, history of associations), appointments (UTC instants), intake with handovers, visit list and detail, history view.
 3. **Service work** — templates and revisions, maintenance and free operations, checklist items, parts, media upload/void, closure and cancellation, timeline, audit view, amendments.
 4. **OCR, locales, pilot** — OCR service and confirm flow, full TR/EN/ES coverage, support sessions with audited reads, backup/restore runbook and test, pilot deployment.
 
