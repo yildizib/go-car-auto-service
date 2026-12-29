@@ -9,3 +9,5 @@ packages/api-client/openapi.json
 .data
 apps/server/drizzle/meta
 dev-dist
+e2e/test-results
+e2e/playwright-report
