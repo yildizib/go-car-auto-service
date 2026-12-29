@@ -6,5 +6,5 @@
     "moduleResolution": "Bundler",
     "lib": ["ES2023", "DOM"]
   },
-  "include": ["tests", "playwright.config.ts"]
+  "include": ["tests", "playwright.config.ts", "playwright.visual.config.ts"]
 }

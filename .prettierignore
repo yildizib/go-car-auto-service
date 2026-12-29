@@ -11,3 +11,4 @@ apps/server/drizzle/meta
 dev-dist
 e2e/test-results
 e2e/playwright-report
+e2e/visual-output

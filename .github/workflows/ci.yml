@@ -67,6 +67,13 @@ jobs:
       - run: ./scripts/check-backup.sh
       - run: pnpm --filter @ge/e2e exec playwright install --with-deps chromium
       - run: pnpm --filter @ge/e2e test:e2e
+      - run: pnpm --filter @ge/e2e test:visual
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-output
+          path: e2e/visual-output/
+          if-no-files-found: ignore
       - if: failure()
         run: docker compose logs
       - if: always()
