@@ -7,6 +7,7 @@ This is Go Electric's issue-based `develop`/`main` workflow for its React/Vite P
 - `main` is the released line. `develop` is the integration line and the repository's default branch on GitHub. Protect both: changes arrive through reviewed PRs with required checks; no direct commits or force merges.
 - Track each reviewable unit in a GitHub issue, opened when planned work starts (for example, one issue per delivery slice). Agent-created branches start from `develop` and use `codex/feature/<slug>-<issue>`, `codex/fix/<slug>-<issue>`, or `codex/chore/<slug>-<issue>`. Use one branch and PR for one cohesive issue; use multiple commits when useful.
 - Commit subjects use `#<issue>: <imperative summary>` after the user has authorized a commit. AI-assisted commits end with the `Co-Authored-By` trailer and, as the last line, `AI-<model>` naming the model ID (for example `AI-claude-opus-5-5`). PRs for ordinary work target `develop`. The user owns review and merge decisions.
+- After a PR is merged, close its issue, delete the branch locally and on the remote, and remove local scratch output (temporary files, `e2e/test-results`, `e2e/visual-output`, tool caches).
 - Urgent production fixes branch from `main` as `codex/hotfix/<slug>-<issue>`, target `main`, and are then brought back into `develop`.
 - Do not create a branch, commit, push, PR, merge, tag, deploy, or publish merely because this document describes the workflow. The user's explicit request controls those actions.
 
