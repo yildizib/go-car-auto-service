@@ -3,10 +3,23 @@ export interface Env {
   PORT: number;
   APP_VERSION: string;
   OCR_URL: string;
+  JWT_SECRET: string;
+  PLATFORM_JWT_SECRET: string;
+  /** 64 hex characters (32 bytes) for AES-256-GCM sealing of TOTP secrets. */
+  TOTP_ENCRYPTION_KEY: string;
+  /** Cookies get the Secure flag unless this is explicitly the string "false". */
+  COOKIE_SECURE: boolean;
 }
 
+const REQUIRED = [
+  'DATABASE_URL',
+  'JWT_SECRET',
+  'PLATFORM_JWT_SECRET',
+  'TOTP_ENCRYPTION_KEY',
+] as const;
+
 export function loadEnv(source: Record<string, string | undefined> = process.env): Env {
-  const missing = ['DATABASE_URL'].filter((key) => !source[key]);
+  const missing = REQUIRED.filter((key) => !source[key]);
   if (missing.length > 0) {
     throw new Error(`Missing required environment variables: ${missing.join(', ')}`);
   }
@@ -14,10 +27,23 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
   if (!Number.isInteger(port) || port <= 0) {
     throw new Error(`PORT must be a positive integer, got "${source.PORT}"`);
   }
+  for (const key of ['JWT_SECRET', 'PLATFORM_JWT_SECRET'] as const) {
+    if (source[key]!.length < 32) throw new Error(`${key} must be at least 32 characters`);
+  }
+  if (source.JWT_SECRET === source.PLATFORM_JWT_SECRET) {
+    throw new Error('JWT_SECRET and PLATFORM_JWT_SECRET must differ');
+  }
+  if (!/^[0-9a-fA-F]{64}$/.test(source.TOTP_ENCRYPTION_KEY!)) {
+    throw new Error('TOTP_ENCRYPTION_KEY must be 64 hex characters (openssl rand -hex 32)');
+  }
   return {
     DATABASE_URL: source.DATABASE_URL!,
     PORT: port,
     APP_VERSION: source.APP_VERSION || '0.0.0',
     OCR_URL: source.OCR_URL || 'http://ocr:8000',
+    JWT_SECRET: source.JWT_SECRET!,
+    PLATFORM_JWT_SECRET: source.PLATFORM_JWT_SECRET!,
+    TOTP_ENCRYPTION_KEY: source.TOTP_ENCRYPTION_KEY!,
+    COOKIE_SECURE: source.COOKIE_SECURE !== 'false',
   };
 }

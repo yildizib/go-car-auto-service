@@ -2,6 +2,7 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app/app.js';
 import { startPostgres, type TestPostgres } from './support/postgres.js';
+import { applyTestEnv } from './support/test-env.js';
 
 describe('GET /api/v1/health', () => {
   let pgc: TestPostgres;
@@ -9,7 +10,7 @@ describe('GET /api/v1/health', () => {
 
   beforeAll(async () => {
     pgc = await startPostgres();
-    process.env.DATABASE_URL = pgc.appUrl;
+    applyTestEnv(pgc.appUrl);
     app = await createApp();
     await app.init();
     await app.getHttpAdapter().getInstance().ready();

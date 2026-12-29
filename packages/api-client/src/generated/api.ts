@@ -4,24 +4,91 @@
  * Go Electric API
  * OpenAPI spec version: 1
  */
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult,
 } from '@tanstack/react-query';
 
-import type { HealthResponse } from './model';
+import type {
+  AuthResponse,
+  CreateLocationRequest,
+  CreateRoleRequest,
+  CreateUserRequest,
+  CreateUserResponse,
+  ErrorResponse,
+  HealthResponse,
+  LocationView,
+  LoginRequest,
+  PasswordChangeRequest,
+  PermissionCatalog,
+  PlatformAdminView,
+  PlatformChallengeResponse,
+  PlatformLoginRequest,
+  PlatformSessionResponse,
+  PlatformTotpRequest,
+  ProvisionTenantRequest,
+  ProvisionTenantResponse,
+  ResetPasswordResponse,
+  RoleView,
+  SelectLocationRequest,
+  SelectTenantRequest,
+  SessionView,
+  TenantSummary,
+  UpdateLocationRequest,
+  UpdateRoleRequest,
+  UpdateUserRequest,
+  UserView,
+} from './model';
 
 import { geFetch } from '../client/fetcher';
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+const getHeaders = (
+  ...sources: (
+    | RequestInit['headers']
+    | Record<string, string | number | boolean | bigint | readonly string[] | undefined>
+  )[]
+) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries =
+      source instanceof Headers
+        ? source.entries()
+        : Symbol.iterator in source
+          ? Array.from(
+              source as Iterable<Iterable<string>>,
+              (entry) => Array.from(entry) as [string, string],
+            )
+          : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(
+              source,
+            );
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase()))
+        layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<
+    RequestInit['headers'],
+    Record<string, unknown>
+  >;
+};
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
   const result = { queryKey } as T & { queryKey: K };
@@ -163,3 +230,2202 @@ export function useGetHealth<
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+export const getLoginUrl = () => {
+  return `/api/v1/auth/login`;
+};
+
+/**
+ * @summary Sign in with a login name and password
+ */
+export const login = async (
+  loginRequest: LoginRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<AuthResponse> => {
+  return geFetch<AuthResponse>(getLoginUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(loginRequest),
+  });
+};
+
+export const getLoginMutationKey = () => ['login'] as const;
+
+export const getLoginMutationOptions = <TError = ErrorResponse, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof login>>,
+    TError,
+    LoginMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof login>>,
+  TError,
+  LoginMutationVariables,
+  TContext
+> => {
+  const mutationKey = getLoginMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof login>>, LoginMutationVariables> = (
+    props,
+  ) => {
+    const { data } = props ?? {};
+
+    return login(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type LoginMutationResult = NonNullable<Awaited<ReturnType<typeof login>>>;
+export type LoginMutationBody = LoginRequest;
+export type LoginMutationError = ErrorResponse;
+export type LoginMutationVariables = { data: LoginRequest };
+
+/** @summary Sign in with a login name and password */
+export const useLogin = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof login>>,
+      TError,
+      LoginMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof login>>,
+  TError,
+  LoginMutationVariables,
+  TContext
+> => {
+  return useMutation(getLoginMutationOptions(options), queryClient);
+};
+
+export const getRefreshSessionUrl = () => {
+  return `/api/v1/auth/refresh`;
+};
+
+/**
+ * @summary Rotate the refresh cookie
+ */
+export const refreshSession = async (
+  options?: Parameters<typeof geFetch>[1],
+): Promise<AuthResponse> => {
+  return geFetch<AuthResponse>(getRefreshSessionUrl(), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export const getRefreshSessionMutationKey = () => ['refreshSession'] as const;
+
+export const getRefreshSessionMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<Awaited<ReturnType<typeof refreshSession>>, TError, void, TContext>;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<Awaited<ReturnType<typeof refreshSession>>, TError, void, TContext> => {
+  const mutationKey = getRefreshSessionMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof refreshSession>>, void> = () => {
+    return refreshSession(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RefreshSessionMutationResult = NonNullable<Awaited<ReturnType<typeof refreshSession>>>;
+
+export type RefreshSessionMutationError = ErrorResponse;
+
+/** @summary Rotate the refresh cookie */
+export const useRefreshSession = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof refreshSession>>,
+      TError,
+      void,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof refreshSession>>, TError, void, TContext> => {
+  return useMutation(getRefreshSessionMutationOptions(options), queryClient);
+};
+
+export const getLogoutUrl = () => {
+  return `/api/v1/auth/logout`;
+};
+
+/**
+ * @summary Revoke the session and clear the cookie
+ */
+export const logout = async (options?: Parameters<typeof geFetch>[1]): Promise<void> => {
+  return geFetch<void>(getLogoutUrl(), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export const getLogoutMutationKey = () => ['logout'] as const;
+
+export const getLogoutMutationOptions = <TError = unknown, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<Awaited<ReturnType<typeof logout>>, TError, void, TContext>;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<Awaited<ReturnType<typeof logout>>, TError, void, TContext> => {
+  const mutationKey = getLogoutMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof logout>>, void> = () => {
+    return logout(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type LogoutMutationResult = NonNullable<Awaited<ReturnType<typeof logout>>>;
+
+export type LogoutMutationError = unknown;
+
+/** @summary Revoke the session and clear the cookie */
+export const useLogout = <TError = unknown, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof logout>>, TError, void, TContext>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof logout>>, TError, void, TContext> => {
+  return useMutation(getLogoutMutationOptions(options), queryClient);
+};
+
+export const getChangePasswordUrl = () => {
+  return `/api/v1/auth/password`;
+};
+
+/**
+ * @summary Change the signed-in user password
+ */
+export const changePassword = async (
+  passwordChangeRequest: PasswordChangeRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<AuthResponse> => {
+  return geFetch<AuthResponse>(getChangePasswordUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(passwordChangeRequest),
+  });
+};
+
+export const getChangePasswordMutationKey = () => ['changePassword'] as const;
+
+export const getChangePasswordMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof changePassword>>,
+    TError,
+    ChangePasswordMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof changePassword>>,
+  TError,
+  ChangePasswordMutationVariables,
+  TContext
+> => {
+  const mutationKey = getChangePasswordMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof changePassword>>,
+    ChangePasswordMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return changePassword(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ChangePasswordMutationResult = NonNullable<Awaited<ReturnType<typeof changePassword>>>;
+export type ChangePasswordMutationBody = PasswordChangeRequest;
+export type ChangePasswordMutationError = ErrorResponse;
+export type ChangePasswordMutationVariables = { data: PasswordChangeRequest };
+
+/** @summary Change the signed-in user password */
+export const useChangePassword = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof changePassword>>,
+      TError,
+      ChangePasswordMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof changePassword>>,
+  TError,
+  ChangePasswordMutationVariables,
+  TContext
+> => {
+  return useMutation(getChangePasswordMutationOptions(options), queryClient);
+};
+
+export const getSelectTenantUrl = () => {
+  return `/api/v1/auth/session/tenant`;
+};
+
+/**
+ * @summary Choose the tenant to work in
+ */
+export const selectTenant = async (
+  selectTenantRequest: SelectTenantRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<AuthResponse> => {
+  return geFetch<AuthResponse>(getSelectTenantUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(selectTenantRequest),
+  });
+};
+
+export const getSelectTenantMutationKey = () => ['selectTenant'] as const;
+
+export const getSelectTenantMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof selectTenant>>,
+    TError,
+    SelectTenantMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof selectTenant>>,
+  TError,
+  SelectTenantMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSelectTenantMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof selectTenant>>,
+    SelectTenantMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return selectTenant(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SelectTenantMutationResult = NonNullable<Awaited<ReturnType<typeof selectTenant>>>;
+export type SelectTenantMutationBody = SelectTenantRequest;
+export type SelectTenantMutationError = ErrorResponse;
+export type SelectTenantMutationVariables = { data: SelectTenantRequest };
+
+/** @summary Choose the tenant to work in */
+export const useSelectTenant = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof selectTenant>>,
+      TError,
+      SelectTenantMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof selectTenant>>,
+  TError,
+  SelectTenantMutationVariables,
+  TContext
+> => {
+  return useMutation(getSelectTenantMutationOptions(options), queryClient);
+};
+
+export const getSelectLocationUrl = () => {
+  return `/api/v1/auth/session/location`;
+};
+
+/**
+ * @summary Choose the active location
+ */
+export const selectLocation = async (
+  selectLocationRequest: SelectLocationRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<AuthResponse> => {
+  return geFetch<AuthResponse>(getSelectLocationUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(selectLocationRequest),
+  });
+};
+
+export const getSelectLocationMutationKey = () => ['selectLocation'] as const;
+
+export const getSelectLocationMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof selectLocation>>,
+    TError,
+    SelectLocationMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof selectLocation>>,
+  TError,
+  SelectLocationMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSelectLocationMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof selectLocation>>,
+    SelectLocationMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return selectLocation(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SelectLocationMutationResult = NonNullable<Awaited<ReturnType<typeof selectLocation>>>;
+export type SelectLocationMutationBody = SelectLocationRequest;
+export type SelectLocationMutationError = ErrorResponse;
+export type SelectLocationMutationVariables = { data: SelectLocationRequest };
+
+/** @summary Choose the active location */
+export const useSelectLocation = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof selectLocation>>,
+      TError,
+      SelectLocationMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof selectLocation>>,
+  TError,
+  SelectLocationMutationVariables,
+  TContext
+> => {
+  return useMutation(getSelectLocationMutationOptions(options), queryClient);
+};
+
+export const getGetMeUrl = () => {
+  return `/api/v1/auth/me`;
+};
+
+/**
+ * @summary The signed-in user session view
+ */
+export const getMe = async (options?: Parameters<typeof geFetch>[1]): Promise<SessionView> => {
+  return geFetch<SessionView>(getGetMeUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetMeQueryKey = () => {
+  const queryKey = [`/api/v1/auth/me`] as const;
+  return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getMe>>, ErrorResponse>;
+};
+
+export const getGetMeQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMe>>,
+  TError = ErrorResponse,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>>;
+  request?: SecondParameter<typeof geFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMeQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMe>>> = ({ signal }) =>
+    getMe({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMe>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMe>>, TError> };
+};
+
+export type GetMeQueryResult = NonNullable<Awaited<ReturnType<typeof getMe>>>;
+export type GetMeQueryError = ErrorResponse;
+
+/** @summary The signed-in user session view */
+export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorResponse>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMe>>,
+          TError,
+          Awaited<ReturnType<typeof getMe>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMe>>, TError>;
+};
+/** @summary The signed-in user session view */
+export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorResponse>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMe>>,
+          TError,
+          Awaited<ReturnType<typeof getMe>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMe>>, TError>;
+};
+/** @summary The signed-in user session view */
+export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorResponse>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMe>>, TError>;
+};
+/** @summary The signed-in user session view */
+export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = ErrorResponse>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMe>>, TError>;
+} {
+  const queryOptions = getGetMeQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMe>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getListUsersUrl = () => {
+  return `/api/v1/tenant/users`;
+};
+
+/**
+ * @summary List the tenant team
+ */
+export const listUsers = async (options?: Parameters<typeof geFetch>[1]): Promise<UserView[]> => {
+  return geFetch<UserView[]>(getListUsersUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getListUsersQueryKey = () => {
+  const queryKey = [`/api/v1/tenant/users`] as const;
+  return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listUsers>>, unknown>;
+};
+
+export const getListUsersQueryOptions = <
+  TData = Awaited<ReturnType<typeof listUsers>>,
+  TError = unknown,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>>;
+  request?: SecondParameter<typeof geFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListUsersQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listUsers>>> = ({ signal }) =>
+    listUsers({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listUsers>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listUsers>>, TError> };
+};
+
+export type ListUsersQueryResult = NonNullable<Awaited<ReturnType<typeof listUsers>>>;
+export type ListUsersQueryError = unknown;
+
+/** @summary List the tenant team */
+export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = unknown>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listUsers>>,
+          TError,
+          Awaited<ReturnType<typeof listUsers>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listUsers>>, TError>;
+};
+/** @summary List the tenant team */
+export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = unknown>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listUsers>>,
+          TError,
+          Awaited<ReturnType<typeof listUsers>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listUsers>>, TError>;
+};
+/** @summary List the tenant team */
+export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = unknown>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listUsers>>, TError>;
+};
+/** @summary List the tenant team */
+export function useListUsers<TData = Awaited<ReturnType<typeof listUsers>>, TError = unknown>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listUsers>>, TError>;
+} {
+  const queryOptions = getListUsersQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listUsers>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getCreateUserUrl = () => {
+  return `/api/v1/tenant/users`;
+};
+
+/**
+ * @summary Add a team member
+ */
+export const createUser = async (
+  createUserRequest: CreateUserRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<CreateUserResponse> => {
+  return geFetch<CreateUserResponse>(getCreateUserUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createUserRequest),
+  });
+};
+
+export const getCreateUserMutationKey = () => ['createUser'] as const;
+
+export const getCreateUserMutationOptions = <TError = ErrorResponse, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createUser>>,
+    TError,
+    CreateUserMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createUser>>,
+  TError,
+  CreateUserMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateUserMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createUser>>,
+    CreateUserMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createUser(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateUserMutationResult = NonNullable<Awaited<ReturnType<typeof createUser>>>;
+export type CreateUserMutationBody = CreateUserRequest;
+export type CreateUserMutationError = ErrorResponse;
+export type CreateUserMutationVariables = { data: CreateUserRequest };
+
+/** @summary Add a team member */
+export const useCreateUser = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createUser>>,
+      TError,
+      CreateUserMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createUser>>,
+  TError,
+  CreateUserMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateUserMutationOptions(options), queryClient);
+};
+
+export const getUpdateUserUrl = (membershipId: string) => {
+  return `/api/v1/tenant/users/${membershipId}`;
+};
+
+/**
+ * @summary Edit a team member
+ */
+export const updateUser = async (
+  membershipId: string,
+  updateUserRequest: UpdateUserRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<UserView> => {
+  return geFetch<UserView>(getUpdateUserUrl(membershipId), {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateUserRequest),
+  });
+};
+
+export const getUpdateUserMutationKey = () => ['updateUser'] as const;
+
+export const getUpdateUserMutationOptions = <TError = ErrorResponse, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateUser>>,
+    TError,
+    UpdateUserMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateUser>>,
+  TError,
+  UpdateUserMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateUserMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateUser>>,
+    UpdateUserMutationVariables
+  > = (props) => {
+    const { membershipId, data } = props ?? {};
+
+    return updateUser(membershipId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateUserMutationResult = NonNullable<Awaited<ReturnType<typeof updateUser>>>;
+export type UpdateUserMutationBody = UpdateUserRequest;
+export type UpdateUserMutationError = ErrorResponse;
+export type UpdateUserMutationVariables = { membershipId: string; data: UpdateUserRequest };
+
+/** @summary Edit a team member */
+export const useUpdateUser = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateUser>>,
+      TError,
+      UpdateUserMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateUser>>,
+  TError,
+  UpdateUserMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateUserMutationOptions(options), queryClient);
+};
+
+export const getResetUserPasswordUrl = (membershipId: string) => {
+  return `/api/v1/tenant/users/${membershipId}/reset-password`;
+};
+
+/**
+ * @summary Issue a new temporary password
+ */
+export const resetUserPassword = async (
+  membershipId: string,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<ResetPasswordResponse> => {
+  return geFetch<ResetPasswordResponse>(getResetUserPasswordUrl(membershipId), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export const getResetUserPasswordMutationKey = () => ['resetUserPassword'] as const;
+
+export const getResetUserPasswordMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resetUserPassword>>,
+    TError,
+    ResetUserPasswordMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof resetUserPassword>>,
+  TError,
+  ResetUserPasswordMutationVariables,
+  TContext
+> => {
+  const mutationKey = getResetUserPasswordMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof resetUserPassword>>,
+    ResetUserPasswordMutationVariables
+  > = (props) => {
+    const { membershipId } = props ?? {};
+
+    return resetUserPassword(membershipId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ResetUserPasswordMutationResult = NonNullable<
+  Awaited<ReturnType<typeof resetUserPassword>>
+>;
+
+export type ResetUserPasswordMutationError = ErrorResponse;
+export type ResetUserPasswordMutationVariables = { membershipId: string };
+
+/** @summary Issue a new temporary password */
+export const useResetUserPassword = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof resetUserPassword>>,
+      TError,
+      ResetUserPasswordMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof resetUserPassword>>,
+  TError,
+  ResetUserPasswordMutationVariables,
+  TContext
+> => {
+  return useMutation(getResetUserPasswordMutationOptions(options), queryClient);
+};
+
+export const getListPermissionsUrl = () => {
+  return `/api/v1/tenant/permissions`;
+};
+
+/**
+ * @summary The fixed permission catalog
+ */
+export const listPermissions = async (
+  options?: Parameters<typeof geFetch>[1],
+): Promise<PermissionCatalog> => {
+  return geFetch<PermissionCatalog>(getListPermissionsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getListPermissionsQueryKey = () => {
+  const queryKey = [`/api/v1/tenant/permissions`] as const;
+  return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listPermissions>>, unknown>;
+};
+
+export const getListPermissionsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listPermissions>>,
+  TError = unknown,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listPermissions>>, TError, TData>>;
+  request?: SecondParameter<typeof geFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListPermissionsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listPermissions>>> = ({ signal }) =>
+    listPermissions({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listPermissions>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPermissions>>, TError> };
+};
+
+export type ListPermissionsQueryResult = NonNullable<Awaited<ReturnType<typeof listPermissions>>>;
+export type ListPermissionsQueryError = unknown;
+
+/** @summary The fixed permission catalog */
+export function useListPermissions<
+  TData = Awaited<ReturnType<typeof listPermissions>>,
+  TError = unknown,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listPermissions>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPermissions>>,
+          TError,
+          Awaited<ReturnType<typeof listPermissions>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPermissions>>, TError>;
+};
+/** @summary The fixed permission catalog */
+export function useListPermissions<
+  TData = Awaited<ReturnType<typeof listPermissions>>,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listPermissions>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPermissions>>,
+          TError,
+          Awaited<ReturnType<typeof listPermissions>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPermissions>>, TError>;
+};
+/** @summary The fixed permission catalog */
+export function useListPermissions<
+  TData = Awaited<ReturnType<typeof listPermissions>>,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listPermissions>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPermissions>>, TError>;
+};
+/** @summary The fixed permission catalog */
+export function useListPermissions<
+  TData = Awaited<ReturnType<typeof listPermissions>>,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listPermissions>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPermissions>>, TError>;
+} {
+  const queryOptions = getListPermissionsQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPermissions>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getListRolesUrl = () => {
+  return `/api/v1/tenant/roles`;
+};
+
+/**
+ * @summary List the tenant roles
+ */
+export const listRoles = async (options?: Parameters<typeof geFetch>[1]): Promise<RoleView[]> => {
+  return geFetch<RoleView[]>(getListRolesUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getListRolesQueryKey = () => {
+  const queryKey = [`/api/v1/tenant/roles`] as const;
+  return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listRoles>>, unknown>;
+};
+
+export const getListRolesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listRoles>>,
+  TError = unknown,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listRoles>>, TError, TData>>;
+  request?: SecondParameter<typeof geFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListRolesQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listRoles>>> = ({ signal }) =>
+    listRoles({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listRoles>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listRoles>>, TError> };
+};
+
+export type ListRolesQueryResult = NonNullable<Awaited<ReturnType<typeof listRoles>>>;
+export type ListRolesQueryError = unknown;
+
+/** @summary List the tenant roles */
+export function useListRoles<TData = Awaited<ReturnType<typeof listRoles>>, TError = unknown>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listRoles>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRoles>>,
+          TError,
+          Awaited<ReturnType<typeof listRoles>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listRoles>>, TError>;
+};
+/** @summary List the tenant roles */
+export function useListRoles<TData = Awaited<ReturnType<typeof listRoles>>, TError = unknown>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listRoles>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRoles>>,
+          TError,
+          Awaited<ReturnType<typeof listRoles>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listRoles>>, TError>;
+};
+/** @summary List the tenant roles */
+export function useListRoles<TData = Awaited<ReturnType<typeof listRoles>>, TError = unknown>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listRoles>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listRoles>>, TError>;
+};
+/** @summary List the tenant roles */
+export function useListRoles<TData = Awaited<ReturnType<typeof listRoles>>, TError = unknown>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listRoles>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listRoles>>, TError>;
+} {
+  const queryOptions = getListRolesQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listRoles>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getCreateRoleUrl = () => {
+  return `/api/v1/tenant/roles`;
+};
+
+/**
+ * @summary Create a role
+ */
+export const createRole = async (
+  createRoleRequest: CreateRoleRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<RoleView> => {
+  return geFetch<RoleView>(getCreateRoleUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createRoleRequest),
+  });
+};
+
+export const getCreateRoleMutationKey = () => ['createRole'] as const;
+
+export const getCreateRoleMutationOptions = <TError = ErrorResponse, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createRole>>,
+    TError,
+    CreateRoleMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createRole>>,
+  TError,
+  CreateRoleMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateRoleMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createRole>>,
+    CreateRoleMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createRole(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateRoleMutationResult = NonNullable<Awaited<ReturnType<typeof createRole>>>;
+export type CreateRoleMutationBody = CreateRoleRequest;
+export type CreateRoleMutationError = ErrorResponse;
+export type CreateRoleMutationVariables = { data: CreateRoleRequest };
+
+/** @summary Create a role */
+export const useCreateRole = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createRole>>,
+      TError,
+      CreateRoleMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createRole>>,
+  TError,
+  CreateRoleMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateRoleMutationOptions(options), queryClient);
+};
+
+export const getUpdateRoleUrl = (id: string) => {
+  return `/api/v1/tenant/roles/${id}`;
+};
+
+/**
+ * @summary Edit a role
+ */
+export const updateRole = async (
+  id: string,
+  updateRoleRequest: UpdateRoleRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<RoleView> => {
+  return geFetch<RoleView>(getUpdateRoleUrl(id), {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateRoleRequest),
+  });
+};
+
+export const getUpdateRoleMutationKey = () => ['updateRole'] as const;
+
+export const getUpdateRoleMutationOptions = <TError = ErrorResponse, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateRole>>,
+    TError,
+    UpdateRoleMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateRole>>,
+  TError,
+  UpdateRoleMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateRoleMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateRole>>,
+    UpdateRoleMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateRole(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateRoleMutationResult = NonNullable<Awaited<ReturnType<typeof updateRole>>>;
+export type UpdateRoleMutationBody = UpdateRoleRequest;
+export type UpdateRoleMutationError = ErrorResponse;
+export type UpdateRoleMutationVariables = { id: string; data: UpdateRoleRequest };
+
+/** @summary Edit a role */
+export const useUpdateRole = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateRole>>,
+      TError,
+      UpdateRoleMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateRole>>,
+  TError,
+  UpdateRoleMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateRoleMutationOptions(options), queryClient);
+};
+
+export const getListLocationsUrl = () => {
+  return `/api/v1/tenant/locations`;
+};
+
+/**
+ * @summary List the tenant locations
+ */
+export const listLocations = async (
+  options?: Parameters<typeof geFetch>[1],
+): Promise<LocationView[]> => {
+  return geFetch<LocationView[]>(getListLocationsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getListLocationsQueryKey = () => {
+  const queryKey = [`/api/v1/tenant/locations`] as const;
+  return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listLocations>>, unknown>;
+};
+
+export const getListLocationsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listLocations>>,
+  TError = unknown,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listLocations>>, TError, TData>>;
+  request?: SecondParameter<typeof geFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListLocationsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listLocations>>> = ({ signal }) =>
+    listLocations({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listLocations>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listLocations>>, TError> };
+};
+
+export type ListLocationsQueryResult = NonNullable<Awaited<ReturnType<typeof listLocations>>>;
+export type ListLocationsQueryError = unknown;
+
+/** @summary List the tenant locations */
+export function useListLocations<
+  TData = Awaited<ReturnType<typeof listLocations>>,
+  TError = unknown,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listLocations>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listLocations>>,
+          TError,
+          Awaited<ReturnType<typeof listLocations>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listLocations>>, TError>;
+};
+/** @summary List the tenant locations */
+export function useListLocations<
+  TData = Awaited<ReturnType<typeof listLocations>>,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listLocations>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listLocations>>,
+          TError,
+          Awaited<ReturnType<typeof listLocations>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listLocations>>, TError>;
+};
+/** @summary List the tenant locations */
+export function useListLocations<
+  TData = Awaited<ReturnType<typeof listLocations>>,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listLocations>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listLocations>>, TError>;
+};
+/** @summary List the tenant locations */
+export function useListLocations<
+  TData = Awaited<ReturnType<typeof listLocations>>,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listLocations>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listLocations>>, TError>;
+} {
+  const queryOptions = getListLocationsQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listLocations>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getCreateLocationUrl = () => {
+  return `/api/v1/tenant/locations`;
+};
+
+/**
+ * @summary Add a location
+ */
+export const createLocation = async (
+  createLocationRequest: CreateLocationRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<LocationView> => {
+  return geFetch<LocationView>(getCreateLocationUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createLocationRequest),
+  });
+};
+
+export const getCreateLocationMutationKey = () => ['createLocation'] as const;
+
+export const getCreateLocationMutationOptions = <TError = unknown, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createLocation>>,
+    TError,
+    CreateLocationMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createLocation>>,
+  TError,
+  CreateLocationMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateLocationMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createLocation>>,
+    CreateLocationMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createLocation(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateLocationMutationResult = NonNullable<Awaited<ReturnType<typeof createLocation>>>;
+export type CreateLocationMutationBody = CreateLocationRequest;
+export type CreateLocationMutationError = unknown;
+export type CreateLocationMutationVariables = { data: CreateLocationRequest };
+
+/** @summary Add a location */
+export const useCreateLocation = <TError = unknown, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createLocation>>,
+      TError,
+      CreateLocationMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createLocation>>,
+  TError,
+  CreateLocationMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateLocationMutationOptions(options), queryClient);
+};
+
+export const getUpdateLocationUrl = (id: string) => {
+  return `/api/v1/tenant/locations/${id}`;
+};
+
+/**
+ * @summary Edit a location
+ */
+export const updateLocation = async (
+  id: string,
+  updateLocationRequest: UpdateLocationRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<LocationView> => {
+  return geFetch<LocationView>(getUpdateLocationUrl(id), {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateLocationRequest),
+  });
+};
+
+export const getUpdateLocationMutationKey = () => ['updateLocation'] as const;
+
+export const getUpdateLocationMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateLocation>>,
+    TError,
+    UpdateLocationMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateLocation>>,
+  TError,
+  UpdateLocationMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateLocationMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateLocation>>,
+    UpdateLocationMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateLocation(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateLocationMutationResult = NonNullable<Awaited<ReturnType<typeof updateLocation>>>;
+export type UpdateLocationMutationBody = UpdateLocationRequest;
+export type UpdateLocationMutationError = ErrorResponse;
+export type UpdateLocationMutationVariables = { id: string; data: UpdateLocationRequest };
+
+/** @summary Edit a location */
+export const useUpdateLocation = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateLocation>>,
+      TError,
+      UpdateLocationMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateLocation>>,
+  TError,
+  UpdateLocationMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateLocationMutationOptions(options), queryClient);
+};
+
+export const getPlatformLoginUrl = () => {
+  return `/api/v1/platform/auth/login`;
+};
+
+/**
+ * @summary Password step of platform sign-in
+ */
+export const platformLogin = async (
+  platformLoginRequest: PlatformLoginRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<PlatformChallengeResponse> => {
+  return geFetch<PlatformChallengeResponse>(getPlatformLoginUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(platformLoginRequest),
+  });
+};
+
+export const getPlatformLoginMutationKey = () => ['platformLogin'] as const;
+
+export const getPlatformLoginMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof platformLogin>>,
+    TError,
+    PlatformLoginMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof platformLogin>>,
+  TError,
+  PlatformLoginMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPlatformLoginMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof platformLogin>>,
+    PlatformLoginMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return platformLogin(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PlatformLoginMutationResult = NonNullable<Awaited<ReturnType<typeof platformLogin>>>;
+export type PlatformLoginMutationBody = PlatformLoginRequest;
+export type PlatformLoginMutationError = ErrorResponse;
+export type PlatformLoginMutationVariables = { data: PlatformLoginRequest };
+
+/** @summary Password step of platform sign-in */
+export const usePlatformLogin = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof platformLogin>>,
+      TError,
+      PlatformLoginMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof platformLogin>>,
+  TError,
+  PlatformLoginMutationVariables,
+  TContext
+> => {
+  return useMutation(getPlatformLoginMutationOptions(options), queryClient);
+};
+
+export const getPlatformTotpUrl = () => {
+  return `/api/v1/platform/auth/totp`;
+};
+
+/**
+ * @summary TOTP step of platform sign-in
+ */
+export const platformTotp = async (
+  platformTotpRequest: PlatformTotpRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<PlatformSessionResponse> => {
+  return geFetch<PlatformSessionResponse>(getPlatformTotpUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(platformTotpRequest),
+  });
+};
+
+export const getPlatformTotpMutationKey = () => ['platformTotp'] as const;
+
+export const getPlatformTotpMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof platformTotp>>,
+    TError,
+    PlatformTotpMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof platformTotp>>,
+  TError,
+  PlatformTotpMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPlatformTotpMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof platformTotp>>,
+    PlatformTotpMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return platformTotp(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PlatformTotpMutationResult = NonNullable<Awaited<ReturnType<typeof platformTotp>>>;
+export type PlatformTotpMutationBody = PlatformTotpRequest;
+export type PlatformTotpMutationError = ErrorResponse;
+export type PlatformTotpMutationVariables = { data: PlatformTotpRequest };
+
+/** @summary TOTP step of platform sign-in */
+export const usePlatformTotp = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof platformTotp>>,
+      TError,
+      PlatformTotpMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof platformTotp>>,
+  TError,
+  PlatformTotpMutationVariables,
+  TContext
+> => {
+  return useMutation(getPlatformTotpMutationOptions(options), queryClient);
+};
+
+export const getPlatformRefreshUrl = () => {
+  return `/api/v1/platform/auth/refresh`;
+};
+
+/**
+ * @summary Rotate the platform refresh cookie
+ */
+export const platformRefresh = async (
+  options?: Parameters<typeof geFetch>[1],
+): Promise<PlatformSessionResponse> => {
+  return geFetch<PlatformSessionResponse>(getPlatformRefreshUrl(), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export const getPlatformRefreshMutationKey = () => ['platformRefresh'] as const;
+
+export const getPlatformRefreshMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof platformRefresh>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<Awaited<ReturnType<typeof platformRefresh>>, TError, void, TContext> => {
+  const mutationKey = getPlatformRefreshMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof platformRefresh>>, void> = () => {
+    return platformRefresh(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PlatformRefreshMutationResult = NonNullable<
+  Awaited<ReturnType<typeof platformRefresh>>
+>;
+
+export type PlatformRefreshMutationError = ErrorResponse;
+
+/** @summary Rotate the platform refresh cookie */
+export const usePlatformRefresh = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof platformRefresh>>,
+      TError,
+      void,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof platformRefresh>>, TError, void, TContext> => {
+  return useMutation(getPlatformRefreshMutationOptions(options), queryClient);
+};
+
+export const getPlatformLogoutUrl = () => {
+  return `/api/v1/platform/auth/logout`;
+};
+
+/**
+ * @summary End the platform session
+ */
+export const platformLogout = async (options?: Parameters<typeof geFetch>[1]): Promise<void> => {
+  return geFetch<void>(getPlatformLogoutUrl(), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export const getPlatformLogoutMutationKey = () => ['platformLogout'] as const;
+
+export const getPlatformLogoutMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<Awaited<ReturnType<typeof platformLogout>>, TError, void, TContext>;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<Awaited<ReturnType<typeof platformLogout>>, TError, void, TContext> => {
+  const mutationKey = getPlatformLogoutMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof platformLogout>>, void> = () => {
+    return platformLogout(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PlatformLogoutMutationResult = NonNullable<Awaited<ReturnType<typeof platformLogout>>>;
+
+export type PlatformLogoutMutationError = ErrorResponse;
+
+/** @summary End the platform session */
+export const usePlatformLogout = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof platformLogout>>,
+      TError,
+      void,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof platformLogout>>, TError, void, TContext> => {
+  return useMutation(getPlatformLogoutMutationOptions(options), queryClient);
+};
+
+export const getPlatformMeUrl = () => {
+  return `/api/v1/platform/auth/me`;
+};
+
+/**
+ * @summary The signed-in platform admin
+ */
+export const platformMe = async (
+  options?: Parameters<typeof geFetch>[1],
+): Promise<PlatformAdminView> => {
+  return geFetch<PlatformAdminView>(getPlatformMeUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getPlatformMeQueryKey = () => {
+  const queryKey = [`/api/v1/platform/auth/me`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof platformMe>>,
+    ErrorResponse
+  >;
+};
+
+export const getPlatformMeQueryOptions = <
+  TData = Awaited<ReturnType<typeof platformMe>>,
+  TError = ErrorResponse,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof platformMe>>, TError, TData>>;
+  request?: SecondParameter<typeof geFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getPlatformMeQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof platformMe>>> = ({ signal }) =>
+    platformMe({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof platformMe>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof platformMe>>, TError> };
+};
+
+export type PlatformMeQueryResult = NonNullable<Awaited<ReturnType<typeof platformMe>>>;
+export type PlatformMeQueryError = ErrorResponse;
+
+/** @summary The signed-in platform admin */
+export function usePlatformMe<
+  TData = Awaited<ReturnType<typeof platformMe>>,
+  TError = ErrorResponse,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof platformMe>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof platformMe>>,
+          TError,
+          Awaited<ReturnType<typeof platformMe>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof platformMe>>, TError>;
+};
+/** @summary The signed-in platform admin */
+export function usePlatformMe<
+  TData = Awaited<ReturnType<typeof platformMe>>,
+  TError = ErrorResponse,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof platformMe>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof platformMe>>,
+          TError,
+          Awaited<ReturnType<typeof platformMe>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof platformMe>>, TError>;
+};
+/** @summary The signed-in platform admin */
+export function usePlatformMe<
+  TData = Awaited<ReturnType<typeof platformMe>>,
+  TError = ErrorResponse,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof platformMe>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof platformMe>>, TError>;
+};
+/** @summary The signed-in platform admin */
+export function usePlatformMe<
+  TData = Awaited<ReturnType<typeof platformMe>>,
+  TError = ErrorResponse,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof platformMe>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof platformMe>>, TError>;
+} {
+  const queryOptions = getPlatformMeQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof platformMe>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getListTenantsUrl = () => {
+  return `/api/v1/platform/tenants`;
+};
+
+/**
+ * @summary All tenants with their counts
+ */
+export const listTenants = async (
+  options?: Parameters<typeof geFetch>[1],
+): Promise<TenantSummary[]> => {
+  return geFetch<TenantSummary[]>(getListTenantsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getListTenantsQueryKey = () => {
+  const queryKey = [`/api/v1/platform/tenants`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof listTenants>>,
+    ErrorResponse
+  >;
+};
+
+export const getListTenantsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listTenants>>,
+  TError = ErrorResponse,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listTenants>>, TError, TData>>;
+  request?: SecondParameter<typeof geFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListTenantsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listTenants>>> = ({ signal }) =>
+    listTenants({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listTenants>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTenants>>, TError> };
+};
+
+export type ListTenantsQueryResult = NonNullable<Awaited<ReturnType<typeof listTenants>>>;
+export type ListTenantsQueryError = ErrorResponse;
+
+/** @summary All tenants with their counts */
+export function useListTenants<
+  TData = Awaited<ReturnType<typeof listTenants>>,
+  TError = ErrorResponse,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listTenants>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTenants>>,
+          TError,
+          Awaited<ReturnType<typeof listTenants>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTenants>>, TError>;
+};
+/** @summary All tenants with their counts */
+export function useListTenants<
+  TData = Awaited<ReturnType<typeof listTenants>>,
+  TError = ErrorResponse,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listTenants>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTenants>>,
+          TError,
+          Awaited<ReturnType<typeof listTenants>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTenants>>, TError>;
+};
+/** @summary All tenants with their counts */
+export function useListTenants<
+  TData = Awaited<ReturnType<typeof listTenants>>,
+  TError = ErrorResponse,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listTenants>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTenants>>, TError>;
+};
+/** @summary All tenants with their counts */
+export function useListTenants<
+  TData = Awaited<ReturnType<typeof listTenants>>,
+  TError = ErrorResponse,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listTenants>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTenants>>, TError>;
+} {
+  const queryOptions = getListTenantsQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTenants>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getProvisionTenantUrl = () => {
+  return `/api/v1/platform/tenants`;
+};
+
+/**
+ * @summary Create a tenant with its first location and Tenant Admin
+ */
+export const provisionTenant = async (
+  provisionTenantRequest: ProvisionTenantRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<ProvisionTenantResponse> => {
+  return geFetch<ProvisionTenantResponse>(getProvisionTenantUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(provisionTenantRequest),
+  });
+};
+
+export const getProvisionTenantMutationKey = () => ['provisionTenant'] as const;
+
+export const getProvisionTenantMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof provisionTenant>>,
+    TError,
+    ProvisionTenantMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof provisionTenant>>,
+  TError,
+  ProvisionTenantMutationVariables,
+  TContext
+> => {
+  const mutationKey = getProvisionTenantMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof provisionTenant>>,
+    ProvisionTenantMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return provisionTenant(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ProvisionTenantMutationResult = NonNullable<
+  Awaited<ReturnType<typeof provisionTenant>>
+>;
+export type ProvisionTenantMutationBody = ProvisionTenantRequest;
+export type ProvisionTenantMutationError = ErrorResponse;
+export type ProvisionTenantMutationVariables = { data: ProvisionTenantRequest };
+
+/** @summary Create a tenant with its first location and Tenant Admin */
+export const useProvisionTenant = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof provisionTenant>>,
+      TError,
+      ProvisionTenantMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof provisionTenant>>,
+  TError,
+  ProvisionTenantMutationVariables,
+  TContext
+> => {
+  return useMutation(getProvisionTenantMutationOptions(options), queryClient);
+};

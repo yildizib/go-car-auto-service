@@ -225,3 +225,5 @@ Acceptance criteria are those listed in PLAN.md "Implementation order and accept
 ## 13. Calls made by the designer (not explicitly decided by the user)
 
 React + Vite toolchain details (TanStack, Tailwind/shadcn, i18next); Zod contracts shared via `nestjs-zod`; Fastify adapter; Caddy as proxy; PaddleOCR self-hosted behind `OcrPort`; JWT-in-memory + rotating HttpOnly refresh cookie; one `compose.yaml` for local and server plus a dev override; first platform admin via CLI; master plan marked superseded; Trash excluded from V1.
+
+Slice 1 detail (sessions, platform admin sign-in, RLS policies, F14 team screens) is specified in `2026-12-30-slice-1-identity-tenancy-design.md`; where the two differ, the slice design is the later decision.

@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { HealthResponse } from '@ge/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import { APP_VERSION } from '../config/config.module.js';
-import { DB } from '../db/db.module.js';
+import { DB } from '../db/db.tokens.js';
 
 export interface DbProbe {
   execute(query: SQL): Promise<unknown>;

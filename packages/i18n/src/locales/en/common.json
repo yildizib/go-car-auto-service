@@ -1,11 +1,179 @@
 {
-  "app": { "staffTitle": "Go Electric Service", "adminTitle": "Go Electric Platform" },
+  "app": {
+    "staffTitle": "Go Electric Service",
+    "adminTitle": "Go Electric Platform"
+  },
   "status": {
     "ok": "Ready",
     "checking": "Checking connection…",
     "unavailable": "The service is unavailable right now. Check your connection and try again."
   },
-  "language": { "label": "Language", "tr": "Türkçe", "en": "English", "es": "Español" },
-  "update": { "available": "A new version is ready.", "reload": "Reload" },
-  "notFound": "Page not found."
+  "language": {
+    "label": "Language",
+    "tr": "Türkçe",
+    "en": "English",
+    "es": "Español"
+  },
+  "update": {
+    "available": "A new version is ready.",
+    "reload": "Reload"
+  },
+  "notFound": "Page not found.",
+  "auth": {
+    "signIn": "Sign in",
+    "loginName": "Login name",
+    "password": "Password",
+    "submit": "Sign in",
+    "signingIn": "Signing in…",
+    "loading": "Loading…",
+    "logout": "Sign out",
+    "signedInAs": "Signed in as {{name}}",
+    "changePassword": {
+      "title": "Change your password",
+      "intro": "You must set a new password before you continue.",
+      "current": "Current password",
+      "new": "New password",
+      "confirm": "New password (again)",
+      "submit": "Save password"
+    },
+    "selectTenant": {
+      "title": "Choose a business",
+      "intro": "You have access to more than one business. Pick the one to work in."
+    },
+    "selectLocation": {
+      "title": "Choose a location",
+      "intro": "Pick the location you are working at."
+    },
+    "errors": {
+      "invalid_credentials": "The login name or password is wrong.",
+      "temporary_password_expired": "Your temporary password has expired. Ask your administrator for a new one.",
+      "rate_limited": "Too many attempts. Wait a moment and try again.",
+      "generic": "Something went wrong. Try again."
+    },
+    "validation": {
+      "required": "This field is required.",
+      "passwordTooShort": "The password must be at least {{count}} characters.",
+      "passwordMismatch": "The passwords do not match.",
+      "passwordSame": "The new password must differ from the current one."
+    }
+  },
+  "location": {
+    "label": "Location"
+  },
+  "team": {
+    "nav": "Team & Locations",
+    "title": "Team, Roles & Locations",
+    "save": "Save",
+    "cancel": "Cancel",
+    "edit": "Edit",
+    "loading": "Loading…",
+    "empty": "No records.",
+    "active": "Active",
+    "inactive": "Inactive",
+    "tabs": {
+      "users": "Users",
+      "roles": "Roles",
+      "locations": "Locations"
+    },
+    "users": {
+      "add": "Add user",
+      "loginName": "Login name",
+      "displayName": "Full name",
+      "roles": "Roles",
+      "locations": "Locations",
+      "deactivate": "Deactivate",
+      "activate": "Activate",
+      "resetPassword": "Reset password",
+      "mustChange": "Must change password"
+    },
+    "roles": {
+      "add": "Add role",
+      "name": "Role name",
+      "permissions": "Permissions",
+      "protected": "Protected Tenant Admin role: permissions cannot be changed.",
+      "deactivate": "Deactivate",
+      "activate": "Activate",
+      "group": {
+        "appointment": "Appointments",
+        "customer": "Customers",
+        "vehicle": "Vehicles",
+        "visit": "Visits",
+        "work": "Work",
+        "administration": "Administration"
+      }
+    },
+    "locations": {
+      "add": "Add location",
+      "name": "Location name",
+      "timeZone": "Time zone",
+      "deactivate": "Deactivate",
+      "activate": "Activate"
+    },
+    "tempPassword": {
+      "title": "Temporary password",
+      "once": "This password will not be shown again. Pass it on to the user securely.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "close": "Close"
+    },
+    "errors": {
+      "last_admin": "The last active Tenant Admin cannot be changed.",
+      "protected_role": "A protected role cannot be changed.",
+      "version_conflict": "This record was changed by someone else. Reload and try again.",
+      "login_taken": "This login name is already taken.",
+      "shared_login": "This user belongs to several workshops; the password cannot be reset.",
+      "location_inactive": "An inactive location cannot be assigned.",
+      "nameRequired": "Name is required.",
+      "generic": "The action could not be completed. Try again."
+    }
+  },
+  "admin": {
+    "login": {
+      "title": "Platform sign-in",
+      "badge": "Separate identity · Password + TOTP",
+      "next": "Continue to MFA →",
+      "code": "One-time 6-digit code",
+      "signIn": "Sign in securely"
+    },
+    "nav": {
+      "tenants": "Tenants",
+      "provision": "Provision tenant"
+    },
+    "tenants": {
+      "title": "Tenants",
+      "empty": "No tenants yet.",
+      "locations": "Locations",
+      "users": "Active users",
+      "created": "Created",
+      "status": {
+        "active": "Active",
+        "inactive": "Inactive",
+        "suspended": "Suspended"
+      }
+    },
+    "provision": {
+      "title": "Provision tenant",
+      "name": "Workshop name",
+      "locale": "Default language",
+      "locationName": "First location name",
+      "timeZone": "Time zone",
+      "adminLogin": "Admin login name",
+      "adminName": "Admin full name",
+      "submit": "Provision",
+      "submitting": "Provisioning…",
+      "done": {
+        "title": "Tenant provisioned",
+        "login": "Admin login name",
+        "password": "Temporary password",
+        "once": "This password will not be shown again. Pass it on to the admin securely.",
+        "copy": "Copy",
+        "copied": "Copied",
+        "close": "Close"
+      },
+      "errors": {
+        "login_taken": "This admin login name is already taken.",
+        "generic": "The tenant could not be provisioned. Try again."
+      }
+    }
+  }
 }

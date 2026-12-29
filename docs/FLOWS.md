@@ -192,6 +192,17 @@ flowchart LR
   E --> F
 ```
 
+### F14 behavior and status codes
+
+All routes are under `/api/v1/tenant` and need `user.manage`, `role.manage` or `location.manage` respectively. Every change checks the record's `version`; a stale one returns `409 version_conflict`. A record that belongs to another tenant is invisible and returns `404`, never `403`.
+
+- **Create user.** The response carries a 16-character temporary password exactly once; the list never returns it. Hand it to the person out of band. It expires after 72 hours and must be changed at first sign-in. If the login name already exists in another tenant, the user is attached to this tenant without a new password (`temporaryPassword` is `null`). A login name that is already a member of this tenant returns `409 login_taken`.
+- **Reset password.** Issues a new temporary password and revokes the user's sessions. A login this tenant only attached (it was created by another tenant) cannot be reset by it: `409 shared_login`.
+- **Roles.** Permission keys come from the fixed catalog; an unknown key is `400`. The protected admin role cannot change permissions or status (`409 protected_role`). A role edit takes effect on the member's next request.
+- **Locations.** The time zone must be a valid IANA zone (`400` otherwise). Deactivating a location removes it from selection and makes location-scoped writes with that location return `409 location_inactive`.
+- **Last admin.** Removing the protected role from, or deactivating, the last active holder returns `409 last_admin`. The check locks the tenant's protected role row, so two concurrent removals leave exactly one admin.
+- **Staff screen.** `/team` in the staff PWA has Users, Roles and Locations tabs; a tab shows only when the session holds its permission, and the shell link appears when any of the three is held. A temporary password is shown once in a dialog and dropped from memory when it closes. The protected admin role is read-only. A user form lists roles and locations only when the actor also holds `role.manage` / `location.manage`, because those lists need them.
+
 ## F15. View audit
 
 Tenant Admin filters their own tenant's audit by time, actor, location, record, or action. The detail shows old/new values, reason, and request ID where relevant. Event times are returned in UTC and shown in the device's local time. Ordinary business reads are not audited; platform support reads are.
@@ -207,6 +218,10 @@ flowchart LR
 
 The separate platform admin PWA (served under `/admin/` on the same domain, with its own manifest, build, service-worker scope, and auth path) requires strong MFA. Platform Admin creates tenants and their first Tenant Admin. A support session requires tenant, reason, and expiry; it is read-only and every support read is audited. Platform identity is never a tenant role.
 
+The first platform admin is created from the server with the CLI (`node dist/cli/create-platform-admin.js --login <name>`, password on stdin); it prints the TOTP enrolment URI once. Sign-in has two steps: `POST /platform/auth/login` (password) returns only a five-minute challenge token, and `POST /platform/auth/totp` (six-digit code, a step never reused) returns the access token and the `ge_prt` refresh cookie. Both steps are rate limited, every failure is a generic `401 invalid_credentials`, and `platform.login.succeeded`, `platform.login.failed` and `platform.mfa.failed` are audited with no tenant. Staff tokens are never accepted on `/platform/*`, and platform tokens are never accepted on staff routes.
+
+Tenant provisioning is `POST /platform/tenants` (list: `GET /platform/tenants`). One transaction creates the tenant, its first location, the four default roles with their permissions, and the first Tenant Admin (protected role, assigned to that location) with a generated temporary password valid for 72 hours that must be changed at first sign-in. The temporary password is returned once in the response and is never written to the audit log. A login name that already exists is rejected with `409 login_taken`; provisioning never attaches an existing login, and any failure rolls the whole transaction back. `platform.tenant.provisioned` is audited against the new tenant. The list shows, per tenant, active locations and active users (active membership of an active login), newest first.
+
 ```mermaid
 flowchart LR
   A["Separate platform admin PWA"] --> B["MFA sign-in"]
@@ -216,3 +231,5 @@ flowchart LR
   E --> F["Read-only support session"]
   F --> G["Audit every read"]
 ```
+
+**Admin PWA screens.** `/admin/login` runs the two steps in one card: password, then the 6-digit code. The challenge token is held in component state only. `/admin/tenants` lists tenants with their location and active-user counts. `/admin/provision` posts the tenant form; the temporary password appears once in a handoff card and is discarded when the view is left or closed. A taken admin login (`409 login_taken`) is shown on the admin login field.

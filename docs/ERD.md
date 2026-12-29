@@ -6,7 +6,7 @@ Status: V1 physical design baseline for PostgreSQL. The diagrams and rules below
 
 - Use UUID primary keys. Every tenant business table has `tenant_id`, `created_at`, and tenant-scoped foreign keys. Mutable tables also have `updated_at` and `version BIGINT`; append-only event tables do not. The server application clock supplies automatic timestamps in UTC; ordinary action requests contain no client event time. Persist instants as `timestamptz`; APIs return UTC ISO 8601 timestamps with an explicit `Z`, and apps display them in the device's local time. `LOCATION.time_zone` is a required IANA zone for appointment scheduling.
 - Appointment input is a local date/time at the service location, with its IANA zone and UTC offset. Server code checks the zone against `LOCATION.time_zone`, rejects nonexistent local times, uses the offset to resolve an ambiguous time, and converts the result to UTC. `APPOINTMENT.scheduled_zone_id` snapshots the location zone because `timestamptz` does not retain the input zone; no separate local timestamp is stored. An appointment-day filter uses the location's local day converted to a half-open UTC range. Audit ordering and expiry checks use UTC instants. Other business flows take no local-time input and need no server-side zone conversion.
-- The shared database uses row-level security (RLS) on every tenant table. Every application query, including reads, runs in a transaction that sets `app.tenant_id`, `app.actor_user_id`, and `app.request_id` with `SET LOCAL`. The application database role cannot bypass RLS. All tenant-to-tenant-table references use composite `(tenant_id, id)` foreign keys; no cross-tenant reference can be inserted.
+- The shared database uses row-level security (RLS) on every tenant table. Every application query, including reads, runs in a transaction that sets `app.tenant_id`, `app.user_id`, and `app.request_id` with transaction-local `set_config`. The application database role cannot bypass RLS. All tenant-to-tenant-table references use composite `(tenant_id, id)` foreign keys; no cross-tenant reference can be inserted.
 - Platform identity and authentication tables are global. Tenant-specific audit rows have `tenant_id`; platform login/security events may have no tenant. A platform support session is bound to one tenant, reason, and expiry, uses read-only access, and logs each read. Tenant provisioning is a separate privileged action from support access.
 - Status values are enums/check constraints, not arbitrary text in the actual migration. Domain writes use transactions and optimistic `version` checks. An outdated write returns `409 Conflict`.
 
@@ -48,14 +48,22 @@ erDiagram
     text password_hash
     boolean must_change_password
     timestamptz temp_password_expires_at
+    int failed_login_count
     text status
   }
   AUTH_SESSION {
     uuid id PK
     uuid user_id FK
-    text refresh_token_hash
+    text audience
+    uuid family_id
+    uuid active_tenant_id FK
+    uuid membership_id
+    uuid active_location_id
+    text refresh_token_hash UK
     timestamptz expires_at
     timestamptz revoked_at
+    timestamptz replaced_at
+    timestamptz last_used_at
   }
   TENANT_MEMBERSHIP {
     uuid id PK
@@ -93,6 +101,8 @@ erDiagram
   PLATFORM_ADMIN {
     uuid user_id PK
     text status
+    bytea totp_secret_enc
+    bigint totp_last_step
   }
   SUPPORT_SESSION {
     uuid id PK
@@ -117,7 +127,9 @@ The fixed V1 permission catalog is:
 
 Reception and Technician initially receive the same operational keys: appointment, customer, pre-delivery vehicle, open visit, checklist, operation, media, and history. Chief adds visit close/cancel. The protected Tenant Admin role gets every tenant key. Tenant Admin may edit other roles, including granting a Chief permission elsewhere; authorization uses permission keys and object/location policies, never a role name. Platform rights are not grantable through `ROLE_PERMISSION`.
 
-Constraints: unique `APP_USER.login_name`; unique `(tenant_id, user_id)` membership; unique role and location membership pairs; unique `(tenant_id, role_id, permission_key)`; only one protected Admin role per tenant. Deactivating the last active membership with the protected Admin role, deleting that role, or removing its required permissions is rejected within a locked transaction. Temporary passwords expire and force a password change; refresh tokens are stored as hashes and can be revoked.
+Database roles: `ge_owner` owns the schema and runs migrations; `ge_app` is the API's runtime role (`NOINHERIT`, `NOBYPASSRLS`); `ge_platform` is a `NOLOGIN`, `NOBYPASSRLS` role granted to `ge_app`. Platform transactions run `SET LOCAL ROLE ge_platform`, and only that role has the cross-tenant `platform_all` policies. `AUTH_SESSION`, `APP_USER`, `PLATFORM_ADMIN` and `PERMISSION_DEFINITION` are global (no RLS); `AUTH_SESSION` names its tenant column `active_tenant_id` so it is not mistaken for a tenant table, and authorization re-checks the membership in a tenant transaction. Before a tenant is chosen, a user may read only their own `TENANT_MEMBERSHIP` rows (and the tenants, locations and location assignments they reach) through `app.user_id`. `ge_app` cannot write `PERMISSION_DEFINITION`; the catalog is seeded by migration.
+
+Constraints: unique `lower(APP_USER.login_name)`; unique `(tenant_id, user_id)` membership; unique role and location membership pairs; unique `(tenant_id, role_id, permission_key)`; only one protected Admin role per tenant. Deactivating the last active membership with the protected Admin role, deleting that role, or removing its required permissions is rejected within a locked transaction. Temporary passwords expire and force a password change; refresh tokens are stored as hashes and can be revoked.
 
 ## B. Customers, vehicles, appointments, visits, and handovers
 
@@ -409,7 +421,7 @@ erDiagram
 
 `RECORD_HISTORY` is a human-readable, localized event stream for business records. It stores an actor name snapshot so deactivation or renaming does not erase historical meaning. `subject_type`/`subject_id` identify the affected record; `visit_id` also groups events into a visit timeline. `RECORD_AMENDMENT` has exactly one of `visit_id` or `vehicle_id` and a mandatory reason. Before/after values are kept; historical values are not overwritten without an amendment event.
 
-`AUDIT_EVENT` is a separate append-only technical record. Database audit triggers cover INSERT/UPDATE/DELETE on tenant business tables using transaction-local actor, tenant, request, and reason context. Login events, permission changes, platform provisioning, and support reads are logged by their application workflows. Passwords, tokens, and other secrets are never copied into audit JSON. Sensitive identity fields are masked in ordinary UI and restricted in audit views. The app role cannot update/delete history, amendments, or audit events. A business mutation and its timeline/audit writes commit or roll back together.
+`AUDIT_EVENT` is a separate append-only technical record. Database audit triggers cover INSERT/UPDATE/DELETE on tenant business tables using transaction-local actor, tenant, request, and reason context. Login events, permission changes, platform provisioning, and support reads are logged by their application workflows. Passwords, tokens, and other secrets are never copied into audit JSON. Sensitive identity fields are masked in ordinary UI and restricted in audit views. The app role cannot update/delete history, amendments, or audit events. `AUDIT_EVENT.tenant_id` is NULL for platform and pre-tenant events; the app role may insert such rows but cannot read them, only `ge_platform` can. A business mutation and its timeline/audit writes commit or roll back together.
 
 ## Indexes, migration order, and verification
 
