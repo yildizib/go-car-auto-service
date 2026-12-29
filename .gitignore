@@ -73,3 +73,6 @@ tmp/
 .superpowers/
 .claude/tasks.json
 /.claude/
+
+# PWA dev service worker output
+dev-dist/

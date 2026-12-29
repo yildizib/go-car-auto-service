@@ -8,3 +8,4 @@ packages/api-client/openapi.json
 .superpowers
 .data
 apps/server/drizzle/meta
+dev-dist
