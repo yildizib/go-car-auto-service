@@ -52,6 +52,8 @@ The access token lives only in memory; a reload restores the session through the
 
 **Front desk (slice 2).** Staff with the matching permissions manage customers and vehicles (duplicate hints never block), book and reschedule appointments, receive a vehicle through a three-step intake wizard (customer, vehicle, drop-off details with an odometer reading or a reason), and browse visits and customer or vehicle history. Appointment times are stored as UTC instants and shown in the device's time zone. The end-to-end flow is `e2e/tests/front-desk.spec.ts`; it needs the stack rebuilt (`docker compose up -d --build`).
 
+**Checklist templates (slice 3a).** Tenant administrators with `template.manage` use **Team → Templates** to create checklist templates with Turkish, English and Spanish titles and items plus an optional mileage threshold. A revision is a draft until published; publishing freezes it, and later changes start a new draft revision. Templates can be archived and restored. The end-to-end flow is `e2e/tests/templates.spec.ts` (rebuild the stack first with `docker compose up -d --build`).
+
 ### Existing database without the `ge_platform` role
 
 `infra/postgres/roles.sql` runs only when the database is first created. A database made before slice 1 either needs a re-init (`docker compose down`, then remove the `PGDATA_PATH` directory; the data is lost) or this snippet once, as the Postgres superuser, before the new migrations run:
