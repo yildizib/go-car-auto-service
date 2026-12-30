@@ -15,3 +15,4 @@ export * from './schemas/operations.js';
 export * from './schemas/visit-media.js';
 export * from './schemas/audit.js';
 export * from './schemas/intake.js';
+export * from './schemas/support.js';
