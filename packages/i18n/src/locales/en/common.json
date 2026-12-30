@@ -183,7 +183,8 @@
     },
     "nav": {
       "tenants": "Tenants",
-      "provision": "Provision tenant"
+      "provision": "Provision tenant",
+      "system": "System"
     },
     "tenants": {
       "title": "Tenants",
@@ -252,6 +253,34 @@
       "error": {
         "inactive": "The support session is no longer active.",
         "tooMany": "Too many active sessions. End one first."
+      }
+    },
+    "system": {
+      "title": "System health",
+      "unknown": "Backup status cannot be read yet. It appears here once the backup jobs have run.",
+      "state": {
+        "ok": "Healthy",
+        "dump_failed": "Backup failed",
+        "dump_stale": "Backup is old",
+        "offsite_failed": "Off-site copy failed",
+        "offsite_stale": "Off-site copy is old",
+        "disk_low": "Low disk space",
+        "unknown": "Unknown",
+        "stale": "Status is old"
+      },
+      "since": "In this state since",
+      "lastDump": "Last backup",
+      "lastOffsite": "Last off-site copy",
+      "never": "Not yet",
+      "offsiteDisabled": "Off-site copy is off",
+      "generatedAt": "Status time",
+      "disk": {
+        "title": "Disk space",
+        "backup": "Backup disk",
+        "media": "Media disk",
+        "data": "Database disk",
+        "unavailable": "Not measured",
+        "used": "{{percent}}% used"
       }
     }
   },

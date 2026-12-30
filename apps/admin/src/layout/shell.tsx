@@ -35,6 +35,9 @@ export function Shell({ children }: { children: ReactNode }) {
           <Link to="/support" className="text-sm font-bold text-brand underline">
             {t('admin.support.nav')}
           </Link>
+          <Link to="/system" className="text-sm font-bold text-brand underline">
+            {t('admin.nav.system')}
+          </Link>
         </nav>
       ) : null}
       <main className="mx-auto max-w-3xl p-4">{children}</main>

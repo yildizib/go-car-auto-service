@@ -6,6 +6,7 @@ import { provisionRoute } from '../routes/provision.js';
 import { rootRoute } from '../routes/root.js';
 import { supportRoute } from '../routes/support.js';
 import { supportSessionRoute } from '../routes/support-session.js';
+import { systemRoute } from '../routes/system.js';
 import { tenantsRoute } from '../routes/tenants.js';
 
 const routeTree = rootRoute.addChildren([
@@ -16,6 +17,7 @@ const routeTree = rootRoute.addChildren([
     provisionRoute,
     supportRoute,
     supportSessionRoute,
+    systemRoute,
   ]),
 ]);
 

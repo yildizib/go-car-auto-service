@@ -86,3 +86,12 @@ Slice 4b-3 adds no screens. `parity.spec.ts` passed and the home screenshot pair
 sidebar, the "Bugünün Özeti" heading, the four stat cards (the last one dark) and the two list cards match the
 prototype's layout. The known differences stay as recorded above (no search box, no role or locale selects in the
 header, no sidebar badges, simpler list rows). Verdict: unchanged, accepted.
+
+## Admin System page (slice 5a)
+
+`docs/pwa-prototype/admin.html` has no System screen, so there is nothing to compare against. The page reuses the
+admin PWA's look: white rounded cards with the card shadow, the `StatusBadge` pill (green healthy, amber for stale
+or low disk, red for a failed job) and the same header and navigation row as Tenants and Support. The disk meters are
+thin bars inside the same cards. A screenshot of System and Tenants at 1280 px was read side by side: card radius,
+spacing, heading size and badge look match. Verdict: consistent with the existing admin screens; accepted that the
+prototype defines no System state.
