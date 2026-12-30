@@ -347,7 +347,8 @@ erDiagram
     bigint size_bytes
     text sha256
     text status
-    uuid uploaded_by FK
+    uuid uploaded_by_membership_id FK
+    timestamptz created_at
   }
   VISIT_MEDIA {
     uuid id PK
@@ -356,8 +357,11 @@ erDiagram
     uuid operation_id FK
     uuid asset_id FK
     text purpose
-    uuid linked_by FK
+    uuid linked_by_membership_id FK
+    timestamptz created_at
     timestamptz voided_at
+    uuid voided_by_membership_id FK
+    text void_reason
   }
   INTAKE_CAPTURE {
     uuid id PK
@@ -378,6 +382,8 @@ Template rules (slice 3a): `CHECKLIST_TEMPLATE.code` is typed by the admin, neve
 `SERVICE_OPERATION.kind` is `maintenance` or `free`; a database trigger rejects every insert, update and delete on operations, checklist items and parts once the visit is not `open`. Maintenance requires a published `TEMPLATE_REVISION`; free work requires a title and at least one note or image. Applying a revision copies its item labels into `OPERATION_CHECKLIST_ITEM`; later template edits cannot change a historical visit. Checklist states are `pending`, `done`, `not_applicable`; the last state requires a reason. Every item mutation updates its actor/time and adds timeline/audit events. Parts belong to operations, not individual checklist items. `OPERATION_PART.quantity > 0`; no stock or pricing relationships exist.
 
 `MEDIA_ASSET` contains only metadata and a private storage key, never a public path. `VISIT_MEDIA` links it to intake or an operation; an operation link must point to the same visit. Uploaded files are validated, stored under opaque keys, and reconciled against DB metadata so failed writes do not leave permanent orphan files. `INTAKE_CAPTURE` stores manual/confirmed/corrected OCR outcomes; `ocr_candidate` and `asset_id` may be null for manual entry. The confirmed value is what updates the actual vehicle/visit field.
+
+Media rules (slice 3d, migration 0010): `MEDIA_ASSET` rows are insert-only (a trigger rejects update and delete), `status` is `stored`, the mime type is one of `image/jpeg`, `image/png`, `image/webp`, `image/heic`, `image/heif`, `size_bytes > 0`, `sha256` is 64 lowercase hex characters, and `(tenant_id, storage_key)` is unique. The key is server generated (`<tenantId>/<yyyy>/<mm>/<assetId>`). `VISIT_MEDIA.purpose` is `intake` (no operation) or `operation` (operation set); a composite foreign key `(tenant_id, visit_id, operation_id)` keeps the operation inside the same visit. Voiding sets `voided_at`, `voided_by_membership_id` and a non-blank `void_reason` together; links are never deleted. The same open-visit lock trigger as for operations rejects any insert, update or delete of a link once the visit is not `open`.
 
 ## D. Human history, amendments, and technical audit
 
