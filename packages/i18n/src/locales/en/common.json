@@ -457,7 +457,26 @@
       "title": "Today's summary",
       "quick": "Quick actions",
       "newIntake": "New intake",
-      "visits": "Open visits"
+      "visits": "Open visits",
+      "cards": {
+        "openHere": "Open visits (here)",
+        "scheduled": "Scheduled appointments",
+        "openTenant": "Total open (all locations)",
+        "registry": "Vehicles / customers",
+        "checkInHint": "One-tap check-in",
+        "allLocations": "All locations readable",
+        "search": "Search by plate or customer"
+      },
+      "lists": {
+        "appointments": "Upcoming appointments",
+        "openVisits": "Open visits",
+        "all": "All →",
+        "noAppointments": "No scheduled appointments here.",
+        "noVisits": "No open visits here.",
+        "checkIn": "Arrived → Check-in",
+        "open": "Open →"
+      },
+      "error": "Could not load the summary."
     },
     "scan": {
       "button": "Scan with camera",
