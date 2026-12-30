@@ -164,8 +164,7 @@ describe('media schema', () => {
       /visit_media_purpose_ck/,
     );
     await rejects(
-      async () =>
-        link(ids.tA, ids.openA, await asset(ids.tA, ids.mA), ids.mA, 'operation', null),
+      async () => link(ids.tA, ids.openA, await asset(ids.tA, ids.mA), ids.mA, 'operation', null),
       /visit_media_purpose_ck/,
     );
   });
