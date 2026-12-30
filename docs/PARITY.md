@@ -1,0 +1,46 @@
+# Staff screen parity audit (slice 3c)
+
+Source of truth for the look: `docs/pwa-prototype/staff.html` (desktop, Turkish, Tenant Admin).
+The audit is `e2e/tests/parity.spec.ts` (`pnpm --filter @ge/e2e test:visual`). It signs in once,
+seeds a customer, vehicle and open visit through the API, and for each screen saves
+`e2e/visual-output/parity/<screen>-{prototype,app}.png` (git-ignored) and checks the prototype's
+own headings and controls as landmarks in the app. Landmark checks are soft during the audit and
+become enforcing in Task 8.
+
+**How each screen was judged.** Home, visits and visit detail were compared as screenshot pairs.
+The remaining screens were judged from their landmark results only; Task 8 re-checks every
+screenshot pair before the final verdict.
+
+## Shell (applies to every screen)
+
+| Prototype | App | Difference | Fix in task |
+| --- | --- | --- | --- |
+| Dark-green left sidebar with brand mark, grouped navigation (Operasyon, Yönetim) and count badges; search box, location, role and language selectors in a white top bar. | Dark-green top bar with brand text; plain underlined link row (Randevular, Müşteri & Araç, Ziyaretler, Ekip & Lokasyon); content in a narrow centered column. | The whole layout frame differs. No sidebar, no grouped navigation, no badges, no global search. The navigation has no entries for Bugün, Araç Kabulü or Servis Geçmişi. | 8 (sidebar shell; global search and count badges are accepted as out of scope: they need endpoints not in this slice) |
+| Active navigation item highlighted. | No active state. | Missing highlight. | 8 |
+| Page head: large `h1`, subtitle line, actions on the right. | Smaller `h2`-style title, no subtitle. | Heading scale and subtitle missing. | 8 |
+
+## Per screen
+
+| Screen | Prototype | App | Difference | Fix in task |
+| --- | --- | --- | --- | --- |
+| Home | "Bugünün Özeti", four stat cards, upcoming appointments and open visits lists. | Empty white card, no heading. | The home screen has no content. | accepted: stat cards and lists need aggregate endpoints that are not part of this slice (recorded for slice 4); heading and the two quick actions are added in 8 |
+| Appointments | h1 "Randevular". | h1 "Randevular" present. | Layout only (shell). | 8 |
+| Customers | h1 "Müşteri & Araçlar", heading "Müşteriler (n)". | Title "Müşteri & Araç", heading "Müşteriler" without the count. | Wording differs; count missing. | 8 |
+| Customer detail | Service History view with the vehicle's visits. | Heading "Servis Geçmişi" absent. | Heading wording. | 8 |
+| Intake | h1 "Araç Kabulü". | Title "Araç kabul". | Wording and capitalisation. | 8 |
+| Visits list | h1 "Servis Ziyaretleri", button "＋ Yeni Kabul", subtitle on edit rules. | h2 "Ziyaretler", pill button "Yeni kabul", date and status filter row, status badge in blue. | Wording; button icon; badge colour for Açık should be green; subtitle missing. | 8 |
+| Visit detail: header | Back button "← Ziyaret Listesi", `h1` "plate · visit id", line "customer · location · km", status badge and "Servis Geçmişi" button. | Link "Ziyaretlere dön", a generic "Ziyaret" title, a card with plate and customer; km without grouping and without "km". | Header structure, wording and the missing history button. | 6 |
+| Visit detail: read-only | Warn callout "Salt okunur görünüm…" when closed, canceled or another location. | No callout. | Missing. | 6 |
+| Visit detail: tabs | Tabs "İşlemler", "Parça & Foto", "Zaman Çizelgesi", "Teslim / İptal". | One long page: handovers, work, timeline stacked. | The page is not tabbed; the work card layout (progress bar, segmented status control) follows the prototype only partly. | 6 |
+| Visit detail: handover / cancel | Pill switch "Teslim Ederek Kapat" / "İptal Et", closing form with summary, pending reason, pickup name, "Teslim Et ve Kilitle ✓"; cancel form "Ziyareti İptal Et". | Not present. | Whole tab missing (the API exists since Task 3). | 7 |
+| Team | h1 "Ekip, Roller & Lokasyonlar". | Heading matches; tabs for users, roles, locations and templates exist. | Layout only (shell); the prototype lists audit and trash as separate pages. | 8 for the layout; accepted: audit view and trash belong to slice 3e / later |
+
+## Landmarks failing at audit time
+
+`customer-detail` heading "Servis Geçmişi"; `customers` headings "Müşteri & Araçlar" and
+"Müşteriler (1)"; `home` heading "Bugünün Özeti"; `intake` heading "Araç Kabulü"; `visit-detail`
+button "← Ziyaret Listesi", button "Servis Geçmişi", tabs "İşlemler", "Parça & Foto",
+"Zaman Çizelgesi", "Teslim / İptal"; `visit-handover` buttons "Teslim Ederek Kapat" and
+"İptal Et"; `visits` heading "Servis Ziyaretleri" and button "＋ Yeni Kabul".
+
+Passing: the `appointments` and `team` headings match the prototype text.
