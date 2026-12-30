@@ -51,6 +51,8 @@ import type {
   HistoryView,
   ListAppointmentsParams,
   ListAuditParams,
+  ListSupportAuditParams,
+  ListSupportVisitsParams,
   ListTemplatesParams,
   ListVisitsParams,
   LocationView,
@@ -78,6 +80,8 @@ import type {
   SelectTenantRequest,
   SessionView,
   SetVehicleCustomerRequest,
+  StartSupportSessionRequest,
+  SupportSession,
   TemplateListEntry,
   TemplateRevisionView,
   TemplateSuggestions,
@@ -7491,3 +7495,1349 @@ export const useProvisionTenant = <TError = ErrorResponse, TContext = unknown>(
 > => {
   return useMutation(getProvisionTenantMutationOptions(options), queryClient);
 };
+
+export const getStartSupportSessionUrl = () => {
+  return `/api/v1/platform/support/sessions`;
+};
+
+/**
+ * @summary Open a time-boxed, read-only support session for one tenant
+ */
+export const startSupportSession = async (
+  startSupportSessionRequest: StartSupportSessionRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<SupportSession> => {
+  return geFetch<SupportSession>(getStartSupportSessionUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(startSupportSessionRequest),
+  });
+};
+
+export const getStartSupportSessionMutationKey = () => ['startSupportSession'] as const;
+
+export const getStartSupportSessionMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof startSupportSession>>,
+    TError,
+    StartSupportSessionMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof startSupportSession>>,
+  TError,
+  StartSupportSessionMutationVariables,
+  TContext
+> => {
+  const mutationKey = getStartSupportSessionMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof startSupportSession>>,
+    StartSupportSessionMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return startSupportSession(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type StartSupportSessionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof startSupportSession>>
+>;
+export type StartSupportSessionMutationBody = StartSupportSessionRequest;
+export type StartSupportSessionMutationError = ErrorResponse;
+export type StartSupportSessionMutationVariables = { data: StartSupportSessionRequest };
+
+/** @summary Open a time-boxed, read-only support session for one tenant */
+export const useStartSupportSession = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof startSupportSession>>,
+      TError,
+      StartSupportSessionMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof startSupportSession>>,
+  TError,
+  StartSupportSessionMutationVariables,
+  TContext
+> => {
+  return useMutation(getStartSupportSessionMutationOptions(options), queryClient);
+};
+
+export const getListSupportSessionsUrl = () => {
+  return `/api/v1/platform/support/sessions`;
+};
+
+/**
+ * @summary The caller's support sessions
+ */
+export const listSupportSessions = async (
+  options?: Parameters<typeof geFetch>[1],
+): Promise<SupportSession[]> => {
+  return geFetch<SupportSession[]>(getListSupportSessionsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getListSupportSessionsQueryKey = () => {
+  const queryKey = [`/api/v1/platform/support/sessions`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof listSupportSessions>>,
+    ErrorResponse
+  >;
+};
+
+export const getListSupportSessionsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listSupportSessions>>,
+  TError = ErrorResponse,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listSupportSessions>>, TError, TData>>;
+  request?: SecondParameter<typeof geFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListSupportSessionsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listSupportSessions>>> = ({ signal }) =>
+    listSupportSessions({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listSupportSessions>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSupportSessions>>, TError> };
+};
+
+export type ListSupportSessionsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listSupportSessions>>
+>;
+export type ListSupportSessionsQueryError = ErrorResponse;
+
+/** @summary The caller's support sessions */
+export function useListSupportSessions<
+  TData = Awaited<ReturnType<typeof listSupportSessions>>,
+  TError = ErrorResponse,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listSupportSessions>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSupportSessions>>,
+          TError,
+          Awaited<ReturnType<typeof listSupportSessions>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSupportSessions>>, TError>;
+};
+/** @summary The caller's support sessions */
+export function useListSupportSessions<
+  TData = Awaited<ReturnType<typeof listSupportSessions>>,
+  TError = ErrorResponse,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listSupportSessions>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSupportSessions>>,
+          TError,
+          Awaited<ReturnType<typeof listSupportSessions>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSupportSessions>>, TError>;
+};
+/** @summary The caller's support sessions */
+export function useListSupportSessions<
+  TData = Awaited<ReturnType<typeof listSupportSessions>>,
+  TError = ErrorResponse,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listSupportSessions>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSupportSessions>>, TError>;
+};
+/** @summary The caller's support sessions */
+export function useListSupportSessions<
+  TData = Awaited<ReturnType<typeof listSupportSessions>>,
+  TError = ErrorResponse,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listSupportSessions>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSupportSessions>>, TError>;
+} {
+  const queryOptions = getListSupportSessionsQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSupportSessions>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getEndSupportSessionUrl = (id: string) => {
+  return `/api/v1/platform/support/sessions/${id}/end`;
+};
+
+/**
+ * @summary End a support session (idempotent)
+ */
+export const endSupportSession = async (
+  id: string,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<SupportSession> => {
+  return geFetch<SupportSession>(getEndSupportSessionUrl(id), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export const getEndSupportSessionMutationKey = () => ['endSupportSession'] as const;
+
+export const getEndSupportSessionMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof endSupportSession>>,
+    TError,
+    EndSupportSessionMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof endSupportSession>>,
+  TError,
+  EndSupportSessionMutationVariables,
+  TContext
+> => {
+  const mutationKey = getEndSupportSessionMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof endSupportSession>>,
+    EndSupportSessionMutationVariables
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return endSupportSession(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type EndSupportSessionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof endSupportSession>>
+>;
+
+export type EndSupportSessionMutationError = ErrorResponse;
+export type EndSupportSessionMutationVariables = { id: string };
+
+/** @summary End a support session (idempotent) */
+export const useEndSupportSession = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof endSupportSession>>,
+      TError,
+      EndSupportSessionMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof endSupportSession>>,
+  TError,
+  EndSupportSessionMutationVariables,
+  TContext
+> => {
+  return useMutation(getEndSupportSessionMutationOptions(options), queryClient);
+};
+
+export const getGetSupportTenantUrl = (sessionId: string) => {
+  return `/api/v1/platform/support/sessions/${sessionId}/tenant`;
+};
+
+/**
+ * @summary Tenant summary
+ */
+export const getSupportTenant = async (
+  sessionId: string,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<TenantSummary> => {
+  return geFetch<TenantSummary>(getGetSupportTenantUrl(sessionId), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetSupportTenantQueryKey = (sessionId: string) => {
+  const queryKey = [`/api/v1/platform/support/sessions/${sessionId}/tenant`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getSupportTenant>>,
+    ErrorResponse
+  >;
+};
+
+export const getGetSupportTenantQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSupportTenant>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSupportTenant>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetSupportTenantQueryKey(sessionId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSupportTenant>>> = ({ signal }) =>
+    getSupportTenant(sessionId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: sessionId !== null && sessionId !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getSupportTenant>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSupportTenant>>, TError>;
+  };
+};
+
+export type GetSupportTenantQueryResult = NonNullable<Awaited<ReturnType<typeof getSupportTenant>>>;
+export type GetSupportTenantQueryError = ErrorResponse;
+
+/** @summary Tenant summary */
+export function useGetSupportTenant<
+  TData = Awaited<ReturnType<typeof getSupportTenant>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSupportTenant>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSupportTenant>>,
+          TError,
+          Awaited<ReturnType<typeof getSupportTenant>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSupportTenant>>, TError>;
+};
+/** @summary Tenant summary */
+export function useGetSupportTenant<
+  TData = Awaited<ReturnType<typeof getSupportTenant>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSupportTenant>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSupportTenant>>,
+          TError,
+          Awaited<ReturnType<typeof getSupportTenant>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSupportTenant>>, TError>;
+};
+/** @summary Tenant summary */
+export function useGetSupportTenant<
+  TData = Awaited<ReturnType<typeof getSupportTenant>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSupportTenant>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSupportTenant>>, TError>;
+};
+/** @summary Tenant summary */
+export function useGetSupportTenant<
+  TData = Awaited<ReturnType<typeof getSupportTenant>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSupportTenant>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSupportTenant>>, TError>;
+} {
+  const queryOptions = getGetSupportTenantQueryOptions(sessionId, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSupportTenant>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getListSupportLocationsUrl = (sessionId: string) => {
+  return `/api/v1/platform/support/sessions/${sessionId}/locations`;
+};
+
+/**
+ * @summary Tenant locations
+ */
+export const listSupportLocations = async (
+  sessionId: string,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<LocationView[]> => {
+  return geFetch<LocationView[]>(getListSupportLocationsUrl(sessionId), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getListSupportLocationsQueryKey = (sessionId: string) => {
+  const queryKey = [`/api/v1/platform/support/sessions/${sessionId}/locations`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof listSupportLocations>>,
+    ErrorResponse
+  >;
+};
+
+export const getListSupportLocationsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listSupportLocations>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listSupportLocations>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListSupportLocationsQueryKey(sessionId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listSupportLocations>>> = ({ signal }) =>
+    listSupportLocations(sessionId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: sessionId !== null && sessionId !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof listSupportLocations>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSupportLocations>>, TError>;
+  };
+};
+
+export type ListSupportLocationsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listSupportLocations>>
+>;
+export type ListSupportLocationsQueryError = ErrorResponse;
+
+/** @summary Tenant locations */
+export function useListSupportLocations<
+  TData = Awaited<ReturnType<typeof listSupportLocations>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listSupportLocations>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSupportLocations>>,
+          TError,
+          Awaited<ReturnType<typeof listSupportLocations>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSupportLocations>>, TError>;
+};
+/** @summary Tenant locations */
+export function useListSupportLocations<
+  TData = Awaited<ReturnType<typeof listSupportLocations>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listSupportLocations>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSupportLocations>>,
+          TError,
+          Awaited<ReturnType<typeof listSupportLocations>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSupportLocations>>, TError>;
+};
+/** @summary Tenant locations */
+export function useListSupportLocations<
+  TData = Awaited<ReturnType<typeof listSupportLocations>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listSupportLocations>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSupportLocations>>, TError>;
+};
+/** @summary Tenant locations */
+export function useListSupportLocations<
+  TData = Awaited<ReturnType<typeof listSupportLocations>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listSupportLocations>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSupportLocations>>, TError>;
+} {
+  const queryOptions = getListSupportLocationsQueryOptions(sessionId, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSupportLocations>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getListSupportUsersUrl = (sessionId: string) => {
+  return `/api/v1/platform/support/sessions/${sessionId}/users`;
+};
+
+/**
+ * @summary Tenant users
+ */
+export const listSupportUsers = async (
+  sessionId: string,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<UserView[]> => {
+  return geFetch<UserView[]>(getListSupportUsersUrl(sessionId), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getListSupportUsersQueryKey = (sessionId: string) => {
+  const queryKey = [`/api/v1/platform/support/sessions/${sessionId}/users`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof listSupportUsers>>,
+    ErrorResponse
+  >;
+};
+
+export const getListSupportUsersQueryOptions = <
+  TData = Awaited<ReturnType<typeof listSupportUsers>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listSupportUsers>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListSupportUsersQueryKey(sessionId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listSupportUsers>>> = ({ signal }) =>
+    listSupportUsers(sessionId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: sessionId !== null && sessionId !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof listSupportUsers>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSupportUsers>>, TError>;
+  };
+};
+
+export type ListSupportUsersQueryResult = NonNullable<Awaited<ReturnType<typeof listSupportUsers>>>;
+export type ListSupportUsersQueryError = ErrorResponse;
+
+/** @summary Tenant users */
+export function useListSupportUsers<
+  TData = Awaited<ReturnType<typeof listSupportUsers>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listSupportUsers>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSupportUsers>>,
+          TError,
+          Awaited<ReturnType<typeof listSupportUsers>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSupportUsers>>, TError>;
+};
+/** @summary Tenant users */
+export function useListSupportUsers<
+  TData = Awaited<ReturnType<typeof listSupportUsers>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listSupportUsers>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSupportUsers>>,
+          TError,
+          Awaited<ReturnType<typeof listSupportUsers>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSupportUsers>>, TError>;
+};
+/** @summary Tenant users */
+export function useListSupportUsers<
+  TData = Awaited<ReturnType<typeof listSupportUsers>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listSupportUsers>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSupportUsers>>, TError>;
+};
+/** @summary Tenant users */
+export function useListSupportUsers<
+  TData = Awaited<ReturnType<typeof listSupportUsers>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listSupportUsers>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSupportUsers>>, TError>;
+} {
+  const queryOptions = getListSupportUsersQueryOptions(sessionId, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSupportUsers>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getListSupportVisitsUrl = (sessionId: string, params: ListSupportVisitsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/platform/support/sessions/${sessionId}/visits?${stringifiedParams}`
+    : `/api/v1/platform/support/sessions/${sessionId}/visits`;
+};
+
+/**
+ * @summary Tenant visits in a range
+ */
+export const listSupportVisits = async (
+  sessionId: string,
+  params: ListSupportVisitsParams,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<VisitView[]> => {
+  return geFetch<VisitView[]>(getListSupportVisitsUrl(sessionId, params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getListSupportVisitsQueryKey = (
+  sessionId: string,
+  params?: ListSupportVisitsParams,
+) => {
+  const queryKey = [
+    `/api/v1/platform/support/sessions/${sessionId}/visits`,
+    ...(params ? [params] : []),
+  ] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof listSupportVisits>>,
+    ErrorResponse
+  >;
+};
+
+export const getListSupportVisitsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listSupportVisits>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  params: ListSupportVisitsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listSupportVisits>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListSupportVisitsQueryKey(sessionId, params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listSupportVisits>>> = ({ signal }) =>
+    listSupportVisits(sessionId, params, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: sessionId !== null && sessionId !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof listSupportVisits>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSupportVisits>>, TError>;
+  };
+};
+
+export type ListSupportVisitsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listSupportVisits>>
+>;
+export type ListSupportVisitsQueryError = ErrorResponse;
+
+/** @summary Tenant visits in a range */
+export function useListSupportVisits<
+  TData = Awaited<ReturnType<typeof listSupportVisits>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  params: ListSupportVisitsParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listSupportVisits>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSupportVisits>>,
+          TError,
+          Awaited<ReturnType<typeof listSupportVisits>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSupportVisits>>, TError>;
+};
+/** @summary Tenant visits in a range */
+export function useListSupportVisits<
+  TData = Awaited<ReturnType<typeof listSupportVisits>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  params: ListSupportVisitsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listSupportVisits>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSupportVisits>>,
+          TError,
+          Awaited<ReturnType<typeof listSupportVisits>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSupportVisits>>, TError>;
+};
+/** @summary Tenant visits in a range */
+export function useListSupportVisits<
+  TData = Awaited<ReturnType<typeof listSupportVisits>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  params: ListSupportVisitsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listSupportVisits>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSupportVisits>>, TError>;
+};
+/** @summary Tenant visits in a range */
+export function useListSupportVisits<
+  TData = Awaited<ReturnType<typeof listSupportVisits>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  params: ListSupportVisitsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listSupportVisits>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSupportVisits>>, TError>;
+} {
+  const queryOptions = getListSupportVisitsQueryOptions(sessionId, params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSupportVisits>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getGetSupportVisitUrl = (sessionId: string, id: string) => {
+  return `/api/v1/platform/support/sessions/${sessionId}/visits/${id}`;
+};
+
+/**
+ * @summary One visit with its timeline
+ */
+export const getSupportVisit = async (
+  sessionId: string,
+  id: string,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<VisitDetailView> => {
+  return geFetch<VisitDetailView>(getGetSupportVisitUrl(sessionId, id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetSupportVisitQueryKey = (sessionId: string, id: string) => {
+  const queryKey = [`/api/v1/platform/support/sessions/${sessionId}/visits/${id}`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getSupportVisit>>,
+    ErrorResponse
+  >;
+};
+
+export const getGetSupportVisitQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSupportVisit>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSupportVisit>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetSupportVisitQueryKey(sessionId, id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSupportVisit>>> = ({ signal }) =>
+    getSupportVisit(sessionId, id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: sessionId !== null && sessionId !== undefined && id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getSupportVisit>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSupportVisit>>, TError>;
+  };
+};
+
+export type GetSupportVisitQueryResult = NonNullable<Awaited<ReturnType<typeof getSupportVisit>>>;
+export type GetSupportVisitQueryError = ErrorResponse;
+
+/** @summary One visit with its timeline */
+export function useGetSupportVisit<
+  TData = Awaited<ReturnType<typeof getSupportVisit>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  id: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSupportVisit>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSupportVisit>>,
+          TError,
+          Awaited<ReturnType<typeof getSupportVisit>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSupportVisit>>, TError>;
+};
+/** @summary One visit with its timeline */
+export function useGetSupportVisit<
+  TData = Awaited<ReturnType<typeof getSupportVisit>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSupportVisit>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSupportVisit>>,
+          TError,
+          Awaited<ReturnType<typeof getSupportVisit>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSupportVisit>>, TError>;
+};
+/** @summary One visit with its timeline */
+export function useGetSupportVisit<
+  TData = Awaited<ReturnType<typeof getSupportVisit>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSupportVisit>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSupportVisit>>, TError>;
+};
+/** @summary One visit with its timeline */
+export function useGetSupportVisit<
+  TData = Awaited<ReturnType<typeof getSupportVisit>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSupportVisit>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSupportVisit>>, TError>;
+} {
+  const queryOptions = getGetSupportVisitQueryOptions(sessionId, id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSupportVisit>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getListSupportAuditUrl = (sessionId: string, params?: ListSupportAuditParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/platform/support/sessions/${sessionId}/audit?${stringifiedParams}`
+    : `/api/v1/platform/support/sessions/${sessionId}/audit`;
+};
+
+/**
+ * @summary The tenant's audit trail
+ */
+export const listSupportAudit = async (
+  sessionId: string,
+  params?: ListSupportAuditParams,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<AuditListResponse> => {
+  return geFetch<AuditListResponse>(getListSupportAuditUrl(sessionId, params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getListSupportAuditQueryKey = (sessionId: string, params?: ListSupportAuditParams) => {
+  const queryKey = [
+    `/api/v1/platform/support/sessions/${sessionId}/audit`,
+    ...(params ? [params] : []),
+  ] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof listSupportAudit>>,
+    ErrorResponse
+  >;
+};
+
+export const getListSupportAuditQueryOptions = <
+  TData = Awaited<ReturnType<typeof listSupportAudit>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  params?: ListSupportAuditParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listSupportAudit>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListSupportAuditQueryKey(sessionId, params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listSupportAudit>>> = ({ signal }) =>
+    listSupportAudit(sessionId, params, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: sessionId !== null && sessionId !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof listSupportAudit>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSupportAudit>>, TError>;
+  };
+};
+
+export type ListSupportAuditQueryResult = NonNullable<Awaited<ReturnType<typeof listSupportAudit>>>;
+export type ListSupportAuditQueryError = ErrorResponse;
+
+/** @summary The tenant's audit trail */
+export function useListSupportAudit<
+  TData = Awaited<ReturnType<typeof listSupportAudit>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  params: undefined | ListSupportAuditParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listSupportAudit>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSupportAudit>>,
+          TError,
+          Awaited<ReturnType<typeof listSupportAudit>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSupportAudit>>, TError>;
+};
+/** @summary The tenant's audit trail */
+export function useListSupportAudit<
+  TData = Awaited<ReturnType<typeof listSupportAudit>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  params?: ListSupportAuditParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listSupportAudit>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSupportAudit>>,
+          TError,
+          Awaited<ReturnType<typeof listSupportAudit>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSupportAudit>>, TError>;
+};
+/** @summary The tenant's audit trail */
+export function useListSupportAudit<
+  TData = Awaited<ReturnType<typeof listSupportAudit>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  params?: ListSupportAuditParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listSupportAudit>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSupportAudit>>, TError>;
+};
+/** @summary The tenant's audit trail */
+export function useListSupportAudit<
+  TData = Awaited<ReturnType<typeof listSupportAudit>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  params?: ListSupportAuditParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listSupportAudit>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSupportAudit>>, TError>;
+} {
+  const queryOptions = getListSupportAuditQueryOptions(sessionId, params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listSupportAudit>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getGetSupportAuditEventUrl = (sessionId: string, id: string) => {
+  return `/api/v1/platform/support/sessions/${sessionId}/audit/${id}`;
+};
+
+/**
+ * @summary One audit event
+ */
+export const getSupportAuditEvent = async (
+  sessionId: string,
+  id: string,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<AuditEventView> => {
+  return geFetch<AuditEventView>(getGetSupportAuditEventUrl(sessionId, id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetSupportAuditEventQueryKey = (sessionId: string, id: string) => {
+  const queryKey = [`/api/v1/platform/support/sessions/${sessionId}/audit/${id}`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getSupportAuditEvent>>,
+    ErrorResponse
+  >;
+};
+
+export const getGetSupportAuditEventQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSupportAuditEvent>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getSupportAuditEvent>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetSupportAuditEventQueryKey(sessionId, id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSupportAuditEvent>>> = ({ signal }) =>
+    getSupportAuditEvent(sessionId, id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: sessionId !== null && sessionId !== undefined && id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getSupportAuditEvent>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSupportAuditEvent>>, TError>;
+  };
+};
+
+export type GetSupportAuditEventQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getSupportAuditEvent>>
+>;
+export type GetSupportAuditEventQueryError = ErrorResponse;
+
+/** @summary One audit event */
+export function useGetSupportAuditEvent<
+  TData = Awaited<ReturnType<typeof getSupportAuditEvent>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  id: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getSupportAuditEvent>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSupportAuditEvent>>,
+          TError,
+          Awaited<ReturnType<typeof getSupportAuditEvent>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSupportAuditEvent>>, TError>;
+};
+/** @summary One audit event */
+export function useGetSupportAuditEvent<
+  TData = Awaited<ReturnType<typeof getSupportAuditEvent>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getSupportAuditEvent>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSupportAuditEvent>>,
+          TError,
+          Awaited<ReturnType<typeof getSupportAuditEvent>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSupportAuditEvent>>, TError>;
+};
+/** @summary One audit event */
+export function useGetSupportAuditEvent<
+  TData = Awaited<ReturnType<typeof getSupportAuditEvent>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getSupportAuditEvent>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSupportAuditEvent>>, TError>;
+};
+/** @summary One audit event */
+export function useGetSupportAuditEvent<
+  TData = Awaited<ReturnType<typeof getSupportAuditEvent>>,
+  TError = ErrorResponse,
+>(
+  sessionId: string,
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getSupportAuditEvent>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSupportAuditEvent>>, TError>;
+} {
+  const queryOptions = getGetSupportAuditEventQueryOptions(sessionId, id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSupportAuditEvent>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}

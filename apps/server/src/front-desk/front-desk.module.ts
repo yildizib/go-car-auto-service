@@ -42,5 +42,6 @@ import { VehiclesService } from './vehicles/vehicles.service.js';
     VisitAmendmentsService,
     CapturesService,
   ],
+  exports: [VisitsService],
 })
 export class FrontDeskModule {}

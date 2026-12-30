@@ -92,6 +92,13 @@
       "when": 1798640782504,
       "tag": "0012_intake_capture",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798643472922,
+      "tag": "0013_support_session_constraints",
+      "breakpoints": true
     }
   ]
 }

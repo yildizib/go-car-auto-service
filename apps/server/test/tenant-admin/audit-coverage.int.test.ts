@@ -26,6 +26,8 @@ const COVERAGE: Record<string, Proof> = {
   'POST /platform/auth/refresh': { rotation: true, rejected: 'platform.refresh.rejected' },
   'POST /platform/auth/logout': { action: 'platform.logout' },
   'POST /platform/tenants': { action: 'platform.tenant.provisioned' },
+  'POST /platform/support/sessions': { action: 'support.session.started' },
+  'POST /platform/support/sessions/:id/end': { action: 'support.session.ended' },
   'POST /tenant/locations': { action: 'location.created' },
   'PATCH /tenant/locations/:id': { action: 'location.updated' },
   'POST /tenant/roles': { action: 'role.created' },
@@ -71,7 +73,8 @@ const UNTRIGGERED_TENANT_TABLES: Record<string, string> = {
   audit_event: 'is the audit trail itself',
   record_history:
     'the timeline is its own append-only record, written in the same transaction as the audit row',
-  support_session: 'platform support flow, audited with the platform support slice',
+  support_session:
+    'platform support flow, audited explicitly as support.session.started / support.session.ended',
   location: 'audited explicitly as location.created / location.updated',
   tenant_role: 'audited explicitly as role.created / role.updated',
   role_permission: 'written with its role; audited as role.created / role.updated',
@@ -312,6 +315,29 @@ describe('audit coverage matrix', () => {
               location: { name: 'Main', timeZone: 'Europe/Madrid' },
               admin: { loginName: 'ac-cov-admin', displayName: 'Cov Admin' },
             },
+          })
+        ).statusCode,
+    );
+    let sessionId = '';
+    await expectAudited('support.session.started', platform.userId, async () => {
+      const res = await t.app.inject({
+        method: 'POST',
+        url: '/api/v1/platform/support/sessions',
+        headers: { authorization: `Bearer ${platform.token}` },
+        payload: { tenantId: ta.tenantId, reason: 'coverage check of support audit' },
+      });
+      sessionId = res.json<{ id: string }>().id;
+      return res.statusCode;
+    });
+    await expectAudited(
+      'support.session.ended',
+      platform.userId,
+      async () =>
+        (
+          await t.app.inject({
+            method: 'POST',
+            url: `/api/v1/platform/support/sessions/${sessionId}/end`,
+            headers: { authorization: `Bearer ${platform.token}` },
           })
         ).statusCode,
     );

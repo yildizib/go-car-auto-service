@@ -65,7 +65,23 @@ export class AuditViewService {
   constructor(private readonly audit: AuditWriter) {}
 
   async list(tx: Tx, actor: Actor, q: AuditListQuery): Promise<AuditListResponse> {
-    const where: SQL[] = [sql`e.tenant_id = ${actor.tenantId}`];
+    if (!q.cursor) {
+      const filters = { ...q };
+      delete filters.cursor;
+      await this.audit.write(tx, {
+        action: 'audit.view',
+        tenantId: actor.tenantId,
+        actorUserId: actor.userId,
+        locationId: actor.activeLocationId,
+        after: filters,
+      });
+    }
+    return this.page(tx, actor.tenantId, q);
+  }
+
+  /** The read alone, with no audit side effect: callers that audit differently (support) use it. */
+  async page(tx: Tx, tenantId: string, q: AuditListQuery): Promise<AuditListResponse> {
+    const where: SQL[] = [sql`e.tenant_id = ${tenantId}`];
     if (q.from) where.push(sql`e.occurred_at >= ${q.from}::timestamptz`);
     if (q.to) where.push(sql`e.occurred_at < ${q.to}::timestamptz`);
     if (q.actorId) where.push(sql`e.actor_user_id = ${q.actorId}`);
@@ -83,16 +99,6 @@ export class AuditViewService {
     if (q.cursor) {
       const c = decodeCursor(q.cursor);
       where.push(sql`(e.occurred_at, e.id) < (${c.ts}::timestamptz, ${c.id}::uuid)`);
-    } else {
-      const filters = { ...q };
-      delete filters.cursor;
-      await this.audit.write(tx, {
-        action: 'audit.view',
-        tenantId: actor.tenantId,
-        actorUserId: actor.userId,
-        locationId: actor.activeLocationId,
-        after: filters,
-      });
     }
     const rows = (
       await tx.execute<Row>(
@@ -100,10 +106,10 @@ export class AuditViewService {
             order by e.occurred_at desc, e.id desc limit ${q.limit + 1}`,
       )
     ).rows;
-    const page = rows.slice(0, q.limit);
-    const last = page.at(-1);
+    const items = rows.slice(0, q.limit);
+    const last = items.at(-1);
     return {
-      items: page.map(toView),
+      items: items.map(toView),
       nextCursor: rows.length > q.limit && last ? encodeCursor(last) : null,
     };
   }

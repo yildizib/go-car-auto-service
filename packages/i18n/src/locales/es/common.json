@@ -220,6 +220,39 @@
         "login_taken": "Este usuario administrador ya existe.",
         "generic": "No se pudo crear el tenant. Inténtelo de nuevo."
       }
+    },
+    "support": {
+      "nav": "Soporte",
+      "title": "Sesiones de soporte",
+      "empty": "Aún no hay sesiones de soporte.",
+      "start": {
+        "tenant": "Tenant",
+        "reason": "Motivo",
+        "duration": "Duración (minutos)",
+        "submit": "Iniciar sesión"
+      },
+      "banner": {
+        "endsIn": "La sesión de soporte termina en {{time}}",
+        "end": "Finalizar sesión"
+      },
+      "state": {
+        "active": "Activa",
+        "ended": "Finalizada",
+        "expired": "Expirada"
+      },
+      "ended": "Esta sesión ha finalizado.",
+      "expired": "Esta sesión ha expirado.",
+      "tabs": {
+        "overview": "Resumen",
+        "locations": "Ubicaciones",
+        "users": "Usuarios",
+        "visits": "Visitas",
+        "audit": "Auditoría"
+      },
+      "error": {
+        "inactive": "La sesión de soporte ya no está activa.",
+        "tooMany": "Demasiadas sesiones activas. Finaliza una primero."
+      }
     }
   },
   "frontDesk": {

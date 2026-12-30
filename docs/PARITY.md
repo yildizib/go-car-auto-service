@@ -71,3 +71,11 @@ follows the look of the existing screens. The "Fotoğrafla oku" button is the so
 result row ("Okunan: …", dark "Kullan" pill, soft "Düzenle" pill) sits directly under its field inside the white
 rounded card, and the field stays an ordinary text input. Verdict: consistent with the rest of the form; accepted
 that the prototype defines no scan state.
+
+## Admin support screens (slice 4b-1)
+
+`docs/pwa-prototype/admin.html` has no support session screen, so there is nothing to compare against. The screens
+reuse the admin PWA's existing look: white rounded cards with the card shadow, the `StatusBadge` pills (active green,
+ended blue, expired amber), the soft tab buttons and the same header and navigation row as Tenants and Provision. The
+session banner uses the warning tone so a live support session is visible at a glance. Verdict: consistent with the
+existing admin screens; accepted that the prototype defines no support state.
