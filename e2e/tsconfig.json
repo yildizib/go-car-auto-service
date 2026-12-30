@@ -4,7 +4,8 @@
     "noEmit": true,
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    "allowImportingTsExtensions": true,
     "lib": ["ES2023", "DOM"]
   },
-  "include": ["tests", "playwright.config.ts", "playwright.visual.config.ts"]
+  "include": ["tests", "load", "playwright.config.ts", "playwright.visual.config.ts"]
 }

@@ -17,7 +17,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "api:generate": "pnpm --filter @ge/server openapi:emit && pnpm --filter @ge/api-client generate",
-    "api:check": "sh scripts/check-api-client.sh"
+    "api:check": "sh scripts/check-api-client.sh",
+    "audit:prod": "node scripts/check-audit.mjs"
   },
   "devDependencies": {
     "eslint": "^10.17.0",

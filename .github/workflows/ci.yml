@@ -29,6 +29,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
       - run: node scripts/check-license.mjs
+      - run: node --test scripts/check-audit.test.mjs
+      - run: pnpm audit:prod
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
@@ -76,6 +78,14 @@ jobs:
       - run: pnpm --filter @ge/e2e exec playwright install --with-deps chromium
       - run: pnpm --filter @ge/e2e test:e2e
       - run: pnpm --filter @ge/e2e test:visual
+      - run: pnpm --filter @ge/e2e test:load-stats
+      - run: ./scripts/check-load.sh ci
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: load-output
+          path: load-output/
+          if-no-files-found: ignore
       - if: always()
         uses: actions/upload-artifact@v4
         with:
