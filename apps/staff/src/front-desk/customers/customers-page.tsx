@@ -38,7 +38,7 @@ export function CustomersPage() {
 
   return (
     <section className="grid gap-3" aria-label={t('frontDesk.customers.title')}>
-      <h2 className="text-xl font-extrabold">{t('frontDesk.customers.title')}</h2>
+      <h2 className="text-2xl font-extrabold">{t('frontDesk.customers.title')}</h2>
       <TextField
         label={t('frontDesk.customers.searchLabel')}
         type="search"
@@ -90,7 +90,10 @@ export function CustomersPage() {
         </div>
       ) : null}
 
-      <h3 className="text-sm font-extrabold">{t('frontDesk.customers.customersHeading')}</h3>
+      <h3 className="text-sm font-extrabold">
+        {t('frontDesk.customers.customersHeading')}
+        {customers.data ? ` (${customers.data.length})` : ''}
+      </h3>
       {customers.isPending ? <p className="text-sm">{t('frontDesk.common.loading')}</p> : null}
       {customers.data?.length === 0 ? (
         <p className="text-sm">{t('frontDesk.common.empty')}</p>

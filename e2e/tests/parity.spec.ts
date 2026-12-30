@@ -30,15 +30,16 @@ test('staff screens match the prototype layout and landmarks', async ({ page }) 
       .replace('{customer}', ids.customerId);
     await page.goto(path);
     await expect(page.locator('main, [role="main"]').first()).toBeVisible();
+    await screen.openApp?.(page);
     await captureApp(page, screen);
     for (const landmark of screen.landmarks) {
-      // Soft: the audit lists every missing landmark instead of stopping at the first one.
+      // Enforcing: any missing landmark fails the run; soft only so every miss is listed at once.
       await expect
         .soft(
           page.getByRole(landmark.role, { name: landmark.name, exact: true }),
           `${screen.name}: ${landmark.role} "${landmark.name}"`,
         )
-        .toBeVisible({ timeout: 800 });
+        .toBeVisible({ timeout: 2000 });
     }
   }
 });

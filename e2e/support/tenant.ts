@@ -41,7 +41,7 @@ export async function provisionAndSignIn(
   await page.getByLabel(tr.auth.changePassword.new, { exact: true }).fill(NEW_PASSWORD);
   await page.getByLabel(tr.auth.changePassword.confirm).fill(NEW_PASSWORD);
   await page.getByRole('button', { name: tr.auth.changePassword.submit }).click();
-  await expect(page.getByRole('region', { name: 'home' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bugünün Özeti' })).toBeVisible();
 }
 
 /** Access token for API seeding, taken from the signed-in page's refresh cookie. */

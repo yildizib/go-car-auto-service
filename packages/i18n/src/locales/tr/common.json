@@ -227,7 +227,9 @@
       "appointments": "Randevular",
       "customers": "Müşteri & Araç",
       "visits": "Ziyaretler",
-      "label": "Menü"
+      "label": "Menü",
+      "groupOperations": "Operasyon",
+      "groupManagement": "Yönetim"
     },
     "common": {
       "loading": "Yükleniyor…",
@@ -240,7 +242,7 @@
       "back": "Geri"
     },
     "customers": {
-      "title": "Müşteri & Araç",
+      "title": "Müşteri & Araçlar",
       "searchLabel": "Ara (ad, telefon, plaka)",
       "customersHeading": "Müşteriler",
       "vehiclesHeading": "Araçlar",
@@ -269,7 +271,7 @@
         "title": "Müşteri",
         "contacts": "İletişim",
         "vehicles": "Araç ekle",
-        "history": "Geçmiş",
+        "history": "Servis Geçmişi",
         "visits": "Ziyaretler",
         "appointments": "Randevular",
         "noHistory": "Geçmiş yok.",
@@ -327,7 +329,7 @@
       }
     },
     "intake": {
-      "title": "Araç kabul",
+      "title": "Araç Kabulü",
       "receive": "Kabul et",
       "select": "Seç",
       "change": "Değiştir",
@@ -355,7 +357,7 @@
     },
     "visits": {
       "title": "Ziyaret",
-      "listTitle": "Ziyaretler",
+      "listTitle": "Servis Ziyaretleri",
       "from": "Başlangıç tarihi",
       "to": "Bitiş tarihi",
       "status": "Durum",
@@ -364,7 +366,7 @@
       "closed": "Kapalı",
       "canceled": "İptal",
       "none": "Bu aralıkta ziyaret yok.",
-      "newIntake": "Yeni kabul",
+      "newIntake": "＋ Yeni Kabul",
       "handovers": "Teslimler",
       "dropoff": "Teslim alma",
       "pickup": "Teslim verme",
@@ -386,7 +388,8 @@
         "parts": "Parça & Foto",
         "timeline": "Zaman Çizelgesi",
         "handover": "Teslim / İptal"
-      }
+      },
+      "listSubtitle": "Açık ziyaretler yalnızca bulunduğunuz şubede düzenlenebilir."
     },
     "events": {
       "appointment.created": "Randevu oluşturuldu",
@@ -411,6 +414,12 @@
       "timeline": "Zaman çizelgesi",
       "none": "Geçmiş kaydı yok.",
       "current": "güncel"
+    },
+    "home": {
+      "title": "Bugünün Özeti",
+      "quick": "Hızlı işlemler",
+      "newIntake": "Yeni kabul",
+      "visits": "Ziyaretleri aç"
     }
   },
   "work": {

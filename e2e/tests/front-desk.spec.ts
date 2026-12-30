@@ -65,7 +65,7 @@ test('platform admin provisions a tenant; its admin creates a Reception user', a
   await page.context().clearCookies();
   await signIn(page, adminLogin, state.adminTemp);
   await changePassword(page, state.adminTemp);
-  await expect(page.getByRole('region', { name: 'home' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bugünün Özeti' })).toBeVisible();
   await page.getByRole('link', { name: tr.team.nav }).click();
   await page.getByRole('tab', { name: tr.team.tabs.users }).click();
   await page.getByRole('button', { name: tr.team.users.add }).click();
@@ -84,7 +84,7 @@ test('Reception creates a customer and a vehicle', async ({ page }) => {
   await changePassword(page, state.receptionTemp);
   const merkez = page.getByRole('button', { name: 'Merkez' });
   if (await merkez.isVisible().catch(() => false)) await merkez.click();
-  await expect(page.getByRole('region', { name: 'home' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bugünün Özeti' })).toBeVisible();
 
   await page.getByRole('link', { name: fd.nav.customers }).click();
   await page.getByRole('button', { name: fd.customers.add }).click();

@@ -65,7 +65,7 @@ export function IntakeWizard(props: Props) {
 
   return (
     <section className="grid gap-3" aria-label={t('frontDesk.intake.title')}>
-      <h2 className="text-xl font-extrabold">{t('frontDesk.intake.title')}</h2>
+      <h2 className="text-2xl font-extrabold">{t('frontDesk.intake.title')}</h2>
 
       {customerId ? (
         <p className="flex flex-wrap items-center gap-2 text-sm">

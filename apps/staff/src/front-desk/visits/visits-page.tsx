@@ -32,7 +32,10 @@ export function VisitsPage() {
   return (
     <section className="grid gap-3" aria-label={t('frontDesk.visits.listTitle')}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xl font-extrabold">{t('frontDesk.visits.listTitle')}</h2>
+        <div>
+          <h2 className="text-2xl font-extrabold">{t('frontDesk.visits.listTitle')}</h2>
+          <p className="text-sm text-ink-2">{t('frontDesk.visits.listSubtitle')}</p>
+        </div>
         {canOpen ? (
           <Link to="/intake">
             <Button size="sm" tabIndex={-1}>
@@ -84,7 +87,7 @@ export function VisitsPage() {
                 {v.plate} · {v.customerName}
               </Link>
               <StatusBadge
-                tone={v.status === 'open' ? 'info' : v.status === 'closed' ? 'ok' : 'warn'}
+                tone={v.status === 'open' ? 'ok' : v.status === 'closed' ? 'info' : 'err'}
               >
                 {t(`frontDesk.visits.${v.status}`)}
               </StatusBadge>

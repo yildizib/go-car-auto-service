@@ -17,8 +17,10 @@ export interface ParityScreen {
   openPrototype: (page: Page) => Promise<void>;
   /** App path for the screen; `{visit}` and `{customer}` are replaced with seeded ids. */
   appPath: string;
+  /** Optional steps after the app page loads, e.g. selecting a tab. */
+  openApp?: (page: Page) => Promise<void>;
   /** Heading texts and control labels the prototype shows, which the app must also show. */
-  landmarks: { role: 'heading' | 'button' | 'tab'; name: string }[];
+  landmarks: { role: 'heading' | 'button' | 'tab' | 'link'; name: string }[];
 }
 
 const nav = (view: string) => async (page: Page) => {
@@ -81,7 +83,7 @@ export const screens: ParityScreen[] = [
     openPrototype: openFirstVisit,
     appPath: '/visits/{visit}',
     landmarks: [
-      { role: 'button', name: '← Ziyaret Listesi' },
+      { role: 'link', name: '← Ziyaret Listesi' },
       { role: 'button', name: 'Servis Geçmişi' },
       { role: 'tab', name: 'İşlemler' },
       { role: 'tab', name: 'Parça & Foto' },
@@ -96,6 +98,9 @@ export const screens: ParityScreen[] = [
       await page.locator('[data-act="visit-tab"][data-val="close"]').click();
     },
     appPath: '/visits/{visit}',
+    openApp: async (page) => {
+      await page.getByRole('tab', { name: 'Teslim / İptal' }).click();
+    },
     landmarks: [
       { role: 'button', name: 'Teslim Ederek Kapat' },
       { role: 'button', name: 'İptal Et' },

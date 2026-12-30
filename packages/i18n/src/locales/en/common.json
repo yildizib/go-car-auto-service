@@ -227,7 +227,9 @@
       "appointments": "Appointments",
       "customers": "Customers & vehicles",
       "visits": "Visits",
-      "label": "Menu"
+      "label": "Menu",
+      "groupOperations": "Operations",
+      "groupManagement": "Management"
     },
     "common": {
       "loading": "Loading…",
@@ -240,7 +242,7 @@
       "back": "Back"
     },
     "customers": {
-      "title": "Customers & vehicles",
+      "title": "Customers & Vehicles",
       "searchLabel": "Search (name, phone, plate)",
       "customersHeading": "Customers",
       "vehiclesHeading": "Vehicles",
@@ -269,7 +271,7 @@
         "title": "Customer",
         "contacts": "Contacts",
         "vehicles": "Add vehicle",
-        "history": "History",
+        "history": "Service history",
         "visits": "Visits",
         "appointments": "Appointments",
         "noHistory": "No history yet.",
@@ -355,7 +357,7 @@
     },
     "visits": {
       "title": "Visit",
-      "listTitle": "Visits",
+      "listTitle": "Service visits",
       "from": "From date",
       "to": "To date",
       "status": "Status",
@@ -364,7 +366,7 @@
       "closed": "Closed",
       "canceled": "Canceled",
       "none": "No visits in this range.",
-      "newIntake": "New intake",
+      "newIntake": "＋ New intake",
       "handovers": "Handovers",
       "dropoff": "Drop-off",
       "pickup": "Pick-up",
@@ -386,7 +388,8 @@
         "parts": "Parts & Photos",
         "timeline": "Timeline",
         "handover": "Handover / Cancel"
-      }
+      },
+      "listSubtitle": "Open visits can only be edited at your active location."
     },
     "events": {
       "appointment.created": "Appointment created",
@@ -411,6 +414,12 @@
       "timeline": "Timeline",
       "none": "No history yet.",
       "current": "current"
+    },
+    "home": {
+      "title": "Today's summary",
+      "quick": "Quick actions",
+      "newIntake": "New intake",
+      "visits": "Open visits"
     }
   },
   "work": {

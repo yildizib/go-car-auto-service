@@ -227,7 +227,9 @@
       "appointments": "Citas",
       "customers": "Clientes y vehículos",
       "visits": "Visitas",
-      "label": "Menú"
+      "label": "Menú",
+      "groupOperations": "Operaciones",
+      "groupManagement": "Gestión"
     },
     "common": {
       "loading": "Cargando…",
@@ -269,7 +271,7 @@
         "title": "Cliente",
         "contacts": "Contactos",
         "vehicles": "Añadir vehículo",
-        "history": "Historial",
+        "history": "Historial de servicio",
         "visits": "Visitas",
         "appointments": "Citas",
         "noHistory": "Aún no hay historial.",
@@ -355,7 +357,7 @@
     },
     "visits": {
       "title": "Visita",
-      "listTitle": "Visitas",
+      "listTitle": "Visitas de servicio",
       "from": "Desde",
       "to": "Hasta",
       "status": "Estado",
@@ -364,7 +366,7 @@
       "closed": "Cerrada",
       "canceled": "Cancelada",
       "none": "No hay visitas en este rango.",
-      "newIntake": "Nueva recepción",
+      "newIntake": "＋ Nueva recepción",
       "handovers": "Entregas",
       "dropoff": "Recepción",
       "pickup": "Devolución",
@@ -386,7 +388,8 @@
         "parts": "Piezas y Fotos",
         "timeline": "Cronología",
         "handover": "Entrega / Cancelar"
-      }
+      },
+      "listSubtitle": "Las visitas abiertas solo se editan en su sede activa."
     },
     "events": {
       "appointment.created": "Cita creada",
@@ -411,6 +414,12 @@
       "timeline": "Cronología",
       "none": "Aún no hay historial.",
       "current": "actual"
+    },
+    "home": {
+      "title": "Resumen de hoy",
+      "quick": "Acciones rápidas",
+      "newIntake": "Nueva recepción",
+      "visits": "Abrir visitas"
     }
   },
   "work": {

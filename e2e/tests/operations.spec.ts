@@ -107,7 +107,7 @@ test('a tenant admin works a visit: maintenance, free work, parts and voids', as
   await page.getByLabel(tr.auth.changePassword.new, { exact: true }).fill(newPassword);
   await page.getByLabel(tr.auth.changePassword.confirm).fill(newPassword);
   await page.getByRole('button', { name: tr.auth.changePassword.submit }).click();
-  await expect(page.getByRole('region', { name: 'home' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bugünün Özeti' })).toBeVisible();
 
   const visitId = await seed(page);
   await page.goto(`/visits/${visitId}`);
