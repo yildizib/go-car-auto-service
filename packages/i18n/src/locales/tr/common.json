@@ -569,5 +569,39 @@
       "forbidden": "Bu işlem için yetkiniz yok.",
       "generic": "Düzeltme kaydedilemedi. Tekrar deneyin."
     }
+  },
+  "audit": {
+    "nav": "Denetim İzi",
+    "title": "Denetim İzi (Audit)",
+    "subtitle": "Değiştirilemez teknik olay kayıtları.",
+    "noPermission": "Denetim izini görüntülemek için yetkiniz yok.",
+    "empty": "Bu süzgece uyan kayıt yok.",
+    "detail": "Olay ayrıntısı",
+    "list": "Olaylar",
+    "before": "Önce",
+    "after": "Sonra",
+    "reason": "Gerekçe",
+    "requestId": "İstek no",
+    "actor": "Aktör",
+    "subject": "Kayıt",
+    "time": "Zaman",
+    "action": "İşlem",
+    "noValue": "—",
+    "loadMore": "Daha fazla yükle",
+    "back": "Listeye dön",
+    "byActor": "Bu aktörün kayıtları",
+    "clearActor": "Aktör süzgecini kaldır",
+    "activeActor": "Aktör süzgeci açık",
+    "loading": "Yükleniyor…",
+    "error": "Denetim kayıtları yüklenemedi.",
+    "filters": {
+      "label": "Süzgeçler",
+      "from": "Başlangıç günü",
+      "to": "Bitiş günü",
+      "action": "İşlem (örn. visit.*)",
+      "record": "Kayıt no",
+      "apply": "Uygula",
+      "reset": "Temizle"
+    }
   }
 }

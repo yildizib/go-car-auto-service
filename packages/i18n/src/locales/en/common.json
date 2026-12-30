@@ -569,5 +569,39 @@
       "forbidden": "You are not allowed to do this.",
       "generic": "The amendment could not be saved. Try again."
     }
+  },
+  "audit": {
+    "nav": "Audit log",
+    "title": "Audit log",
+    "subtitle": "Immutable technical event stream.",
+    "noPermission": "You are not allowed to view the audit log.",
+    "empty": "No events match these filters.",
+    "detail": "Event detail",
+    "list": "Events",
+    "before": "Before",
+    "after": "After",
+    "reason": "Reason",
+    "requestId": "Request ID",
+    "actor": "Actor",
+    "subject": "Record",
+    "time": "Time",
+    "action": "Action",
+    "noValue": "—",
+    "loadMore": "Load more",
+    "back": "Back to the list",
+    "byActor": "This actor's events",
+    "clearActor": "Remove the actor filter",
+    "activeActor": "Actor filter on",
+    "loading": "Loading…",
+    "error": "The audit log could not be loaded.",
+    "filters": {
+      "label": "Filters",
+      "from": "From day",
+      "to": "To day",
+      "action": "Action (e.g. visit.*)",
+      "record": "Record ID",
+      "apply": "Apply",
+      "reset": "Clear"
+    }
   }
 }

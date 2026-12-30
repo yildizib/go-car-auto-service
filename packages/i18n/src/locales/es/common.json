@@ -569,5 +569,39 @@
       "forbidden": "No tienes permiso para hacer esto.",
       "generic": "No se pudo guardar la corrección. Inténtalo de nuevo."
     }
+  },
+  "audit": {
+    "nav": "Auditoría",
+    "title": "Auditoría",
+    "subtitle": "Registro inmutable de eventos técnicos.",
+    "noPermission": "No tienes permiso para ver la auditoría.",
+    "empty": "Ningún evento coincide con estos filtros.",
+    "detail": "Detalle del evento",
+    "list": "Eventos",
+    "before": "Antes",
+    "after": "Después",
+    "reason": "Motivo",
+    "requestId": "ID de solicitud",
+    "actor": "Actor",
+    "subject": "Registro",
+    "time": "Hora",
+    "action": "Acción",
+    "noValue": "—",
+    "loadMore": "Cargar más",
+    "back": "Volver a la lista",
+    "byActor": "Eventos de este actor",
+    "clearActor": "Quitar el filtro de actor",
+    "activeActor": "Filtro de actor activo",
+    "loading": "Cargando…",
+    "error": "No se pudo cargar la auditoría.",
+    "filters": {
+      "label": "Filtros",
+      "from": "Desde el día",
+      "to": "Hasta el día",
+      "action": "Acción (p. ej. visit.*)",
+      "record": "ID del registro",
+      "apply": "Aplicar",
+      "reset": "Limpiar"
+    }
   }
 }
