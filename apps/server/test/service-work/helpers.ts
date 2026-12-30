@@ -31,6 +31,9 @@ export const WORK_PERMISSIONS = [
   'operation.create',
   'operation.update_open',
   'operation.void_open',
+  'media.add',
+  'media.void_open',
+  'history.read',
 ];
 
 /** A tenant with one location, a template admin (`template.manage`) and a reception user (`visit.read`). */
