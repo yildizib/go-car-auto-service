@@ -23,7 +23,7 @@ screenshot pair before the final verdict.
 
 | Screen | Prototype | App | Difference | Fix in task |
 | --- | --- | --- | --- | --- |
-| Home | "Bugünün Özeti", four stat cards, upcoming appointments and open visits lists. | Empty white card, no heading. | The home screen has no content. | accepted: stat cards and lists need aggregate endpoints that are not part of this slice (recorded for slice 4); heading and the two quick actions fixed in 8 |
+| Home | "Bugünün Özeti", four stat cards, upcoming appointments and open visits lists. | Empty white card, no heading. | The home screen has no content. | fixed in slice 4b-2: the four stat cards and the two lists come from `GET /api/v1/home/summary` (heading and quick actions fixed in 8). Accepted: list rows omit the complaint text and phone because the visit and appointment views do not carry them |
 | Appointments | h1 "Randevular". | h1 "Randevular" present. | Layout only (shell). | 8 (fixed) |
 | Customers | h1 "Müşteri & Araçlar", heading "Müşteriler (n)". | Title "Müşteri & Araç", heading "Müşteriler" without the count. | Wording differs; count missing. | 8 (fixed) |
 | Customer detail | Service History view with the vehicle's visits. | Heading "Servis Geçmişi" absent. | Heading wording. | 8 (fixed) |
@@ -54,7 +54,7 @@ pairs were re-read by eye; the rest were judged from their landmarks.
 | Screen | Verdict |
 | --- | --- |
 | Shell | Matches: dark-green sidebar, grouped navigation, active highlight, white top bar. Accepted: global search and count badges. |
-| Home | Heading and quick actions match. Accepted: stat cards and lists (need aggregate endpoints; slice 4). |
+| Home | Heading, quick actions, stat cards and both lists match (slice 4b-2). Accepted: row detail (complaint text, phone). |
 | Appointments, Team | Match (layout through the shell). Accepted: trash. The audit view is delivered (slice 3e, below). |
 | Customers, Customer detail, Intake, Visits | Match on headings, wording, counts, badge colours and subtitle. |
 | Visit detail and handover | Match: header, tabs, read-only callout, close and cancel forms. The back control is a link, not a button (better navigation semantics); the landmark checks the link. |

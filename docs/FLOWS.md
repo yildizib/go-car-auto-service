@@ -13,7 +13,7 @@ flowchart LR
   B -->|No| D["Choose tenant if needed"]
   C --> D
   D --> E["Choose active location if needed"]
-  E --> F["Home: appointments, open visits, search"]
+  E --> F["Home: summary cards, appointments, open visits (GET /home/summary)"]
 ```
 
 ## F2. Appointment

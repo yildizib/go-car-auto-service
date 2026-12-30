@@ -2107,8 +2107,8 @@
               }
             }
           },
-          "403": {
-            "description": "no_active_location",
+          "409": {
+            "description": "location_inactive",
             "content": {
               "application/json": {
                 "schema": {

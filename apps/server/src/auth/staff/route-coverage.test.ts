@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { routeTable } from '../../../test/support/route-table.js';
 
 /** Routes that check "any of" several permissions inside the handler (the guard only supports "all of"). */
-const ANY_OF_IN_HANDLER = ['TemplatesController.listPublished'];
+const ANY_OF_IN_HANDLER = ['TemplatesController.listPublished', 'HomeController.summary'];
 
 describe('route authorization coverage', () => {
   it('every route declares how it is authorized', async () => {

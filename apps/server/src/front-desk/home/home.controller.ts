@@ -21,7 +21,7 @@ export class HomeController {
     summary: 'Counts and short lists for the home screen; each section needs its own read key',
   })
   @ApiResponse({ status: 200, type: HomeSummaryDto })
-  @ApiResponse({ status: 403, type: ErrorDto, description: 'no_active_location' })
+  @ApiResponse({ status: 409, type: ErrorDto, description: 'location_inactive' })
   summary(@Tx() tx: Transaction, @CurrentActor() actor: Actor): Promise<HomeSummary> {
     return this.home.summary(tx, actor);
   }
