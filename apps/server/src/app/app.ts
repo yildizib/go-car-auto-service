@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import type { IncomingMessage } from 'node:http';
 import fastifyCookie from '@fastify/cookie';
+import fastifyMultipart from '@fastify/multipart';
 import fastifyRateLimit from '@fastify/rate-limit';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import type { Type } from '@nestjs/common';
@@ -9,6 +10,7 @@ import { generateRequestId } from '../common/request-id.js';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { DocumentBuilder, SwaggerModule, type OpenAPIObject } from '@nestjs/swagger';
 import { cleanupOpenApiDoc } from 'nestjs-zod';
+import { loadEnv } from '../config/env.js';
 import { AppModule } from './app.module.js';
 
 export const API_PREFIX = 'api/v1';
@@ -28,6 +30,9 @@ export async function createApp(extraModules: Type[] = []): Promise<NestFastifyA
     global: false,
     errorResponseBuilder: () =>
       new HttpException({ code: 'rate_limited' }, HttpStatus.TOO_MANY_REQUESTS),
+  });
+  await app.register(fastifyMultipart, {
+    limits: { fileSize: loadEnv().MEDIA_MAX_BYTES, files: 1, fields: 5, parts: 8 },
   });
   app.setGlobalPrefix(API_PREFIX);
   app.enableShutdownHooks();

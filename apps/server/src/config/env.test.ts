@@ -15,6 +15,17 @@ describe('loadEnv', () => {
     expect(env.APP_VERSION).toBe('0.0.0');
     expect(env.OCR_URL).toBe('http://ocr:8000');
     expect(env.COOKIE_SECURE).toBe(true);
+    expect(env.MEDIA_ROOT).toBe('./.data/media');
+    expect(env.MEDIA_MAX_BYTES).toBe(10485760);
+  });
+
+  it('reads media settings and rejects an invalid size limit', () => {
+    const env = loadEnv({ ...GOOD, MEDIA_ROOT: '/data/media', MEDIA_MAX_BYTES: '2048' });
+    expect(env.MEDIA_ROOT).toBe('/data/media');
+    expect(env.MEDIA_MAX_BYTES).toBe(2048);
+    for (const bad of ['0', '-5', 'abc', '1.5']) {
+      expect(() => loadEnv({ ...GOOD, MEDIA_MAX_BYTES: bad })).toThrow(/MEDIA_MAX_BYTES/);
+    }
   });
 
   it('names every missing key', () => {

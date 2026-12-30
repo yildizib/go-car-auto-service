@@ -63,6 +63,8 @@ jobs:
       - run: npm install --global pnpm@${{ env.PNPM_VERSION }}
       - run: pnpm install --frozen-lockfile
       - run: cp .env.example .env
+      # Media must be writable by the api user (uid 1000); Docker would create it as root.
+      - run: mkdir -p .data/media && sudo chown -R 1000:1000 .data/media
       - run: docker compose up -d --build --wait
       - run: ./scripts/smoke-stack.sh
       - run: ./scripts/check-backup.sh

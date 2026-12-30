@@ -15,6 +15,8 @@ export const EVENT_CODES = [
   'checklist.item.updated',
   'part.added',
   'part.voided',
+  'media.added',
+  'media.voided',
 ] as const;
 
 const KNOWN = new Set<string>(EVENT_CODES);

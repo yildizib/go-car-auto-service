@@ -65,7 +65,7 @@ pnpm-debug.log*
 # Local runtime data (DB volumes, uploaded media)
 .data/
 uploads/
-storage/
+/storage/
 tmp/
 .cache/
 

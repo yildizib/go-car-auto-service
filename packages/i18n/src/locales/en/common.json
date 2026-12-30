@@ -405,6 +405,8 @@
       "checklist.item.updated": "Checklist item updated",
       "part.added": "Part added",
       "part.voided": "Part voided",
+      "media.added": "Photo added",
+      "media.voided": "Photo voided",
       "unknown": "Other activity"
     },
     "history": {
@@ -498,6 +500,39 @@
       "wrong_location": "This visit belongs to another location.",
       "forbidden": "You are not allowed to do this.",
       "generic": "The action could not be completed. Try again."
+    }
+  },
+  "photos": {
+    "title": "Photos",
+    "empty": "No photos.",
+    "loading": "Loading…",
+    "targetIntake": "Vehicle intake",
+    "targetOperation": "Operation: {{title}}",
+    "attachTo": "Attach to",
+    "attachIntake": "Vehicle intake (general)",
+    "attachOperation": "Operation: {{title}}",
+    "file": "Photo",
+    "previewAlt": "Preview of the chosen photo",
+    "thumbAlt": "Photo: {{target}}",
+    "add": "Add Photo",
+    "adding": "Uploading…",
+    "added": "Photo added",
+    "void": "Void",
+    "voidReason": "Reason for voiding",
+    "voidConfirm": "Void photo",
+    "voidCancel": "Cancel",
+    "locked": "This visit is locked: closed, canceled or at another location. Photos are view-only.",
+    "noPermission": "You are not allowed to add photos.",
+    "errors": {
+      "not_an_image": "Only image files can be added.",
+      "file_too_large": "The file is too large (10 MB at most).",
+      "unsupported_media_type": "This file type is not supported. Use JPEG, PNG, WebP or HEIC.",
+      "media_limit_reached": "A visit can hold at most 50 photos.",
+      "operation_invalid": "The chosen operation is no longer valid.",
+      "visit_not_open": "The visit is no longer open.",
+      "wrong_location": "This visit belongs to another location.",
+      "generic": "The photo action could not be completed. Try again.",
+      "thumbFailed": "The preview could not be loaded."
     }
   }
 }

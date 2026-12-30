@@ -88,7 +88,10 @@ import type {
   VehicleSearchResult,
   VehicleView,
   VisitDetailView,
+  VisitMediaItem,
+  VisitMediaList,
   VisitView,
+  VoidMediaRequest,
   VoidRequest,
 } from './model';
 
@@ -5828,6 +5831,450 @@ export const useVoidPart = <TError = ErrorResponse, TContext = unknown>(
 > => {
   return useMutation(getVoidPartMutationOptions(options), queryClient);
 };
+
+export const getListVisitMediaUrl = (id: string) => {
+  return `/api/v1/visits/${id}/media`;
+};
+
+/**
+ * @summary Live photos of a visit
+ */
+export const listVisitMedia = async (
+  id: string,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<VisitMediaList> => {
+  return geFetch<VisitMediaList>(getListVisitMediaUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getListVisitMediaQueryKey = (id: string) => {
+  const queryKey = [`/api/v1/visits/${id}/media`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof listVisitMedia>>,
+    ErrorResponse
+  >;
+};
+
+export const getListVisitMediaQueryOptions = <
+  TData = Awaited<ReturnType<typeof listVisitMedia>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listVisitMedia>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListVisitMediaQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listVisitMedia>>> = ({ signal }) =>
+    listVisitMedia(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof listVisitMedia>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listVisitMedia>>, TError>;
+  };
+};
+
+export type ListVisitMediaQueryResult = NonNullable<Awaited<ReturnType<typeof listVisitMedia>>>;
+export type ListVisitMediaQueryError = ErrorResponse;
+
+/** @summary Live photos of a visit */
+export function useListVisitMedia<
+  TData = Awaited<ReturnType<typeof listVisitMedia>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listVisitMedia>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listVisitMedia>>,
+          TError,
+          Awaited<ReturnType<typeof listVisitMedia>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listVisitMedia>>, TError>;
+};
+/** @summary Live photos of a visit */
+export function useListVisitMedia<
+  TData = Awaited<ReturnType<typeof listVisitMedia>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listVisitMedia>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listVisitMedia>>,
+          TError,
+          Awaited<ReturnType<typeof listVisitMedia>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listVisitMedia>>, TError>;
+};
+/** @summary Live photos of a visit */
+export function useListVisitMedia<
+  TData = Awaited<ReturnType<typeof listVisitMedia>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listVisitMedia>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listVisitMedia>>, TError>;
+};
+/** @summary Live photos of a visit */
+export function useListVisitMedia<
+  TData = Awaited<ReturnType<typeof listVisitMedia>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listVisitMedia>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listVisitMedia>>, TError>;
+} {
+  const queryOptions = getListVisitMediaQueryOptions(id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listVisitMedia>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getAddVisitMediaUrl = (id: string) => {
+  return `/api/v1/visits/${id}/media`;
+};
+
+/**
+ * @summary Upload a photo (multipart: file, optional operationId)
+ */
+export const addVisitMedia = async (
+  id: string,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<VisitMediaItem> => {
+  return geFetch<VisitMediaItem>(getAddVisitMediaUrl(id), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export const getAddVisitMediaMutationKey = () => ['addVisitMedia'] as const;
+
+export const getAddVisitMediaMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addVisitMedia>>,
+    TError,
+    AddVisitMediaMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof addVisitMedia>>,
+  TError,
+  AddVisitMediaMutationVariables,
+  TContext
+> => {
+  const mutationKey = getAddVisitMediaMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof addVisitMedia>>,
+    AddVisitMediaMutationVariables
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return addVisitMedia(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AddVisitMediaMutationResult = NonNullable<Awaited<ReturnType<typeof addVisitMedia>>>;
+
+export type AddVisitMediaMutationError = ErrorResponse;
+export type AddVisitMediaMutationVariables = { id: string };
+
+/** @summary Upload a photo (multipart: file, optional operationId) */
+export const useAddVisitMedia = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof addVisitMedia>>,
+      TError,
+      AddVisitMediaMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof addVisitMedia>>,
+  TError,
+  AddVisitMediaMutationVariables,
+  TContext
+> => {
+  return useMutation(getAddVisitMediaMutationOptions(options), queryClient);
+};
+
+export const getVoidVisitMediaUrl = (id: string, linkId: string) => {
+  return `/api/v1/visits/${id}/media/${linkId}/void`;
+};
+
+/**
+ * @summary Void a photo link of an open visit
+ */
+export const voidVisitMedia = async (
+  id: string,
+  linkId: string,
+  voidMediaRequest: VoidMediaRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<VisitMediaItem> => {
+  return geFetch<VisitMediaItem>(getVoidVisitMediaUrl(id, linkId), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(voidMediaRequest),
+  });
+};
+
+export const getVoidVisitMediaMutationKey = () => ['voidVisitMedia'] as const;
+
+export const getVoidVisitMediaMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof voidVisitMedia>>,
+    TError,
+    VoidVisitMediaMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof voidVisitMedia>>,
+  TError,
+  VoidVisitMediaMutationVariables,
+  TContext
+> => {
+  const mutationKey = getVoidVisitMediaMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof voidVisitMedia>>,
+    VoidVisitMediaMutationVariables
+  > = (props) => {
+    const { id, linkId, data } = props ?? {};
+
+    return voidVisitMedia(id, linkId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type VoidVisitMediaMutationResult = NonNullable<Awaited<ReturnType<typeof voidVisitMedia>>>;
+export type VoidVisitMediaMutationBody = VoidMediaRequest;
+export type VoidVisitMediaMutationError = ErrorResponse;
+export type VoidVisitMediaMutationVariables = {
+  id: string;
+  linkId: string;
+  data: VoidMediaRequest;
+};
+
+/** @summary Void a photo link of an open visit */
+export const useVoidVisitMedia = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof voidVisitMedia>>,
+      TError,
+      VoidVisitMediaMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof voidVisitMedia>>,
+  TError,
+  VoidVisitMediaMutationVariables,
+  TContext
+> => {
+  return useMutation(getVoidVisitMediaMutationOptions(options), queryClient);
+};
+
+export const getGetMediaContentUrl = (linkId: string) => {
+  return `/api/v1/media/${linkId}/content`;
+};
+
+/**
+ * @summary The stored image bytes
+ */
+export const getMediaContent = async (
+  linkId: string,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<void> => {
+  return geFetch<void>(getGetMediaContentUrl(linkId), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetMediaContentQueryKey = (linkId: string) => {
+  const queryKey = [`/api/v1/media/${linkId}/content`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getMediaContent>>,
+    ErrorResponse
+  >;
+};
+
+export const getGetMediaContentQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMediaContent>>,
+  TError = ErrorResponse,
+>(
+  linkId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMediaContent>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMediaContentQueryKey(linkId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMediaContent>>> = ({ signal }) =>
+    getMediaContent(linkId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: linkId !== null && linkId !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getMediaContent>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMediaContent>>, TError>;
+  };
+};
+
+export type GetMediaContentQueryResult = NonNullable<Awaited<ReturnType<typeof getMediaContent>>>;
+export type GetMediaContentQueryError = ErrorResponse;
+
+/** @summary The stored image bytes */
+export function useGetMediaContent<
+  TData = Awaited<ReturnType<typeof getMediaContent>>,
+  TError = ErrorResponse,
+>(
+  linkId: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMediaContent>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMediaContent>>,
+          TError,
+          Awaited<ReturnType<typeof getMediaContent>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMediaContent>>, TError>;
+};
+/** @summary The stored image bytes */
+export function useGetMediaContent<
+  TData = Awaited<ReturnType<typeof getMediaContent>>,
+  TError = ErrorResponse,
+>(
+  linkId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMediaContent>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMediaContent>>,
+          TError,
+          Awaited<ReturnType<typeof getMediaContent>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMediaContent>>, TError>;
+};
+/** @summary The stored image bytes */
+export function useGetMediaContent<
+  TData = Awaited<ReturnType<typeof getMediaContent>>,
+  TError = ErrorResponse,
+>(
+  linkId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMediaContent>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMediaContent>>, TError>;
+};
+/** @summary The stored image bytes */
+export function useGetMediaContent<
+  TData = Awaited<ReturnType<typeof getMediaContent>>,
+  TError = ErrorResponse,
+>(
+  linkId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMediaContent>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMediaContent>>, TError>;
+} {
+  const queryOptions = getGetMediaContentQueryOptions(linkId, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMediaContent>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
 
 export const getPlatformLoginUrl = () => {
   return `/api/v1/platform/auth/login`;

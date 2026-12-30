@@ -9,6 +9,10 @@ export interface Env {
   TOTP_ENCRYPTION_KEY: string;
   /** Cookies get the Secure flag unless this is explicitly the string "false". */
   COOKIE_SECURE: boolean;
+  /** Directory (inside the container) where media files are written; a bind mount of MEDIA_PATH. */
+  MEDIA_ROOT: string;
+  /** Largest accepted upload in bytes. */
+  MEDIA_MAX_BYTES: number;
 }
 
 const REQUIRED = [
@@ -36,6 +40,10 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
   if (!/^[0-9a-fA-F]{64}$/.test(source.TOTP_ENCRYPTION_KEY!)) {
     throw new Error('TOTP_ENCRYPTION_KEY must be 64 hex characters (openssl rand -hex 32)');
   }
+  const mediaMax = Number(source.MEDIA_MAX_BYTES ?? 10485760);
+  if (!Number.isInteger(mediaMax) || mediaMax <= 0) {
+    throw new Error(`MEDIA_MAX_BYTES must be a positive integer, got "${source.MEDIA_MAX_BYTES}"`);
+  }
   return {
     DATABASE_URL: source.DATABASE_URL!,
     PORT: port,
@@ -45,5 +53,7 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     PLATFORM_JWT_SECRET: source.PLATFORM_JWT_SECRET!,
     TOTP_ENCRYPTION_KEY: source.TOTP_ENCRYPTION_KEY!,
     COOKIE_SECURE: source.COOKIE_SECURE !== 'false',
+    MEDIA_ROOT: source.MEDIA_ROOT || './.data/media',
+    MEDIA_MAX_BYTES: mediaMax,
   };
 }

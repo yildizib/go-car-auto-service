@@ -100,6 +100,10 @@ flowchart LR
   E --> F["Save and show actors"]
 ```
 
+## F7a. Visit and operation photos
+
+On the Parts & Photos tab staff attach a photo to the intake (general) or to a live operation: choose the target, pick or capture an image (`<input type="file" accept="image/*" capture="environment">`) and add it. The browser sends it as multipart to `POST /visits/:id/media`. The server locks the visit, then checks in this order: the visit exists (`404`), the actor's location (`403 wrong_location`), the visit is open (`409 visit_not_open`), the operation is live and belongs to the visit (`422 operation_invalid`), the size (`413 file_too_large`, 10 MB), a file is present (`422 file_required`), the real image type from the file's magic bytes (`415 unsupported_media_type`: JPEG, PNG, WebP and HEIC), and fewer than 50 live photos (`409 media_limit_reached`). The bytes are written to the storage port first, then the asset, the visit link and the `media.added` event are committed together; if that fails the bytes are removed. Thumbnails are fetched through the authenticated `GET /media/:linkId/content` route (reading needs `history.read`). A photo is never edited or deleted: `media.void_open` lets staff void a live photo with a mandatory reason while the visit is open (`media.voided`; a second void is `409 media_voided`). Closed and canceled visits show their photos read-only.
+
 ## F8. Free operation
 
 A short title and a note are required in slice 3b; images join in slice 3c. Replaced parts are optional. The operation has no automatic owner; each contribution retains its own actor and timestamp.

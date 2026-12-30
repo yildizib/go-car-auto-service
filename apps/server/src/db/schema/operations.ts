@@ -58,6 +58,7 @@ export const serviceOperation = pgTable(
   },
   (t) => [
     unique('service_operation_tenant_id_uq').on(t.tenantId, t.id),
+    unique('service_operation_tenant_visit_id_uq').on(t.tenantId, t.visitId, t.id),
     foreignKey({
       columns: [t.tenantId, t.visitId],
       foreignColumns: [serviceVisit.tenantId, serviceVisit.id],

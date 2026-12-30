@@ -67,8 +67,11 @@ function refresh(config: AuthConfig): Promise<boolean> {
   return refreshing;
 }
 
-/** Fetcher used by every generated call: same-origin, cookies, bearer token, one refresh retry. */
-export async function geFetch<T>(url: string, init: RequestInit = {}): Promise<T> {
+async function request(
+  url: string,
+  init: RequestInit,
+  read: (res: Response) => Promise<unknown>,
+): Promise<unknown> {
   let res = await send(url, init);
   const config = auth;
   const path = pathOf(url);
@@ -85,7 +88,16 @@ export async function geFetch<T>(url: string, init: RequestInit = {}): Promise<T
       config.onSessionLost();
     }
   }
-  const body = await readBody(res);
-  if (!res.ok) throw new ApiError(res.status, body);
-  return body as T;
+  if (!res.ok) throw new ApiError(res.status, await readBody(res));
+  return read(res);
+}
+
+/** Fetcher used by every generated call: same-origin, cookies, bearer token, one refresh retry. */
+export async function geFetch<T>(url: string, init: RequestInit = {}): Promise<T> {
+  return (await request(url, init, readBody)) as T;
+}
+
+/** Same as `geFetch`, for binary responses such as stored photos. */
+export function geFetchBlob(url: string, init: RequestInit = {}): Promise<Blob> {
+  return request(url, init, (res) => res.blob()) as Promise<Blob>;
 }

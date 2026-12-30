@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.6",
+    "@fastify/multipart": "^10.1.10",
     "@fastify/rate-limit": "^11.3.1",
     "@ge/contracts": "workspace:*",
     "@nestjs/common": "^12.7.6",
