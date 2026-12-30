@@ -7,3 +7,4 @@ export * from './front-desk.js';
 export * from './templates.js';
 export * from './operations.js';
 export * from './media.js';
+export * from './amendments.js';

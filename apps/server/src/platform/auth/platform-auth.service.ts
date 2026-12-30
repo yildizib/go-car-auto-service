@@ -151,6 +151,11 @@ export class PlatformAuthService {
         const replayed = known.revokedAt !== null || known.replacedAt !== null;
         if (replayed || !(await this.sessions.markReplaced(tx, known.id, now))) {
           await this.sessions.revokeFamily(tx, known.familyId, now);
+          await this.audit.write(tx, {
+            action: 'platform.refresh.rejected',
+            actorUserId: known.userId,
+            after: { reason: 'session_revoked' },
+          });
           return { failure: 'session_revoked' } as const;
         }
         if (
@@ -159,6 +164,11 @@ export class PlatformAuthService {
           admin?.status !== 'active'
         ) {
           await this.sessions.revokeFamily(tx, known.familyId, now);
+          await this.audit.write(tx, {
+            action: 'platform.refresh.rejected',
+            actorUserId: known.userId,
+            after: { reason: 'unauthorized' },
+          });
           return { failure: 'unauthorized' } as const;
         }
         const next = newRefreshToken();
@@ -184,9 +194,10 @@ export class PlatformAuthService {
 
   /** Ends the signed-in session's whole family. */
   async logout(requestId: string, auth: PlatformAuthenticated): Promise<void> {
-    await this.txRunner.platform({ userId: auth.user.id, requestId }, (tx) =>
-      this.sessions.revokeFamily(tx, auth.session.familyId, new Date()),
-    );
+    await this.txRunner.platform({ userId: auth.user.id, requestId }, async (tx) => {
+      await this.sessions.revokeFamily(tx, auth.session.familyId, new Date());
+      await this.audit.write(tx, { action: 'platform.logout', actorUserId: auth.user.id });
+    });
   }
 
   /** Verifies the bearer token and that the session, user and admin are still alive. */

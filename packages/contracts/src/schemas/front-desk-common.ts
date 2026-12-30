@@ -4,10 +4,16 @@ export const entityStatusSchema = z.enum(['active', 'inactive']);
 export const versionSchema = z.number().int().min(1);
 /** A UTC instant: ISO 8601 with an explicit `Z`. */
 export const utcInstantSchema = z.iso.datetime({ offset: false });
+/** Why a delivered record is being corrected: 1 to 500 characters. */
+export const amendmentReasonSchema = z.string().trim().min(1).max(500);
 
 export const FRONT_DESK_ERROR_CODES = [
   'vin_taken',
   'vehicle_locked',
+  'vehicle_not_delivered',
+  'visit_not_closed',
+  'no_change',
+  'bad_cursor',
   'customer_not_current',
   'customer_inactive',
   'vehicle_inactive',

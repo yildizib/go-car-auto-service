@@ -10,6 +10,7 @@ import { loginRoute } from '../routes/login.js';
 import { rootRoute } from '../routes/root.js';
 import { selectLocationRoute } from '../routes/select-location.js';
 import { selectTenantRoute } from '../routes/select-tenant.js';
+import { auditRoute } from '../routes/audit.js';
 import { teamRoute } from '../routes/team.js';
 import { visitsRoute } from '../routes/visits.js';
 import { visitDetailRoute } from '../routes/visit-detail.js';
@@ -22,6 +23,7 @@ const routeTree = rootRoute.addChildren([
   authedRoute.addChildren([
     indexRoute,
     teamRoute,
+    auditRoute,
     customersRoute,
     customerDetailRoute,
     appointmentsRoute,

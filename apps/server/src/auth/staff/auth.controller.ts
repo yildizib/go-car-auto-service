@@ -26,6 +26,7 @@ import {
   type Authenticated,
   type Issued,
 } from './auth.service.js';
+import { authRateLimitMax } from '../../common/auth-rate-limit.js';
 
 export const STAFF_REFRESH_COOKIE = 'ge_rt';
 const COOKIE_PATH = '/api/v1/auth';
@@ -51,7 +52,7 @@ export class StaffAuthController {
   @Post('login')
   @Public()
   @HttpCode(200)
-  @RouteConfig({ rateLimit: { max: 10, timeWindow: '1 minute' } })
+  @RouteConfig({ rateLimit: { max: authRateLimitMax(), timeWindow: '1 minute' } })
   @ApiOperation({ operationId: 'login', summary: 'Sign in with a login name and password' })
   @ApiResponse({ status: 200, type: AuthResponseDto })
   @ApiResponse({ status: 401, type: ErrorDto, description: 'invalid_credentials' })

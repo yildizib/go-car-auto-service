@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common';
-import { APP_PIPE } from '@nestjs/core';
+import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { AuditModule } from '../audit/audit.module.js';
+import { AccessDeniedFilter } from '../auth/staff/access-denied.filter.js';
 import { StaffAuthModule } from '../auth/staff/auth.module.js';
 import { ConfigModule } from '../config/config.module.js';
 import { DbModule } from '../db/db.module.js';
@@ -25,6 +26,9 @@ import { TenantAdminModule } from '../tenant-admin/tenant-admin.module.js';
     MediaModule,
     PlatformModule,
   ],
-  providers: [{ provide: APP_PIPE, useClass: ZodValidationPipe }],
+  providers: [
+    { provide: APP_PIPE, useClass: ZodValidationPipe },
+    { provide: APP_FILTER, useClass: AccessDeniedFilter },
+  ],
 })
 export class AppModule {}

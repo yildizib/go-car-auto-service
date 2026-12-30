@@ -17,6 +17,8 @@ export const EVENT_CODES = [
   'part.voided',
   'media.added',
   'media.voided',
+  'visit.amended',
+  'vehicle.amended',
 ] as const;
 
 const KNOWN = new Set<string>(EVENT_CODES);

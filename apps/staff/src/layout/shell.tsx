@@ -9,7 +9,7 @@ import { useWideScreen } from './use-wide-screen.js';
 const ADMIN_PERMISSIONS = ['user.manage', 'role.manage', 'location.manage', 'template.manage'];
 
 type NavItem = {
-  to: '/appointments' | '/customers' | '/visits' | '/team';
+  to: '/appointments' | '/customers' | '/visits' | '/team' | '/audit';
   label: string;
   icon: string;
   anyOf: string[];
@@ -25,6 +25,7 @@ const NAV: NavItem[] = [
   { to: '/customers', label: 'frontDesk.nav.customers', icon: '◍', anyOf: ['customer.read'] },
   { to: '/visits', label: 'frontDesk.nav.visits', icon: '⚙', anyOf: ['visit.read'] },
   { to: '/team', label: 'team.nav', icon: '⚑', anyOf: ADMIN_PERMISSIONS },
+  { to: '/audit', label: 'audit.nav', icon: '≡', anyOf: ['audit.read'] },
 ];
 
 const GROUPS: { label: string; items: NavItem[] }[] = [

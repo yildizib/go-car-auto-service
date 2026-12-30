@@ -24,5 +24,8 @@ export const auditEvent = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (t) => [index('audit_event_tenant_occurred_idx').on(t.tenantId, t.occurredAt, t.action)],
+  (t) => [
+    index('audit_event_tenant_occurred_idx').on(t.tenantId, t.occurredAt, t.action),
+    index('audit_event_subject_idx').on(t.tenantId, t.subjectType, t.subjectId, t.occurredAt),
+  ],
 );

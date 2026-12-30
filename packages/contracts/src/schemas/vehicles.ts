@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { entityStatusSchema, versionSchema } from './front-desk-common.js';
+import { amendmentReasonSchema, entityStatusSchema, versionSchema } from './front-desk-common.js';
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 
@@ -44,6 +44,34 @@ export const UpdateVehicleRequestSchema = z
   })
   .meta({ id: 'UpdateVehicleRequest' });
 export type UpdateVehicleRequest = z.infer<typeof UpdateVehicleRequestSchema>;
+
+const AMENDABLE_VEHICLE_FIELDS = ['plate', 'vin', 'make', 'model', 'year'] as const;
+
+/** Corrects a delivered vehicle. Needs a reason and at least one changed field. */
+export const AmendVehicleRequestSchema = z
+  .object({
+    plate: text(20).optional(),
+    vin: text(40).nullable().optional(),
+    make: text(60).nullable().optional(),
+    model: text(60).nullable().optional(),
+    year: z.number().int().min(1900).max(2100).nullable().optional(),
+    reason: amendmentReasonSchema,
+    version: versionSchema,
+  })
+  .refine((v) => AMENDABLE_VEHICLE_FIELDS.some((k) => v[k] !== undefined), {
+    message: 'at least one vehicle field is required',
+  })
+  .meta({ id: 'AmendVehicleRequest' });
+export type AmendVehicleRequest = z.infer<typeof AmendVehicleRequestSchema>;
+
+/** Timeline data of `vehicle.amended`. `before` and `after` hold only the changed fields. */
+export const VehicleAmendedDataSchema = z.object({
+  fields: z.array(z.enum(AMENDABLE_VEHICLE_FIELDS)).min(1),
+  before: z.record(z.string(), z.unknown()),
+  after: z.record(z.string(), z.unknown()),
+  reason: z.string(),
+});
+export type VehicleAmendedData = z.infer<typeof VehicleAmendedDataSchema>;
 
 export const SetVehicleCustomerRequestSchema = z
   .object({ customerId: z.uuid(), version: versionSchema })

@@ -63,6 +63,8 @@ jobs:
       - run: npm install --global pnpm@${{ env.PNPM_VERSION }}
       - run: pnpm install --frozen-lockfile
       - run: cp .env.example .env
+      # The e2e suite signs in many times from one IP; production keeps the default of 10 per minute.
+      - run: echo 'AUTH_RATE_LIMIT_MAX=1000' >> .env
       # Media must be writable by the api user (uid 1000); Docker would create it as root.
       - run: mkdir -p .data/media && sudo chown -R 1000:1000 .data/media
       - run: docker compose up -d --build --wait

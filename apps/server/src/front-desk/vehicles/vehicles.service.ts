@@ -14,9 +14,9 @@ import type { Tx } from '../../db/tx/tx-runner.js';
 import { isUniqueViolation } from '../../tenant-admin/common.js';
 import { conflict, likeContains, notFound, SEARCH_LIMIT, versionConflict } from '../common.js';
 
-type VehicleRow = typeof vehicle.$inferSelect;
+export type VehicleRow = typeof vehicle.$inferSelect;
 
-const searchText = (v: {
+export const searchText = (v: {
   plate: string;
   vin?: string | null;
   make?: string | null;
@@ -92,7 +92,7 @@ export class VehiclesService {
     return map;
   }
 
-  private async view(tx: Tx, actor: Actor, row: VehicleRow): Promise<VehicleView> {
+  async view(tx: Tx, actor: Actor, row: VehicleRow): Promise<VehicleView> {
     const owner = (await this.owners(tx, actor, [row.id])).get(row.id) ?? null;
     return {
       id: row.id,
@@ -108,7 +108,7 @@ export class VehiclesService {
     };
   }
 
-  private async load(tx: Tx, actor: Actor, id: string): Promise<VehicleRow> {
+  async load(tx: Tx, actor: Actor, id: string): Promise<VehicleRow> {
     const [row] = await tx
       .select()
       .from(vehicle)

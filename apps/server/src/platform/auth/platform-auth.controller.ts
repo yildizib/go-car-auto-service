@@ -25,6 +25,7 @@ import {
   type PlatformAuthenticated,
   type PlatformIssued,
 } from './platform-auth.service.js';
+import { authRateLimitMax } from '../../common/auth-rate-limit.js';
 
 export const PLATFORM_REFRESH_COOKIE = 'ge_prt';
 const COOKIE_PATH = '/api/v1/platform/auth';
@@ -48,7 +49,7 @@ export class PlatformAuthController {
   @Post('login')
   @Public()
   @HttpCode(200)
-  @RouteConfig({ rateLimit: { max: 10, timeWindow: '1 minute' } })
+  @RouteConfig({ rateLimit: { max: authRateLimitMax(), timeWindow: '1 minute' } })
   @ApiOperation({ operationId: 'platformLogin', summary: 'Password step of platform sign-in' })
   @ApiResponse({ status: 200, type: PlatformChallengeDto })
   @ApiResponse({ status: 401, type: PlatformErrorDto, description: 'invalid_credentials' })
@@ -65,7 +66,7 @@ export class PlatformAuthController {
   @Post('totp')
   @Public()
   @HttpCode(200)
-  @RouteConfig({ rateLimit: { max: 10, timeWindow: '1 minute' } })
+  @RouteConfig({ rateLimit: { max: authRateLimitMax(), timeWindow: '1 minute' } })
   @ApiOperation({ operationId: 'platformTotp', summary: 'TOTP step of platform sign-in' })
   @ApiResponse({ status: 200, type: PlatformSessionDto })
   @ApiResponse({ status: 401, type: PlatformErrorDto, description: 'invalid_credentials' })

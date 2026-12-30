@@ -129,10 +129,20 @@ export class StaffAuthService {
       const replayed = known.revokedAt !== null || known.replacedAt !== null;
       if (replayed || !(await this.sessions.markReplaced(tx, known.id, now))) {
         await this.sessions.revokeFamily(tx, known.familyId, now);
+        await this.audit.write(tx, {
+          action: 'auth.refresh.rejected',
+          actorUserId: known.userId,
+          after: { reason: 'session_revoked' },
+        });
         return { failure: 'session_revoked' } as const;
       }
       if (known.expiresAt.getTime() <= now.getTime() || user?.status !== 'active') {
         await this.sessions.revokeFamily(tx, known.familyId, now);
+        await this.audit.write(tx, {
+          action: 'auth.refresh.rejected',
+          actorUserId: known.userId,
+          after: { reason: 'unauthorized' },
+        });
         return { failure: 'unauthorized' } as const;
       }
       const selection = await this.views.resolve(tx, user.id, {
@@ -163,7 +173,9 @@ export class StaffAuthService {
     if (!token) return;
     await this.txRunner.anonymous(requestId, async (tx) => {
       const row = await this.sessions.findByTokenHash(tx, hashRefreshToken(token));
-      if (row?.audience === 'staff') await this.sessions.revokeFamily(tx, row.familyId, new Date());
+      if (row?.audience !== 'staff') return;
+      await this.sessions.revokeFamily(tx, row.familyId, new Date());
+      await this.audit.write(tx, { action: 'auth.logout', actorUserId: row.userId });
     });
   }
 
@@ -255,6 +267,11 @@ export class StaffAuthService {
         membershipId: chosen.membershipId,
         activeLocationId: chosen.locationId,
       });
+      await this.audit.write(tx, {
+        action: 'auth.tenant.selected',
+        actorUserId: auth.user.id,
+        after: { tenantId: chosen.tenantId },
+      });
       return chosen;
     });
     if (!selection) throw new NotFoundException({ code: 'tenant_not_found' });
@@ -278,6 +295,12 @@ export class StaffAuthService {
         activeTenantId: current.tenantId,
         membershipId: current.membershipId,
         activeLocationId: locationId,
+      });
+      await this.audit.write(tx, {
+        action: 'auth.location.selected',
+        actorUserId: auth.user.id,
+        locationId,
+        after: { locationId },
       });
       return { ...current, locationId };
     });

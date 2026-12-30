@@ -12,6 +12,9 @@ import { HistoryModule } from './history/history.module.js';
 import { CustomersController } from './customers/customers.controller.js';
 import { CustomersService } from './customers/customers.service.js';
 import { VehiclesController } from './vehicles/vehicles.controller.js';
+import { AmendmentsController } from './amendments/amendments.controller.js';
+import { VehicleAmendmentsService } from './amendments/vehicle-amendments.service.js';
+import { VisitAmendmentsService } from './amendments/visit-amendments.service.js';
 import { VehiclesService } from './vehicles/vehicles.service.js';
 
 @Module({
@@ -22,6 +25,7 @@ import { VehiclesService } from './vehicles/vehicles.service.js';
     AppointmentsController,
     VisitsController,
     HistoryController,
+    AmendmentsController,
   ],
   providers: [
     CustomersService,
@@ -31,6 +35,8 @@ import { VehiclesService } from './vehicles/vehicles.service.js';
     VisitClosureService,
     HistoryReader,
     HistoryService,
+    VehicleAmendmentsService,
+    VisitAmendmentsService,
   ],
 })
 export class FrontDeskModule {}

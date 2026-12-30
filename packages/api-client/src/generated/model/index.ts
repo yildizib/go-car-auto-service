@@ -6,11 +6,15 @@
  */
 
 export * from './addPartRequest';
+export * from './amendVehicleRequest';
+export * from './amendVisitRequest';
 export * from './appointmentView';
 export * from './appointmentViewCustomer';
 export * from './appointmentViewStatus';
 export * from './appointmentViewVehicle';
 export * from './archiveRequest';
+export * from './auditEventView';
+export * from './auditListResponse';
 export * from './authResponse';
 export * from './cancelAppointmentRequest';
 export * from './cancelVisitRequest';
@@ -50,6 +54,7 @@ export * from './historyEntryEventData';
 export * from './historyView';
 export * from './latestPublished';
 export * from './listAppointmentsParams';
+export * from './listAuditParams';
 export * from './listTemplatesParams';
 export * from './listTemplatesStatus';
 export * from './listVisitsParams';
