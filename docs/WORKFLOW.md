@@ -40,7 +40,7 @@ Before requesting review, run checks relevant to the change:
 | --- | --- |
 | Web / PWA | TypeScript check, lint/format, unit/component tests, production Vite build, manifest & service-worker shell check, responsive mobile/desktop browser smoke test |
 | NestJS | Formatting/lint, unit tests, PostgreSQL integration tests including RLS and migrations, production build, and container build |
-| Data/security | Two-tenant isolation, location boundaries, permission changes, last-admin protection, audit/timeline atomicity, concurrency, server-clock UTC automatic timestamps and UTC API output, device-local display, appointment conversion using the service-location zone, location-local day lists, wrong-device-clock handling, and daylight-saving tests when affected |
+| Data/security | Two-tenant isolation, location boundaries, permission changes, last-admin protection, audit/timeline atomicity, concurrency, server-clock UTC automatic timestamps and UTC API output, device-local display, appointment instants stored and returned as UTC, UTC-range day lists, and wrong-device-clock handling |
 | Infrastructure | Container configuration validation, non-root runtime check, backup and restore test when storage or database operations change |
 | Documentation | Markdown links, Mermaid syntax, terminology, and agreement among plan, flows, ERD, and release rules |
 
@@ -59,7 +59,7 @@ CI (`.github/workflows/ci.yml`) runs these gates on PRs to `develop` and `main` 
 | Database integration (Testcontainers) | `pnpm --filter @ge/server test:int` | `integration` |
 | OCR service | `cd apps/ocr && uv run pytest` | `integration` |
 | Compose stack smoke | `cp .env.example .env && docker compose up -d --build --wait && ./scripts/smoke-stack.sh` | `stack` |
-| Database backup and restore | `./scripts/check-backup.sh` (against the running stack) | `stack` |
+| Database backup and restore | `./scripts/check-backup.sh` (against the running stack; rebuild it first with `docker compose up -d --build` when server or staff code changed; covers `identity.spec.ts` and `front-desk.spec.ts`) | `stack` |
 | Visual parity with `docs/pwa-prototype` | `pnpm --filter @ge/e2e test:visual`, then review the side-by-side screenshots in `e2e/visual-output/` and record the verdict | `stack` (screenshots uploaded as an artifact) |
 | End-to-end PWA | `pnpm turbo run build --filter='@ge/e2e^...'` once, then `pnpm --filter @ge/e2e test:e2e` (against the running stack) | `stack` |
 

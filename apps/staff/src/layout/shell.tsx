@@ -7,9 +7,24 @@ import { LocationSwitcher } from './location-switcher.js';
 
 const ADMIN_PERMISSIONS = ['user.manage', 'role.manage', 'location.manage'];
 
+type NavItem = {
+  to: '/appointments' | '/customers' | '/visits' | '/team';
+  label: string;
+  anyOf: string[];
+};
+/** Shell links, each shown only when the session holds one of its permissions. */
+const NAV: NavItem[] = [
+  { to: '/appointments', label: 'frontDesk.nav.appointments', anyOf: ['appointment.read'] },
+  { to: '/customers', label: 'frontDesk.nav.customers', anyOf: ['customer.read'] },
+  { to: '/visits', label: 'frontDesk.nav.visits', anyOf: ['visit.read'] },
+  { to: '/team', label: 'team.nav', anyOf: ADMIN_PERMISSIONS },
+];
+
 export function Shell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const { session, logout } = useSession();
+  const granted = session?.permissions ?? [];
+  const navItems = NAV.filter((item) => item.anyOf.some((a) => granted.some((p) => p === a)));
   return (
     <div className="min-h-dvh bg-bg text-ink">
       <header className="flex flex-wrap items-center justify-between gap-3 bg-brand px-4 py-3 text-white">
@@ -30,11 +45,16 @@ export function Shell({ children }: { children: ReactNode }) {
           <LanguageSwitcher />
         </div>
       </header>
-      {session?.permissions.some((p) => ADMIN_PERMISSIONS.some((a) => a === p)) ? (
-        <nav className="mx-auto flex max-w-3xl gap-3 px-4 pt-3">
-          <Link to="/team" className="text-sm font-bold text-brand underline">
-            {t('team.nav')}
-          </Link>
+      {navItems.length > 0 ? (
+        <nav
+          aria-label={t('frontDesk.nav.label')}
+          className="mx-auto flex max-w-3xl flex-wrap gap-3 px-4 pt-3"
+        >
+          {navItems.map((item) => (
+            <Link key={item.to} to={item.to} className="text-sm font-bold text-brand underline">
+              {t(item.label)}
+            </Link>
+          ))}
         </nav>
       ) : null}
       <main className="mx-auto max-w-3xl p-4">{children}</main>

@@ -22,6 +22,20 @@
       "when": 1798579764687,
       "tag": "0002_identity_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798585524631,
+      "tag": "0003_front_desk",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798585525090,
+      "tag": "0004_front_desk_rls_audit",
+      "breakpoints": true
     }
   ]
 }

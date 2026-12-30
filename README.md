@@ -50,6 +50,8 @@ The password is read from stdin (at least 10 characters; typed without echo when
 
 The access token lives only in memory; a reload restores the session through the HttpOnly refresh cookie. The end-to-end flow is `e2e/tests/identity.spec.ts` (`pnpm --filter @ge/e2e test:e2e` against the running stack; it creates its own platform admin through the CLI).
 
+**Front desk (slice 2).** Staff with the matching permissions manage customers and vehicles (duplicate hints never block), book and reschedule appointments, receive a vehicle through a three-step intake wizard (customer, vehicle, drop-off details with an odometer reading or a reason), and browse visits and customer or vehicle history. Appointment times are stored as UTC instants and shown in the device's time zone. The end-to-end flow is `e2e/tests/front-desk.spec.ts`; it needs the stack rebuilt (`docker compose up -d --build`).
+
 ### Existing database without the `ge_platform` role
 
 `infra/postgres/roles.sql` runs only when the database is first created. A database made before slice 1 either needs a re-init (`docker compose down`, then remove the `PGDATA_PATH` directory; the data is lost) or this snippet once, as the Postgres superuser, before the new migrations run:

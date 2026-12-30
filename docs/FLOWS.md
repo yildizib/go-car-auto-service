@@ -1,6 +1,6 @@
 # Screen flows
 
-Status: V1 planning baseline. These are screen and state contracts, not implemented screens. Every action is authorized again on the server. Mobile layouts use steps; desktop layouts may show adjacent panels without changing the flow. The server creates automatic event timestamps in UTC; clients send no event time for ordinary actions. APIs return UTC instants, which apps display in the device's local time. Appointment entry is the exception: it uses the service location's local date/time and IANA zone, with a UTC offset.
+Status: V1 planning baseline. These are screen and state contracts, not implemented screens. Every action is authorized again on the server. Mobile layouts use steps; desktop layouts may show adjacent panels without changing the flow. The server creates automatic event timestamps in UTC; clients send no event time for ordinary actions. APIs return UTC instants, which apps display in the device's local time. Appointment entry follows the same rule: the app converts the chosen device-local date and time to a UTC instant and sends only that instant.
 
 ## F1. Sign in and active location
 
@@ -18,14 +18,14 @@ flowchart LR
 
 ## F2. Appointment
 
-The list has location and date filters. Its date defaults to "today" at the selected service location; server code converts that local day to a half-open UTC range. A new appointment needs contact name, phone, local date/time at that location, and reason; plate is optional. The form shows the location's configured IANA zone. If a local hour occurs twice, the form asks which occurrence is intended. The app sends local date/time, zone ID, and UTC offset. Server code checks that the zone matches the location and the offset matches that local time, rejects nonexistent daylight-saving times, uses the offset to resolve ambiguous times, and stores the UTC instant plus a snapshot of the location zone. The API returns the UTC instant and zone ID. Appointment screens show the location-local time with a zone label. Customer and vehicle master records may be linked now or resolved at arrival. Editing and cancellation create server-timed history and audit events.
+The list has location and date filters. Its date defaults to "today" on the device; the app converts that local day to a half-open UTC range and requests it. A new appointment needs contact name, phone, date and time, and reason; plate is optional. The form shows the device's time zone next to the time field. The app sends the chosen instant as UTC; the server stores it as is and the API returns it as UTC. Appointment screens display it in the device's local time. Customer and vehicle master records may be linked now or resolved at arrival. Editing and cancellation create server-timed history and audit events.
 
 ```mermaid
 flowchart LR
   A["Appointment list: service-location day"] --> B["New appointment"]
-  B --> C["Contact, location-local time, reason, optional plate"]
-  C --> D["Confirm location zone; send local time, zone, offset"]
-  D --> H["Server validates and stores UTC instant plus location zone"]
+  B --> C["Contact, device-local time, reason, optional plate"]
+  C --> D["Convert chosen time to a UTC instant"]
+  D --> H["Server stores the UTC instant"]
   H --> E{"Next action"}
   E -->|Edit or cancel| F["Update with history"]
   E -->|Vehicle arrived| G["Start intake"]
@@ -151,6 +151,17 @@ flowchart LR
   C --> D["Visits with location labels"]
   D --> E["Operations and timeline"]
 ```
+
+### Front desk behavior and status codes (F2, F3, F5, F6, F11)
+
+All routes are under `/api/v1`. Reads span every location of the tenant; writes on appointments and visits need the session's active location to equal the record's location, otherwise `403 wrong_location`. A record of another tenant is invisible and returns `404`, never `403` (this includes IDs sent in a request body). A stale `version` returns `409 version_conflict`.
+
+- **Customers** (`customer.read|create|update`). Search is accent- and case-folded (Turkish `İ/ı` included). Create returns `201` with `duplicates` hints and never merges. An organization needs a primary contact (`400`; removing it later: `409 primary_contact_required`).
+- **Vehicles** (`vehicle.read|create|update_open`). The plate is normalised for matching (`34 abc 123`, `34-ABC-123` and `34ABC123` are one plate). A VIN already used in the tenant returns `409 vin_taken`. Changing the customer (`PUT /vehicles/:id/customer`) closes the old association and keeps it as history. Plate and VIN of a vehicle with a delivered visit are locked (`409 vehicle_locked`); deactivating a vehicle or customer with an open visit returns `409 has_open_visit`.
+- **Appointments** (`appointment.read|create|update|cancel`). `scheduledAt` is a UTC instant (ISO with `Z`) stored and returned unchanged. The list takes `locationId`, `from` (inclusive) and `to` (exclusive), at most 31 days (`400` otherwise). Only a `scheduled` appointment can be edited or cancelled (`409 appointment_not_scheduled`); cancelling needs a reason.
+- **Visits** (`visit.read|create`). `POST /visits` needs a drop-off name and phone and exactly one of `odometerKm` and `odometerUnavailableReason` (`400` otherwise). The customer must be the vehicle's current primary customer (`409 customer_not_current`); inactive customers or vehicles return `409 customer_inactive` / `409 vehicle_inactive`. Converting an appointment is atomic: of two parallel requests one gets `201`, the other `409 appointment_already_converted`. The drop-off national ID is stored but every response returns it masked (last three characters).
+- **History** (`history.read`). `GET /customers/:id/history` and `GET /vehicles/:id/history` return visits, appointments and a newest-first timeline with actor names; the vehicle view adds the owner associations.
+- **Atomicity.** Business writes, audit rows and history rows share one transaction; a failure leaves none of them behind.
 
 ## F12. Amend a closed visit or delivered vehicle
 
