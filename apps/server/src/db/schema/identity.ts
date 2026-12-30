@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
+  check,
   customType,
   foreignKey,
   index,
@@ -243,5 +244,12 @@ export const supportSession = pgTable(
     endedAt: timestamptz('ended_at'),
     createdAt: createdAt(),
   },
-  (t) => [index('support_session_tenant_idx').on(t.tenantId)],
+  (t) => [
+    index('support_session_tenant_idx').on(t.tenantId),
+    index('support_session_platform_user_idx').on(t.platformUserId, t.createdAt.desc()),
+    check(
+      'support_session_end_after_start',
+      sql`${t.endedAt} is null or ${t.endedAt} >= ${t.createdAt}`,
+    ),
+  ],
 );

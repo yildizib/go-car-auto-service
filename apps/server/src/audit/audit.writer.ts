@@ -8,6 +8,8 @@ export interface AuditEntry {
   tenantId?: string | null;
   actorUserId?: string | null;
   locationId?: string | null;
+  /** Set on every row written through a platform support session. */
+  supportSessionId?: string | null;
   subjectType?: string;
   subjectId?: string;
   before?: unknown;
@@ -24,6 +26,7 @@ export class AuditWriter {
       tenantId: entry.tenantId ?? null,
       actorUserId: entry.actorUserId ?? null,
       locationId: entry.locationId ?? null,
+      supportSessionId: entry.supportSessionId ?? null,
       subjectType: entry.subjectType ?? null,
       subjectId: entry.subjectId ?? null,
       beforeData: entry.before ?? null,
