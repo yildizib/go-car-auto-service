@@ -24,7 +24,7 @@ describe('platform system health', () => {
         disk: { backupFreeBytes: 5, backupTotalBytes: 10 },
       }),
     );
-    await writeFile(join(dir, '.alert-state'), JSON.stringify({ state: 'ok', since: now }));
+    await writeFile(join(dir, '.alert-state'), `state=ok\nsince=${now}\nsentState=ok\n`);
     process.env.STATUS_DIR = dir;
     t = await startTestApp();
     token = (await platformSignIn(t, 'health-root', '10.7.0.1')).token;

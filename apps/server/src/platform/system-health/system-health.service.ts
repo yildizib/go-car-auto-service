@@ -34,6 +34,20 @@ async function readJson(path: string): Promise<Json | null> {
   }
 }
 
+/** `.alert-state` is written by ge-watch as `key=value` lines. */
+async function readPairs(path: string): Promise<Json | null> {
+  try {
+    const out: Json = {};
+    for (const line of (await readFile(path, 'utf8')).split('\n')) {
+      const at = line.indexOf('=');
+      if (at > 0) out[line.slice(0, at)] = line.slice(at + 1).trim();
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
 function ageHours(at: string | null, now: Date): number | null {
   if (!at) return null;
   return Math.max(0, (now.getTime() - Date.parse(at)) / 3_600_000);
@@ -62,7 +76,7 @@ export class SystemHealthService {
 
   async read(now: Date): Promise<SystemHealth> {
     const status = await readJson(join(this.dir, '.status.json'));
-    const alert = await readJson(join(this.dir, '.alert-state'));
+    const alert = await readPairs(join(this.dir, '.alert-state'));
     const dump = obj(status?.dump);
     const offsite = obj(status?.offsite);
     const disk = obj(status?.disk);

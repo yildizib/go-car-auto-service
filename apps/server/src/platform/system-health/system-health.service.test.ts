@@ -33,6 +33,8 @@ describe('SystemHealthService', () => {
   afterEach(async () => {
     await rm(dir, { recursive: true, force: true });
   });
+  const alertFile = (state: string, since: string) =>
+    `state=${state}\nsince=${since}\nsentState=${state}\n`;
   const put = (name: string, body: unknown) =>
     writeFile(join(dir, name), typeof body === 'string' ? body : JSON.stringify(body));
 
@@ -49,7 +51,7 @@ describe('SystemHealthService', () => {
 
   it('takes the state from the alert file and computes ages', async () => {
     await put('.status.json', status(hoursAgo(1), hoursAgo(3)));
-    await put('.alert-state', { state: 'ok', since: hoursAgo(10) });
+    await put('.alert-state', alertFile('ok', hoursAgo(10)));
     const out = await service.read(NOW);
     expect(out.state).toBe('ok');
     expect(out.since).toBe(hoursAgo(10));
@@ -67,13 +69,13 @@ describe('SystemHealthService', () => {
 
   it('reports stale when the status file is older than 36 hours', async () => {
     await put('.status.json', status(hoursAgo(40), hoursAgo(41)));
-    await put('.alert-state', { state: 'ok', since: hoursAgo(50) });
+    await put('.alert-state', alertFile('ok', hoursAgo(50)));
     expect((await service.read(NOW)).state).toBe('stale');
   });
 
   it('clamps a future timestamp to an age of 0', async () => {
     await put('.status.json', status(hoursAgo(1), hoursAgo(-5)));
-    await put('.alert-state', { state: 'ok', since: hoursAgo(2) });
+    await put('.alert-state', alertFile('ok', hoursAgo(2)));
     expect((await service.read(NOW)).dump.ageHours).toBe(0);
   });
 
@@ -81,7 +83,7 @@ describe('SystemHealthService', () => {
     const s = status(hoursAgo(1), hoursAgo(2));
     s.offsite.lastError = 'failed' as never;
     await put('.status.json', s);
-    await put('.alert-state', { state: 'dump_failed', since: hoursAgo(2) });
+    await put('.alert-state', alertFile('dump_failed', hoursAgo(2)));
     const text = JSON.stringify(await service.read(NOW));
     expect(text).not.toContain('/backup');
     expect(text).not.toContain(dir);
