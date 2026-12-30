@@ -405,6 +405,8 @@
       "checklist.item.updated": "Elemento de la lista actualizado",
       "part.added": "Pieza añadida",
       "part.voided": "Pieza anulada",
+      "media.added": "Foto añadida",
+      "media.voided": "Foto anulada",
       "unknown": "Otra actividad"
     },
     "history": {

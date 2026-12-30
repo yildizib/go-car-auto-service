@@ -405,6 +405,8 @@
       "checklist.item.updated": "Kontrol maddesi güncellendi",
       "part.added": "Parça eklendi",
       "part.voided": "Parça iptal edildi",
+      "media.added": "Fotoğraf eklendi",
+      "media.voided": "Fotoğraf iptal edildi",
       "unknown": "Diğer işlem"
     },
     "history": {

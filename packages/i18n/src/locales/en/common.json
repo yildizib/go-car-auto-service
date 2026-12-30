@@ -405,6 +405,8 @@
       "checklist.item.updated": "Checklist item updated",
       "part.added": "Part added",
       "part.voided": "Part voided",
+      "media.added": "Photo added",
+      "media.voided": "Photo voided",
       "unknown": "Other activity"
     },
     "history": {
