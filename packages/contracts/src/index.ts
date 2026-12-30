@@ -12,3 +12,4 @@ export * from './schemas/history-views.js';
 export * from './schemas/visits.js';
 export * from './schemas/templates.js';
 export * from './schemas/operations.js';
+export * from './schemas/visit-media.js';
