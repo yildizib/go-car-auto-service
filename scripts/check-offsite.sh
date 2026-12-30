@@ -39,7 +39,13 @@ setup() {
   pub=$(grep 'public key:' "$tmp/identity.txt" | sed 's/.*: *//')
   dc run --rm --no-deps -T --entrypoint age-keygen db-backup 2>/dev/null > "$tmp/other-identity.txt"
   [ -n "$pub" ] || fail "could not generate an age key"
-  mkdir -p "$tmp/media/visits" "$tmp/empty" "$tmp/ro"
+  mkdir -p "$tmp/empty" "$tmp/ro"
+  plant_media
+}
+
+# plant_media: the two files every stage expects in the media tree (a space and a unicode name).
+plant_media() {
+  rm -rf "$tmp/media" && mkdir -p "$tmp/media/visits"
   printf 'photo-bytes-one' > "$tmp/media/visits/photo one.jpg"
   printf 'photo-bytes-two' > "$tmp/media/visits/fotoğraf-ü.jpg"
 }
@@ -169,6 +175,7 @@ inc_checks() {
   restore_day 2026-12-03 d3
   [ -d "$tmp/r-d3/media" ] && [ -z "$(find "$tmp/r-d3/media" -type f)" ] || fail "empty media tree did not restore as an empty tree"
   ok "incremental: empty media tree, odd names and tampering are handled"
+  plant_media # later stages expect the two planted files again
 }
 
 # legacy: a media-YYYY-MM-DD.tar.age copy made before the incremental format must still restore.
