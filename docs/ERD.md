@@ -301,9 +301,15 @@ erDiagram
     uuid template_revision_id FK
     text kind
     text title
+    text title_tr
+    text title_en
+    text title_es
     text note
-    uuid created_by FK
+    uuid created_by_membership_id FK
+    timestamptz created_at
     timestamptz voided_at
+    uuid voided_by_membership_id FK
+    bigint version
   }
   OPERATION_CHECKLIST_ITEM {
     uuid id PK
@@ -311,13 +317,14 @@ erDiagram
     uuid operation_id FK
     uuid template_item_id FK
     int sort_order
-    text label_tr_snapshot
-    text label_en_snapshot
-    text label_es_snapshot
+    text label_tr
+    text label_en
+    text label_es
     text status
     text not_applicable_reason
-    uuid updated_by FK
+    uuid updated_by_membership_id FK
     timestamptz updated_at
+    bigint version
   }
   OPERATION_PART {
     uuid id PK
@@ -326,8 +333,11 @@ erDiagram
     text part_name
     text part_code
     numeric quantity
-    uuid added_by FK
+    uuid added_by_membership_id FK
+    timestamptz created_at
     timestamptz voided_at
+    uuid voided_by_membership_id FK
+    bigint version
   }
   MEDIA_ASSET {
     uuid id PK
@@ -365,7 +375,7 @@ erDiagram
 
 Template rules (slice 3a): `CHECKLIST_TEMPLATE.code` is typed by the admin, never changes, and is unique per tenant through `normalized_code` (the folded form). `status` is `active` or `archived`. A revision with `published_at` null is a **draft**; a partial unique index allows one draft per template, and `(template_id, revision_no)` is unique. A draft may hold incomplete text; publishing requires all three titles, all item labels and at least one item. `suggest_at_km` is null or greater than zero. Once `published_at` is set the revision and its `TEMPLATE_ITEM` rows are frozen by database triggers (`template_revision_freeze`, `template_item_freeze`), so not even the application role can change them; only a draft and its items can be deleted, and services delete items before the revision. The three tables carry forced RLS and `audit_row_change()` triggers.
 
-`SERVICE_OPERATION.kind` is `maintenance` or `free`. Maintenance requires a published `TEMPLATE_REVISION`; free work requires a title and at least one note or image. Applying a revision copies its item labels into `OPERATION_CHECKLIST_ITEM`; later template edits cannot change a historical visit. Checklist states are `pending`, `done`, `not_applicable`; the last state requires a reason. Every item mutation updates its actor/time and adds timeline/audit events. Parts belong to operations, not individual checklist items. `OPERATION_PART.quantity > 0`; no stock or pricing relationships exist.
+`SERVICE_OPERATION.kind` is `maintenance` or `free`; a database trigger rejects every insert, update and delete on operations, checklist items and parts once the visit is not `open`. Maintenance requires a published `TEMPLATE_REVISION`; free work requires a title and at least one note or image. Applying a revision copies its item labels into `OPERATION_CHECKLIST_ITEM`; later template edits cannot change a historical visit. Checklist states are `pending`, `done`, `not_applicable`; the last state requires a reason. Every item mutation updates its actor/time and adds timeline/audit events. Parts belong to operations, not individual checklist items. `OPERATION_PART.quantity > 0`; no stock or pricing relationships exist.
 
 `MEDIA_ASSET` contains only metadata and a private storage key, never a public path. `VISIT_MEDIA` links it to intake or an operation; an operation link must point to the same visit. Uploaded files are validated, stored under opaque keys, and reconciled against DB metadata so failed writes do not leave permanent orphan files. `INTAKE_CAPTURE` stores manual/confirmed/corrected OCR outcomes; `ocr_candidate` and `asset_id` may be null for manual entry. The confirmed value is what updates the actual vehicle/visit field.
 
