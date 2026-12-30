@@ -14,12 +14,18 @@ export function VisitDetail({ visitId }: { visitId: string }) {
   const result = useGetVisit(visitId);
   const detail = result.data;
   const [tab, setTab] = useState<VisitTab>('work');
+  const [done, setDone] = useState<'closed' | 'canceled' | null>(null);
   return (
     <section className="grid gap-3" aria-label={t('frontDesk.visits.title')}>
       {result.isPending ? <p className="text-sm">{t('frontDesk.common.loading')}</p> : null}
       {detail ? (
         <>
           <VisitHeader visit={detail.visit} onHistory={() => setTab('timeline')} />
+          {done ? (
+            <p role="status" className="rounded-md bg-ok-bg text-ok-ink p-2 text-sm font-bold">
+              {t(`closure.${done}`)}
+            </p>
+          ) : null}
           <VisitTabs active={tab} onChange={setTab}>
             {tab === 'work' ? (
               <WorkSection visitId={visitId} visitStatus={detail.visit.status} />
@@ -28,7 +34,15 @@ export function VisitDetail({ visitId }: { visitId: string }) {
             {tab === 'timeline' ? (
               <Timeline entries={detail.timeline} label={t('frontDesk.visits.timeline')} />
             ) : null}
-            {tab === 'handover' ? <HandoverTab detail={detail} /> : null}
+            {tab === 'handover' ? (
+              <HandoverTab
+                detail={detail}
+                onClosed={(outcome) => {
+                  setDone(outcome);
+                  setTab('timeline');
+                }}
+              />
+            ) : null}
           </VisitTabs>
         </>
       ) : null}

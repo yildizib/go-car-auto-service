@@ -464,5 +464,31 @@
       "template_unavailable": "This template is no longer available.",
       "forbidden": "You are not allowed to do this."
     }
+  },
+  "closure": {
+    "modeClose": "Hand over and close",
+    "modeCancel": "Cancel",
+    "resultSummary": "Result summary *",
+    "pendingReason": "Reason for pending items *",
+    "pickupName": "Full name of the person collecting the vehicle *",
+    "submitClose": "Hand over and lock ✓",
+    "cancelReason": "Cancellation reason *",
+    "submitCancel": "Cancel visit",
+    "noPending": "No pending items ✓",
+    "pendingCount_one": "{{count}} pending item",
+    "pendingCount_other": "{{count}} pending items",
+    "summary": "{{operations}} operations · {{parts}} parts · ",
+    "noPermission": "Closing or canceling requires the Chief or Tenant Admin role.",
+    "locked": "This visit is locked because it is closed or belongs to another location.",
+    "closed": "Visit closed after handover.",
+    "canceled": "Visit canceled.",
+    "errors": {
+      "pending_reason_required": "Enter a reason for the pending items.",
+      "visit_not_open": "This visit is no longer open.",
+      "version_conflict": "The visit was updated by someone else. Reload the page and try again.",
+      "wrong_location": "This visit belongs to another location.",
+      "forbidden": "You are not allowed to do this.",
+      "generic": "The action could not be completed. Try again."
+    }
   }
 }

@@ -464,5 +464,31 @@
       "template_unavailable": "Esta plantilla ya no está disponible.",
       "forbidden": "No tienes permiso para hacer esto."
     }
+  },
+  "closure": {
+    "modeClose": "Entregar y cerrar",
+    "modeCancel": "Cancelar",
+    "resultSummary": "Resumen del resultado *",
+    "pendingReason": "Motivo de los elementos pendientes *",
+    "pickupName": "Nombre completo de quien recoge el vehículo *",
+    "submitClose": "Entregar y bloquear ✓",
+    "cancelReason": "Motivo de la cancelación *",
+    "submitCancel": "Cancelar la visita",
+    "noPending": "Sin elementos pendientes ✓",
+    "pendingCount_one": "{{count}} elemento pendiente",
+    "pendingCount_other": "{{count}} elementos pendientes",
+    "summary": "{{operations}} operaciones · {{parts}} piezas · ",
+    "noPermission": "Cerrar o cancelar requiere el rol de Jefe o Tenant Admin.",
+    "locked": "Esta visita está bloqueada porque está cerrada o pertenece a otra sede.",
+    "closed": "Visita cerrada tras la entrega.",
+    "canceled": "Visita cancelada.",
+    "errors": {
+      "pending_reason_required": "Escriba el motivo de los elementos pendientes.",
+      "visit_not_open": "Esta visita ya no está abierta.",
+      "version_conflict": "Otra persona actualizó la visita. Recargue la página e inténtelo de nuevo.",
+      "wrong_location": "Esta visita pertenece a otra sede.",
+      "forbidden": "No tiene permiso para esto.",
+      "generic": "No se pudo completar la acción. Inténtelo de nuevo."
+    }
   }
 }

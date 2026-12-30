@@ -32,7 +32,7 @@ screenshot pair before the final verdict.
 | Visit detail: header | Back button "← Ziyaret Listesi", `h1` "plate · visit id", line "customer · location · km", status badge and "Servis Geçmişi" button. | Link "Ziyaretlere dön", a generic "Ziyaret" title, a card with plate and customer; km without grouping and without "km". | Header structure, wording and the missing history button. | 6 (fixed) |
 | Visit detail: read-only | Warn callout "Salt okunur görünüm…" when closed, canceled or another location. | No callout. | Missing. | 6 (fixed) |
 | Visit detail: tabs | Tabs "İşlemler", "Parça & Foto", "Zaman Çizelgesi", "Teslim / İptal". | One long page: handovers, work, timeline stacked. | The page is not tabbed; the work card layout (progress bar, segmented status control) follows the prototype only partly. | 6 (fixed) |
-| Visit detail: handover / cancel | Pill switch "Teslim Ederek Kapat" / "İptal Et", closing form with summary, pending reason, pickup name, "Teslim Et ve Kilitle ✓"; cancel form "Ziyareti İptal Et". | Not present. | Whole tab missing (the API exists since Task 3). | 7 |
+| Visit detail: handover / cancel | Pill switch "Teslim Ederek Kapat" / "İptal Et", closing form with summary, pending reason, pickup name, "Teslim Et ve Kilitle ✓"; cancel form "Ziyareti İptal Et". | Not present. | Whole tab missing (the API exists since Task 3). | 7 (fixed) |
 | Team | h1 "Ekip, Roller & Lokasyonlar". | Heading matches; tabs for users, roles, locations and templates exist. | Layout only (shell); the prototype lists audit and trash as separate pages. | 8 for the layout; accepted: audit view and trash belong to slice 3e / later |
 
 ## Landmarks failing at audit time
