@@ -2,6 +2,9 @@ import type { CustomerView, OpenVisitRequest } from '@ge/api-client';
 import { Button, TextField } from '@ge/ui';
 import { useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSession } from '../../auth/use-session.js';
+import type { Held, Taken } from './scan/capture-state.js';
+import { ScanField } from './scan/scan-field.js';
 
 type Props = {
   customerId: string;
@@ -9,7 +12,7 @@ type Props = {
   appointmentId: string | undefined;
   customer: CustomerView | undefined;
   pending: boolean;
-  onSubmit: (body: OpenVisitRequest) => Promise<unknown>;
+  onSubmit: (body: OpenVisitRequest, taken: Taken) => Promise<unknown>;
 };
 
 type Invalid = 'name' | 'phone' | 'odometer' | null;
@@ -30,6 +33,9 @@ export function StepHandover({
   const [nationalId, setNationalId] = useState('');
   const [unavailable, setUnavailable] = useState(false);
   const [km, setKm] = useState('');
+  const [kmHeld, setKmHeld] = useState<Held | undefined>();
+  const { session } = useSession();
+  const canScan = session?.permissions.includes('visit.create') ?? false;
   const [reason, setReason] = useState('');
   const [invalid, setInvalid] = useState<Invalid>(null);
   const sent = useRef(false);
@@ -57,7 +63,10 @@ export function StepHandover({
         ...(nationalId.trim() ? { nationalId: nationalId.trim() } : {}),
       },
     };
-    void onSubmit(body).finally(() => {
+    const taken: Taken = unavailable
+      ? {}
+      : { odometer: { held: kmHeld, value: String(Math.round(kmNumber)) } };
+    void onSubmit(body, taken).finally(() => {
       sent.current = false;
     });
   };
@@ -116,12 +125,15 @@ export function StepHandover({
           error={odometerError}
         />
       ) : (
-        <TextField
+        <ScanField
           key="km"
+          field="odometer"
           label={t('frontDesk.intake.odometerKm')}
           inputMode="numeric"
           value={km}
-          onChange={(e) => setKm(e.target.value)}
+          onChange={setKm}
+          onHeld={setKmHeld}
+          canScan={canScan}
           error={odometerError}
         />
       )}

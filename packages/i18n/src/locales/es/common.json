@@ -425,6 +425,24 @@
       "quick": "Acciones rápidas",
       "newIntake": "Nueva recepción",
       "visits": "Abrir visitas"
+    },
+    "scan": {
+      "button": "Escanear con la cámara",
+      "scanning": "Leyendo…",
+      "candidate": "Leído: {{value}}",
+      "use": "Usar",
+      "edit": "Editar",
+      "uncertain": "Poco seguro",
+      "unavailable": "La lectura automática no está disponible, escríbalo.",
+      "nothing": "No se pudo leer nada, escríbalo.",
+      "failed": "No se pudo leer la foto, escríbalo.",
+      "photoKept": "La foto se añadirá a la visita.",
+      "attach": {
+        "saving": "Guardando fotos y resultados de lectura…",
+        "failed": "La visita se abrió, pero no se pudieron guardar las fotos o los registros de lectura.",
+        "retry": "Reintentar",
+        "skip": "Omitir e ir a la visita"
+      }
     }
   },
   "work": {

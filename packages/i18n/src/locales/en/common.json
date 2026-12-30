@@ -425,6 +425,24 @@
       "quick": "Quick actions",
       "newIntake": "New intake",
       "visits": "Open visits"
+    },
+    "scan": {
+      "button": "Scan with camera",
+      "scanning": "Reading…",
+      "candidate": "Read: {{value}}",
+      "use": "Use",
+      "edit": "Edit",
+      "uncertain": "Uncertain",
+      "unavailable": "Automatic reading is unavailable, type it in.",
+      "nothing": "Nothing could be read, type it in.",
+      "failed": "The photo could not be read, type it in.",
+      "photoKept": "The photo will be added to the visit.",
+      "attach": {
+        "saving": "Saving photos and scan results…",
+        "failed": "The visit was opened, but the photos or scan records could not be saved.",
+        "retry": "Try again",
+        "skip": "Skip and go to the visit"
+      }
     }
   },
   "work": {

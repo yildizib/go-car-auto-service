@@ -7,6 +7,10 @@ import { bodyOf, calls, json, LOC_A, renderApp, stubApi } from '../../testing/re
 
 const tr = resources.tr.common.frontDesk;
 
+vi.mock('./scan/downscale.js', () => ({
+  downscaleToJpeg: () => Promise.resolve(new Blob([new Uint8Array([1])], { type: 'image/jpeg' })),
+}));
+
 const CUSTOMER_ID = '77777777-7777-4777-8777-777777777777';
 const VEHICLE_ID = '99999999-9999-4999-8999-999999999999';
 const APPOINTMENT_ID = 'aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa';
@@ -18,6 +22,7 @@ const PERMISSIONS = [
   'vehicle.create',
   'visit.read',
   'visit.create',
+  'media.add',
 ];
 
 const customer = {
@@ -224,5 +229,91 @@ describe('intake wizard', () => {
     const posts = calls(mock, 'POST /api/v1/visits');
     expect(posts).toHaveLength(1);
     expect(bodyOf(posts[0])).toMatchObject({ dropoff: { nationalId: '12345678901' } });
+  });
+
+  describe('scanned photos', () => {
+    const LINK_ID = 'cccccccc-3333-4333-8333-cccccccccccc';
+    const scan = () => json(200, { available: true, candidate: '1200', confidence: 0.95 });
+    const photo = new File([new Uint8Array([9])], 'k.jpg', { type: 'image/jpeg' });
+
+    async function scanOdometer(u: ReturnType<typeof userEvent.setup>) {
+      await screen.findByDisplayValue('Ayşe Yılmaz');
+      await u.upload(await screen.findByTestId('scan-file-odometer'), photo);
+      await u.click(await screen.findByRole('button', { name: tr.scan.use }));
+      await u.click(screen.getByRole('button', { name: tr.intake.submit }));
+    }
+
+    it('after the visit is created it uploads the held photo, then posts the captures', async () => {
+      const mock = api({
+        'POST /api/v1/intake/scan': scan,
+        'POST /api/v1/visits': () => json(201, visitDetail),
+        [`POST /api/v1/visits/${VISIT_ID}/media`]: () => json(201, { id: LINK_ID }),
+        [`POST /api/v1/visits/${VISIT_ID}/intake-captures`]: () => json(201, { captures: [] }),
+      });
+      renderApp(FROM_APPOINTMENT);
+      await scanOdometer(userEvent.setup());
+      await waitFor(() =>
+        expect(calls(mock, `POST /api/v1/visits/${VISIT_ID}/intake-captures`)).toHaveLength(1),
+      );
+      expect(calls(mock, `POST /api/v1/visits/${VISIT_ID}/media`)).toHaveLength(1);
+      expect(bodyOf(calls(mock, `POST /api/v1/visits/${VISIT_ID}/intake-captures`)[0])).toEqual({
+        captures: [
+          {
+            field: 'odometer',
+            decision: 'confirmed',
+            ocrCandidate: '1200',
+            confirmedValue: '1200',
+            mediaLinkId: LINK_ID,
+          },
+        ],
+      });
+      expect(await screen.findByRole('heading', { name: /34 ABC 123/ })).toBeInTheDocument();
+    });
+
+    it('a failed upload offers retry and keeps the visit instead of opening another', async () => {
+      let uploads = 0;
+      const mock = api({
+        'POST /api/v1/intake/scan': scan,
+        'POST /api/v1/visits': () => json(201, visitDetail),
+        [`POST /api/v1/visits/${VISIT_ID}/media`]: () =>
+          ++uploads === 1 ? json(500, { code: 'internal' }) : json(201, { id: LINK_ID }),
+        [`POST /api/v1/visits/${VISIT_ID}/intake-captures`]: () => json(201, { captures: [] }),
+      });
+      renderApp(FROM_APPOINTMENT);
+      const u = userEvent.setup();
+      await scanOdometer(u);
+      expect(await screen.findByText(tr.scan.attach.failed)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: tr.intake.submit })).not.toBeInTheDocument();
+      await u.click(screen.getByRole('button', { name: tr.scan.attach.retry }));
+      await waitFor(() =>
+        expect(calls(mock, `POST /api/v1/visits/${VISIT_ID}/intake-captures`)).toHaveLength(1),
+      );
+      expect(calls(mock, 'POST /api/v1/visits')).toHaveLength(1);
+      expect(uploads).toBe(2);
+    });
+
+    it('without media.add the captures are posted with no media link', async () => {
+      const mock = stubApi({
+        'POST /api/v1/auth/refresh': refreshWith(PERMISSIONS.filter((p) => p !== 'media.add')),
+        [`GET /api/v1/customers/${CUSTOMER_ID}`]: () => json(200, customer),
+        [`GET /api/v1/vehicles/${VEHICLE_ID}`]: () => json(200, vehicle),
+        [`GET /api/v1/visits/${VISIT_ID}`]: () => json(200, visitDetail),
+        [`GET /api/v1/visits/${VISIT_ID}/operations`]: () => json(200, { operations: [] }),
+        'POST /api/v1/intake/scan': scan,
+        'POST /api/v1/visits': () => json(201, visitDetail),
+        [`POST /api/v1/visits/${VISIT_ID}/intake-captures`]: () => json(201, { captures: [] }),
+      });
+      renderApp(FROM_APPOINTMENT);
+      await scanOdometer(userEvent.setup());
+      await waitFor(() =>
+        expect(calls(mock, `POST /api/v1/visits/${VISIT_ID}/intake-captures`)).toHaveLength(1),
+      );
+      expect(calls(mock, `POST /api/v1/visits/${VISIT_ID}/media`)).toHaveLength(0);
+      expect(
+        bodyOf(calls(mock, `POST /api/v1/visits/${VISIT_ID}/intake-captures`)[0]),
+      ).toMatchObject({
+        captures: [{ field: 'odometer', mediaLinkId: null }],
+      });
+    });
   });
 });

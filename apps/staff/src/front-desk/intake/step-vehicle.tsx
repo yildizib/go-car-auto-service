@@ -5,8 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { useSession } from '../../auth/use-session.js';
 import { VehicleForm } from '../customers/vehicle-form.js';
 import { useFrontDeskErrorMessage } from '../use-front-desk-error.js';
+import type { Taken } from './scan/capture-state.js';
 
-type Props = { customerId: string; onPick: (vehicleId: string) => void };
+type Props = { customerId: string; onPick: (vehicleId: string, taken: Taken) => void };
 
 /** Step 2: find the vehicle by plate or register a new one for the chosen customer. */
 export function StepVehicle({ customerId, onPick }: Props) {
@@ -14,6 +15,7 @@ export function StepVehicle({ customerId, onPick }: Props) {
   const errorMessage = useFrontDeskErrorMessage();
   const { session } = useSession();
   const canCreate = session?.permissions.some((p) => p === 'vehicle.create') ?? false;
+  const canScan = session?.permissions.includes('visit.create') ?? false;
   const [q, setQ] = useState('');
   const deferred = useDeferredValue(q.trim());
   const hits = useSearchVehicles(deferred ? { q: deferred } : {});
@@ -41,7 +43,7 @@ export function StepVehicle({ customerId, onPick }: Props) {
               </span>
             </span>
             {v.status === 'active' ? (
-              <Button size="sm" onClick={() => onPick(v.id)}>
+              <Button size="sm" onClick={() => onPick(v.id, {})}>
                 {t('frontDesk.intake.select')}
               </Button>
             ) : (
@@ -66,8 +68,11 @@ export function StepVehicle({ customerId, onPick }: Props) {
         <VehicleForm
           customerId={customerId}
           pending={create.isPending}
+          canScan={canScan}
           onCancel={() => setAdding(false)}
-          onSubmit={(body) => create.mutate({ data: body }, { onSuccess: (res) => onPick(res.id) })}
+          onSubmit={(body, taken) =>
+            create.mutate({ data: body }, { onSuccess: (res) => onPick(res.id, taken) })
+          }
         />
       ) : null}
     </div>
