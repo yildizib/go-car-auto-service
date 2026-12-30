@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useSession } from '../auth/use-session.js';
 import { LocationSwitcher } from './location-switcher.js';
 
-const ADMIN_PERMISSIONS = ['user.manage', 'role.manage', 'location.manage'];
+const ADMIN_PERMISSIONS = ['user.manage', 'role.manage', 'location.manage', 'template.manage'];
 
 type NavItem = {
   to: '/appointments' | '/customers' | '/visits' | '/team';
