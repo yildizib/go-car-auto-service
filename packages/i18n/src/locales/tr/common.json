@@ -408,6 +408,8 @@
       "part.voided": "Parça iptal edildi",
       "media.added": "Fotoğraf eklendi",
       "media.voided": "Fotoğraf iptal edildi",
+      "visit.amended": "Ziyaret düzeltildi",
+      "vehicle.amended": "Araç düzeltildi",
       "unknown": "Diğer işlem"
     },
     "history": {
@@ -534,6 +536,38 @@
       "wrong_location": "Bu ziyaret başka bir lokasyona ait.",
       "generic": "Fotoğraf işlemi tamamlanamadı. Tekrar deneyin.",
       "thumbFailed": "Önizleme yüklenemedi."
+    }
+  },
+  "amendments": {
+    "openVisit": "Ziyareti düzelt",
+    "openVehicle": "Aracı düzelt",
+    "close": "Vazgeç",
+    "titleVisit": "Kapanmış ziyareti düzelt",
+    "titleVehicle": "Teslim edilmiş aracı düzelt",
+    "reason": "Düzeltme gerekçesi",
+    "changes": "Değişiklikler",
+    "submit": "Düzeltmeyi kaydet",
+    "saved": "Düzeltme kaydedildi.",
+    "none": "—",
+    "fields": {
+      "plate": "Plaka",
+      "vin": "Şasi no (VIN)",
+      "make": "Marka",
+      "model": "Model",
+      "year": "Yıl",
+      "odometerKm": "Kilometre",
+      "odometerUnavailableReason": "Kilometre okunamama nedeni",
+      "resultSummary": "Teslim özeti"
+    },
+    "errors": {
+      "version_conflict": "Kayıt başka biri tarafından güncellendi. Sayfayı yenileyip tekrar deneyin.",
+      "vin_taken": "Bu şasi numarası başka bir araçta kayıtlı.",
+      "wrong_location": "Bu ziyaret başka bir lokasyona ait.",
+      "no_change": "Değişen bir alan yok.",
+      "visit_not_closed": "Yalnızca kapanmış ziyaret düzeltilebilir.",
+      "vehicle_not_delivered": "Araç henüz teslim edilmediği için düzeltilemez.",
+      "forbidden": "Bu işlem için yetkiniz yok.",
+      "generic": "Düzeltme kaydedilemedi. Tekrar deneyin."
     }
   }
 }

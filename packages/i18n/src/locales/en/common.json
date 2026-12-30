@@ -408,6 +408,8 @@
       "part.voided": "Part voided",
       "media.added": "Photo added",
       "media.voided": "Photo voided",
+      "visit.amended": "Visit amended",
+      "vehicle.amended": "Vehicle amended",
       "unknown": "Other activity"
     },
     "history": {
@@ -534,6 +536,38 @@
       "wrong_location": "This visit belongs to another location.",
       "generic": "The photo action could not be completed. Try again.",
       "thumbFailed": "The preview could not be loaded."
+    }
+  },
+  "amendments": {
+    "openVisit": "Amend visit",
+    "openVehicle": "Amend vehicle",
+    "close": "Cancel",
+    "titleVisit": "Amend closed visit",
+    "titleVehicle": "Amend delivered vehicle",
+    "reason": "Reason for the amendment",
+    "changes": "Changes",
+    "submit": "Save amendment",
+    "saved": "Amendment saved.",
+    "none": "—",
+    "fields": {
+      "plate": "Plate",
+      "vin": "VIN",
+      "make": "Make",
+      "model": "Model",
+      "year": "Year",
+      "odometerKm": "Odometer",
+      "odometerUnavailableReason": "Why the odometer is unavailable",
+      "resultSummary": "Result summary"
+    },
+    "errors": {
+      "version_conflict": "The record was updated by someone else. Reload the page and try again.",
+      "vin_taken": "This VIN is already registered to another vehicle.",
+      "wrong_location": "This visit belongs to another location.",
+      "no_change": "No field has changed.",
+      "visit_not_closed": "Only a closed visit can be amended.",
+      "vehicle_not_delivered": "The vehicle has not been delivered yet, so it cannot be amended.",
+      "forbidden": "You are not allowed to do this.",
+      "generic": "The amendment could not be saved. Try again."
     }
   }
 }

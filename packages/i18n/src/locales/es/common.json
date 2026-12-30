@@ -408,6 +408,8 @@
       "part.voided": "Pieza anulada",
       "media.added": "Foto añadida",
       "media.voided": "Foto anulada",
+      "visit.amended": "Visita corregida",
+      "vehicle.amended": "Vehículo corregido",
       "unknown": "Otra actividad"
     },
     "history": {
@@ -534,6 +536,38 @@
       "wrong_location": "Esta visita pertenece a otra sede.",
       "generic": "No se pudo completar la acción. Inténtalo de nuevo.",
       "thumbFailed": "No se pudo cargar la vista previa."
+    }
+  },
+  "amendments": {
+    "openVisit": "Corregir visita",
+    "openVehicle": "Corregir vehículo",
+    "close": "Cancelar",
+    "titleVisit": "Corregir visita cerrada",
+    "titleVehicle": "Corregir vehículo entregado",
+    "reason": "Motivo de la corrección",
+    "changes": "Cambios",
+    "submit": "Guardar corrección",
+    "saved": "Corrección guardada.",
+    "none": "—",
+    "fields": {
+      "plate": "Matrícula",
+      "vin": "VIN",
+      "make": "Marca",
+      "model": "Modelo",
+      "year": "Año",
+      "odometerKm": "Kilometraje",
+      "odometerUnavailableReason": "Motivo por el que no hay kilometraje",
+      "resultSummary": "Resumen del resultado"
+    },
+    "errors": {
+      "version_conflict": "Otra persona actualizó el registro. Recarga la página e inténtalo de nuevo.",
+      "vin_taken": "Este VIN ya está registrado en otro vehículo.",
+      "wrong_location": "Esta visita pertenece a otra sede.",
+      "no_change": "Ningún campo ha cambiado.",
+      "visit_not_closed": "Solo se puede corregir una visita cerrada.",
+      "vehicle_not_delivered": "El vehículo aún no se ha entregado, así que no se puede corregir.",
+      "forbidden": "No tienes permiso para hacer esto.",
+      "generic": "No se pudo guardar la corrección. Inténtalo de nuevo."
     }
   }
 }
