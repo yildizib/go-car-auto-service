@@ -1,4 +1,5 @@
 import {
+  getGetVisitQueryKey,
   getListVisitMediaQueryKey,
   useListOperations,
   useListVisitMedia,
@@ -48,8 +49,12 @@ export function PhotosCard({
     const op = byId.get(operationId);
     return t('photos.targetOperation', { title: op ? label(op) : '' });
   };
+  // The visit detail carries the timeline, which gains a media event on every change.
   const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: getListVisitMediaQueryKey(visitId) });
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: getListVisitMediaQueryKey(visitId) }),
+      queryClient.invalidateQueries({ queryKey: getGetVisitQueryKey(visitId) }),
+    ]);
 
   return (
     <section

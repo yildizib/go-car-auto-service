@@ -7,6 +7,12 @@ import { totpNow } from '../support/totp.js';
 const tr = resources.tr.common;
 const work = tr.work;
 const closure = tr.closure;
+const photos = tr.photos;
+// A valid 1x1 PNG.
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==',
+  'base64',
+);
 const suffix = Date.now().toString(36);
 const adminLogin = `ops-admin-${suffix}`;
 const newPassword = 'Changed-Pass-2026!';
@@ -167,6 +173,33 @@ test('a tenant admin works a visit: maintenance, free work, parts and voids', as
   // The actor is shown on the operations.
   await expect(page.getByText(/OPS Yönetici/u).first()).toBeVisible();
 
+  // Photos: one on the intake, one on the free operation, then void one with a reason.
+  await page.getByRole('tab', { name: tr.frontDesk.visits.tabs.parts }).click();
+  const photoCard = page.getByRole('region', { name: photos.title });
+  await photoCard.getByLabel(photos.file, { exact: true }).setInputFiles({
+    name: 'intake.png',
+    mimeType: 'image/png',
+    buffer: PNG,
+  });
+  await photoCard.getByRole('button', { name: photos.add }).click();
+  await expect(photoCard.getByRole('status')).toHaveText(photos.added);
+  await photoCard.getByLabel(photos.attachTo).selectOption({ label: 'İşlem: Far ayarı' });
+  await photoCard.getByLabel(photos.file, { exact: true }).setInputFiles({
+    name: 'light.png',
+    mimeType: 'image/png',
+    buffer: PNG,
+  });
+  await photoCard.getByRole('button', { name: photos.add }).click();
+  await expect(photoCard.getByRole('article')).toHaveCount(2);
+  await expect(photoCard.getByText(photos.targetIntake, { exact: true })).toBeVisible();
+  await expect(photoCard.getByText('İşlem: Far ayarı', { exact: true }).first()).toBeVisible();
+  await expect(photoCard.getByRole('img').first()).toBeVisible();
+  const intakePhoto = photoCard.getByRole('article').filter({ hasText: photos.targetIntake });
+  await intakePhoto.getByRole('button', { name: photos.void, exact: true }).click();
+  await intakePhoto.getByLabel(photos.voidReason).fill('Yanlış araç');
+  await intakePhoto.getByRole('button', { name: photos.voidConfirm }).click();
+  await expect(photoCard.getByRole('article')).toHaveCount(1);
+
   // The timeline names the work in the visit's language, not a generic fallback.
   await page.getByRole('tab', { name: tr.frontDesk.visits.tabs.timeline }).click();
   for (const code of [
@@ -174,6 +207,8 @@ test('a tenant admin works a visit: maintenance, free work, parts and voids', as
     'checklist.item.updated',
     'part.added',
     'part.voided',
+    'media.added',
+    'media.voided',
   ] as const) {
     await expect(page.getByText(tr.frontDesk.events[code]).first()).toBeVisible();
   }
@@ -217,6 +252,8 @@ test('a tenant admin works a visit: maintenance, free work, parts and voids', as
   );
   await expect(page.getByText(tr.frontDesk.events['visit.closed'], { exact: true })).toBeVisible();
   await expect(page.getByRole('note')).toContainText('Salt okunur');
+  await page.getByRole('tab', { name: tr.frontDesk.visits.tabs.parts }).click();
+  await expect(page.getByText(photos.locked)).toBeVisible();
 
   await page.goto(`/visits/${visitId}`);
   await page.getByRole('tab', { name: tr.frontDesk.visits.tabs.handover }).click();

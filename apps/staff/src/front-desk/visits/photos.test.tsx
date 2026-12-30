@@ -178,6 +178,17 @@ describe('photos card', () => {
     expect(await screen.findByText(tr.targetIntake)).toBeInTheDocument();
   });
 
+  it('refreshes the visit detail after an upload so the timeline shows the media event', async () => {
+    const mock = api();
+    const u = await openTab();
+    const before = calls(mock, `GET /api/v1/visits/${VISIT_ID}`).length;
+    await u.upload(await screen.findByLabelText(tr.file), png());
+    await u.click(screen.getByRole('button', { name: tr.add }));
+    await waitFor(() =>
+      expect(calls(mock, `GET /api/v1/visits/${VISIT_ID}`).length).toBeGreaterThan(before),
+    );
+  });
+
   it.each([
     [413, 'file_too_large'],
     [415, 'unsupported_media_type'],
