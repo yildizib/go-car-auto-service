@@ -2011,6 +2011,87 @@
         ]
       }
     },
+    "/api/v1/visits/{id}/intake-captures": {
+      "post": {
+        "operationId": "createIntakeCaptures",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCapturesRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapturesResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "wrong_location",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "visit_not_open or capture_exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "capture_mismatch or asset_invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Record what was confirmed for plate, VIN and odometer next to the OCR proposal",
+        "tags": [
+          "visits"
+        ]
+      }
+    },
     "/api/v1/templates": {
       "get": {
         "operationId": "listTemplates",
@@ -3119,6 +3200,78 @@
         "summary": "The stored image bytes",
         "tags": [
           "media"
+        ]
+      }
+    },
+    "/api/v1/intake/scan": {
+      "post": {
+        "operationId": "scanIntakeImage",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "field_invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "file_too_large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "unsupported_media_type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "file_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Read a plate, VIN or odometer from a photo (multipart: file, field); nothing is stored",
+        "tags": [
+          "intake"
         ]
       }
     },
@@ -5378,6 +5531,127 @@
           "reason"
         ]
       },
+      "CaptureItem": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "$ref": "#/components/schemas/IntakeField"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/CaptureDecision"
+          },
+          "ocrCandidate": {
+            "type": "string",
+            "maxLength": 64,
+            "nullable": true
+          },
+          "confirmedValue": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "mediaLinkId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "nullable": true
+          }
+        },
+        "required": [
+          "field",
+          "decision",
+          "ocrCandidate",
+          "confirmedValue",
+          "mediaLinkId"
+        ]
+      },
+      "IntakeField": {
+        "type": "string",
+        "enum": [
+          "plate",
+          "vin",
+          "odometer"
+        ]
+      },
+      "CaptureDecision": {
+        "type": "string",
+        "enum": [
+          "manual",
+          "confirmed",
+          "corrected"
+        ]
+      },
+      "CreateCapturesRequest": {
+        "type": "object",
+        "properties": {
+          "captures": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3,
+            "items": {
+              "$ref": "#/components/schemas/CaptureItem"
+            }
+          }
+        },
+        "required": [
+          "captures"
+        ]
+      },
+      "CaptureView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "field": {
+            "$ref": "#/components/schemas/IntakeField"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/CaptureDecision"
+          },
+          "ocrCandidate": {
+            "type": "string",
+            "nullable": true
+          },
+          "confirmedValue": {
+            "type": "string"
+          },
+          "mediaLinkId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "nullable": true
+          },
+          "confirmedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "field",
+          "decision",
+          "ocrCandidate",
+          "confirmedValue",
+          "mediaLinkId",
+          "confirmedAt"
+        ]
+      },
+      "CapturesResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaptureView"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
       "LatestPublished": {
         "type": "object",
         "properties": {
@@ -6311,6 +6585,29 @@
         },
         "required": [
           "reason"
+        ]
+      },
+      "ScanResponse": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "candidate": {
+            "type": "string",
+            "nullable": true
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "nullable": true
+          }
+        },
+        "required": [
+          "available",
+          "candidate",
+          "confidence"
         ]
       },
       "PlatformLoginRequest": {
