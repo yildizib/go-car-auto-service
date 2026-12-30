@@ -220,6 +220,39 @@
         "login_taken": "Bu yönetici kullanıcı adı zaten kullanılıyor.",
         "generic": "Tenant oluşturulamadı. Tekrar deneyin."
       }
+    },
+    "support": {
+      "nav": "Destek",
+      "title": "Destek oturumları",
+      "empty": "Henüz destek oturumu yok.",
+      "start": {
+        "tenant": "Tenant",
+        "reason": "Gerekçe",
+        "duration": "Süre (dakika)",
+        "submit": "Oturumu başlat"
+      },
+      "banner": {
+        "endsIn": "Destek oturumu bitmesine {{time}} var",
+        "end": "Oturumu bitir"
+      },
+      "state": {
+        "active": "Etkin",
+        "ended": "Bitti",
+        "expired": "Süresi doldu"
+      },
+      "ended": "Bu oturum sona erdi.",
+      "expired": "Bu oturumun süresi doldu.",
+      "tabs": {
+        "overview": "Genel bakış",
+        "locations": "Lokasyonlar",
+        "users": "Kullanıcılar",
+        "visits": "Ziyaretler",
+        "audit": "Denetim"
+      },
+      "error": {
+        "inactive": "Destek oturumu artık etkin değil.",
+        "tooMany": "Çok fazla etkin oturum var. Önce birini bitirin."
+      }
     }
   },
   "frontDesk": {

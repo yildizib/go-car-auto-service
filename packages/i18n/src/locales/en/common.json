@@ -220,6 +220,39 @@
         "login_taken": "This admin login name is already taken.",
         "generic": "The tenant could not be provisioned. Try again."
       }
+    },
+    "support": {
+      "nav": "Support",
+      "title": "Support sessions",
+      "empty": "No support sessions yet.",
+      "start": {
+        "tenant": "Tenant",
+        "reason": "Reason",
+        "duration": "Duration (minutes)",
+        "submit": "Start session"
+      },
+      "banner": {
+        "endsIn": "Support session ends in {{time}}",
+        "end": "End session"
+      },
+      "state": {
+        "active": "Active",
+        "ended": "Ended",
+        "expired": "Expired"
+      },
+      "ended": "This session has ended.",
+      "expired": "This session has expired.",
+      "tabs": {
+        "overview": "Overview",
+        "locations": "Locations",
+        "users": "Users",
+        "visits": "Visits",
+        "audit": "Audit"
+      },
+      "error": {
+        "inactive": "The support session is no longer active.",
+        "tooMany": "Too many active sessions. End one first."
+      }
     }
   },
   "frontDesk": {
