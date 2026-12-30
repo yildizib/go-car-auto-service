@@ -85,9 +85,11 @@ export class PlatformAuthController {
   @Post('refresh')
   @Public()
   @HttpCode(200)
+  @RouteConfig({ rateLimit: { max: authRateLimitMax(), timeWindow: '1 minute' } })
   @ApiOperation({ operationId: 'platformRefresh', summary: 'Rotate the platform refresh cookie' })
   @ApiResponse({ status: 200, type: PlatformSessionDto })
   @ApiResponse({ status: 401, type: PlatformErrorDto })
+  @ApiResponse({ status: 429, type: PlatformErrorDto, description: 'Too many attempts' })
   async refresh(
     @Req() req: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,

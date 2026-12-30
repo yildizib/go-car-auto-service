@@ -68,9 +68,11 @@ export class StaffAuthController {
   @Post('refresh')
   @Public()
   @HttpCode(200)
+  @RouteConfig({ rateLimit: { max: authRateLimitMax(), timeWindow: '1 minute' } })
   @ApiOperation({ operationId: 'refreshSession', summary: 'Rotate the refresh cookie' })
   @ApiResponse({ status: 200, type: AuthResponseDto })
   @ApiResponse({ status: 401, type: ErrorDto })
+  @ApiResponse({ status: 429, type: ErrorDto, description: 'Too many attempts' })
   async refresh(
     @Req() req: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,

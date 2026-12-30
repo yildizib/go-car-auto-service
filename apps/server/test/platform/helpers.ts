@@ -12,7 +12,7 @@ export async function platformSignIn(
   t: TestApp,
   loginName: string,
   ip: string,
-): Promise<{ userId: string; token: string }> {
+): Promise<{ userId: string; token: string; refreshCookie: string }> {
   const userId = randomUUID();
   const secret = Buffer.from('0123456789abcdef0123');
   await t.seed.query('insert into app_user (id, login_name, password_hash) values ($1, $2, $3)', [
@@ -39,5 +39,13 @@ export async function platformSignIn(
     },
     remoteAddress: ip,
   });
-  return { userId, token: second.json<{ accessToken: string }>().accessToken };
+  const setCookie = second.headers['set-cookie'];
+  const line = (Array.isArray(setCookie) ? setCookie : [String(setCookie)]).find((c) =>
+    c.startsWith('ge_prt='),
+  );
+  return {
+    userId,
+    token: second.json<{ accessToken: string }>().accessToken,
+    refreshCookie: line?.split(';')[0]?.slice('ge_prt='.length) ?? '',
+  };
 }
