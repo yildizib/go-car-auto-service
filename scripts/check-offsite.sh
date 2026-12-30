@@ -13,6 +13,7 @@ tmp=$(mktemp -d)
 cleanup() {
   dcs stop offsite-sshd >/dev/null 2>&1 || true
   dcs rm -f offsite-sshd >/dev/null 2>&1 || true
+  dc run --rm --no-deps -T --entrypoint sh -v "$tmp:/x" db-backup -c 'rm -rf /x/* /x/.[!.]*' >/dev/null 2>&1 || true
   rm -rf "$tmp" 2>/dev/null || true
 }
 trap cleanup EXIT
@@ -112,6 +113,10 @@ same_tree() { # same_tree <expected dir> <name> <label>
 
 inc_checks() {
   d_sh 'find . -mindepth 1 -delete'
+  # The job runs as root and leaves root-owned files (such as .offsite-index) in the dump directory.
+  if [ -d "$tmp/dumps" ]; then
+    dc run --rm --no-deps -T --entrypoint sh -v "$tmp/dumps:/x" db-backup -c 'rm -rf /x/* /x/.[!.]*' >/dev/null 2>&1 || true
+  fi
   rm -rf "$tmp/dumps" "$tmp/media"
   mkdir -p "$tmp/dumps" "$tmp/media/dir"
   echo dump-one | gzip > "$tmp/dumps/2026-12-01.sql.gz"
