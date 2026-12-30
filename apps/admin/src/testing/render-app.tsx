@@ -15,13 +15,13 @@ export const session = (accessToken = 'access-1') => ({ accessToken, admin: ADMI
 
 type Handler = (body: unknown) => Response;
 
-/** Stubs `fetch` by `METHOD /path`; health answers ok, anything else is a 404. */
+/** Stubs `fetch` by `METHOD /path` (a query string falls back to the bare path); health answers ok, anything else is a 404. */
 export function stubApi(handlers: Record<string, Handler>) {
   const mock = vi.fn<typeof fetch>((input, init) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     const key = `${init?.method ?? 'GET'} ${url}`;
     const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
-    const handler = handlers[key];
+    const handler = handlers[key] ?? handlers[key.split('?')[0] ?? key];
     if (handler) return Promise.resolve(handler(body));
     if (key === 'GET /api/v1/health')
       return Promise.resolve(json(200, { status: 'ok', db: 'up', version: '0' }));
