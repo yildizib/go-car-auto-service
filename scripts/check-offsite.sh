@@ -210,7 +210,14 @@ stage_path() {
   ok "retention: expired encrypted files were pruned"
 
   JOB=path_job
-  snap() { echo "$tmp/dest"; }
+  # The job runs as root, so on a Linux host the destination is not readable by this user: copy it
+  # through a container and open the permissions on the copy.
+  snap() {
+    d=$(mktemp -d "$tmp/path-snap.XXXXXX")
+    dc run --rm --no-deps -T --entrypoint sh -v "$tmp/dest:/d:ro" -v "$d:/o" db-backup \
+      -c 'cp -a /d/. /o/ && chmod -R a+rwX /o' >/dev/null 2>&1 || fail "could not copy the destination"
+    echo "$d"
+  }
   legacy_check
   inc_checks
 
