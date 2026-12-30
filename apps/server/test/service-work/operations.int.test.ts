@@ -263,7 +263,14 @@ describe('service work: operations', () => {
     const opId = await t.seed.operation(a.tenantId, visitId, a.technician.membershipId);
     const itemId = await t.seed.checklistItem(a.tenantId, opId, a.technician.membershipId);
     const partId = await t.seed.part(a.tenantId, opId, a.technician.membershipId);
-    await t.seed.query('update service_visit set status = $2 where id = $1', [visitId, status]);
+    await t.seed.query(
+      `update service_visit set status = $2::visit_status,
+         closed_at = case when $2 = 'closed' then now() end,
+         result_summary = case when $2 = 'closed' then 'done' end,
+         cancellation_reason = case when $2 = 'canceled' then 'no show' end
+       where id = $1`,
+      [visitId, status],
+    );
     const base = `/visits/${visitId}/operations`;
     const calls = [
       api.call('POST', base, tech, { kind: 'free', title: 'T', note: 'N' }),
