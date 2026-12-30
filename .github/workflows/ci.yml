@@ -29,6 +29,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
       - run: node scripts/check-license.mjs
+      - run: node --test scripts/check-audit.test.mjs
+      - run: pnpm audit:prod
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
