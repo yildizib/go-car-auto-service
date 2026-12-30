@@ -381,6 +381,8 @@
       "appointment.converted": "Appointment became a visit",
       "visit.opened": "Visit opened",
       "visit.handover.dropoff": "Vehicle received",
+      "visit.closed": "Visit closed after handover",
+      "visit.canceled": "Visit canceled",
       "operation.created": "Operation added",
       "operation.voided": "Operation voided",
       "checklist.item.updated": "Checklist item updated",

@@ -8,6 +8,8 @@ export const EVENT_CODES = [
   'appointment.converted',
   'visit.opened',
   'visit.handover.dropoff',
+  'visit.closed',
+  'visit.canceled',
   'operation.created',
   'operation.voided',
   'checklist.item.updated',

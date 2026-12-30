@@ -381,6 +381,8 @@
       "appointment.converted": "Randevu ziyarete dönüştü",
       "visit.opened": "Ziyaret açıldı",
       "visit.handover.dropoff": "Araç teslim alındı",
+      "visit.closed": "Ziyaret teslim edilerek kapatıldı",
+      "visit.canceled": "Ziyaret iptal edildi",
       "operation.created": "İş eklendi",
       "operation.voided": "İş iptal edildi",
       "checklist.item.updated": "Kontrol maddesi güncellendi",

@@ -381,6 +381,8 @@
       "appointment.converted": "La cita pasó a visita",
       "visit.opened": "Visita abierta",
       "visit.handover.dropoff": "Vehículo recibido",
+      "visit.closed": "Visita cerrada tras la entrega",
+      "visit.canceled": "Visita cancelada",
       "operation.created": "Operación añadida",
       "operation.voided": "Operación anulada",
       "checklist.item.updated": "Elemento de la lista actualizado",
