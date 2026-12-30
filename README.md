@@ -76,7 +76,7 @@ GRANT USAGE ON SCHEMA public TO ge_platform;
 
 ### Backups
 
-The `db-backup` service dumps the database once a day (`BACKUP_SCHEDULE`, UTC) to `<BACKUP_PATH>/YYYY-MM-DD.sql.gz`, for example `2026-12-29.sql.gz`, and deletes dumps older than `BACKUP_RETENTION_DAYS`. Run one now with `docker compose exec db-backup ge-backup`; verify with `./scripts/check-backup.sh`. Restore steps: [technical design §7a](docs/superpowers/specs/2026-12-29-pwa-platform-design.md).
+The `db-backup` service dumps the database once a day (`BACKUP_SCHEDULE`, UTC) to `<BACKUP_PATH>/YYYY-MM-DD.sql.gz`, for example `2026-12-29.sql.gz`, and deletes dumps older than `BACKUP_RETENTION_DAYS`. Run one now with `docker compose exec db-backup ge-backup`; verify with `./scripts/check-backup.sh`. Encrypted off-site copies (`OFFSITE_TARGET`, see `.env.example`) and every restore step are in the [pilot runbook](docs/RUNBOOK.md); verify with `./scripts/check-offsite.sh`.
 
 ## Documentation
 
@@ -84,6 +84,7 @@ The `db-backup` service dumps the database once a day (`BACKUP_SCHEDULE`, UTC) t
 - [Screen flows](docs/FLOWS.md)
 - [Database design](docs/ERD.md)
 - [Development and release workflow](docs/WORKFLOW.md)
+- [Pilot runbook](docs/RUNBOOK.md)
 - [Technical design](docs/superpowers/specs/2026-12-29-pwa-platform-design.md)
 
 ## License
