@@ -228,6 +228,7 @@
       "customers": "Müşteri & Araç",
       "visits": "Ziyaretler",
       "label": "Menü",
+      "bottomLabel": "Alt menü",
       "groupOperations": "Operasyon",
       "groupManagement": "Yönetim"
     },

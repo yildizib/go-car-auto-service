@@ -228,6 +228,7 @@
       "customers": "Clientes y vehículos",
       "visits": "Visitas",
       "label": "Menú",
+      "bottomLabel": "Menú inferior",
       "groupOperations": "Operaciones",
       "groupManagement": "Gestión"
     },

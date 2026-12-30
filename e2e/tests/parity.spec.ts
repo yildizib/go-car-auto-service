@@ -42,4 +42,19 @@ test('staff screens match the prototype layout and landmarks', async ({ page }) 
         .toBeVisible({ timeout: 2000 });
     }
   }
+
+  // Responsive shell: at phone width the sidebar gives way to the bottom navigation, and back.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/visits');
+  const bottom = page.getByRole('navigation', { name: 'Alt menü', exact: true });
+  await expect(bottom).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Menü', exact: true })).toHaveCount(0);
+  await expect(bottom.getByRole('link', { name: 'Ziyaretler' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await page.screenshot({ path: 'visual-output/parity/visits-phone-app.png', fullPage: true });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.getByRole('navigation', { name: 'Menü', exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Alt menü', exact: true })).toHaveCount(0);
 });
