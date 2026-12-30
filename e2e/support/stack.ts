@@ -18,6 +18,7 @@ export function createPlatformAdmin(): PlatformAdmin {
       'compose',
       'run',
       '--rm',
+      '--no-deps', // the stack is up; re-creating `migrate` races with parallel workers
       '-T',
       'api',
       'node',
