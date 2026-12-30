@@ -28,6 +28,20 @@ describe('loadEnv', () => {
     }
   });
 
+  it('enables OCR by default and only the string "false" disables it', () => {
+    expect(loadEnv(GOOD).OCR_ENABLED).toBe(true);
+    expect(loadEnv({ ...GOOD, OCR_ENABLED: 'false' }).OCR_ENABLED).toBe(false);
+    expect(loadEnv({ ...GOOD, OCR_ENABLED: '0' }).OCR_ENABLED).toBe(true);
+    expect(loadEnv(GOOD).OCR_TIMEOUT_MS).toBe(8000);
+  });
+
+  it('requires OCR_TIMEOUT_MS to be a positive integer', () => {
+    expect(loadEnv({ ...GOOD, OCR_TIMEOUT_MS: '2500' }).OCR_TIMEOUT_MS).toBe(2500);
+    for (const bad of ['0', '-1', 'abc', '1.5']) {
+      expect(() => loadEnv({ ...GOOD, OCR_TIMEOUT_MS: bad })).toThrow(/OCR_TIMEOUT_MS/);
+    }
+  });
+
   it('names every missing key', () => {
     expect(() => loadEnv({})).toThrow(
       /DATABASE_URL.*JWT_SECRET.*PLATFORM_JWT_SECRET.*TOTP_ENCRYPTION_KEY/,

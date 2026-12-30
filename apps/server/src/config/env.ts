@@ -3,6 +3,10 @@ export interface Env {
   PORT: number;
   APP_VERSION: string;
   OCR_URL: string;
+  /** Scanning is on unless this is explicitly the string "false". */
+  OCR_ENABLED: boolean;
+  /** Longest wait for the OCR service in milliseconds. */
+  OCR_TIMEOUT_MS: number;
   JWT_SECRET: string;
   PLATFORM_JWT_SECRET: string;
   /** 64 hex characters (32 bytes) for AES-256-GCM sealing of TOTP secrets. */
@@ -44,11 +48,17 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
   if (!Number.isInteger(mediaMax) || mediaMax <= 0) {
     throw new Error(`MEDIA_MAX_BYTES must be a positive integer, got "${source.MEDIA_MAX_BYTES}"`);
   }
+  const ocrTimeout = Number(source.OCR_TIMEOUT_MS ?? 8000);
+  if (!Number.isInteger(ocrTimeout) || ocrTimeout <= 0) {
+    throw new Error(`OCR_TIMEOUT_MS must be a positive integer, got "${source.OCR_TIMEOUT_MS}"`);
+  }
   return {
     DATABASE_URL: source.DATABASE_URL!,
     PORT: port,
     APP_VERSION: source.APP_VERSION || '0.0.0',
     OCR_URL: source.OCR_URL || 'http://ocr:8000',
+    OCR_ENABLED: source.OCR_ENABLED !== 'false',
+    OCR_TIMEOUT_MS: ocrTimeout,
     JWT_SECRET: source.JWT_SECRET!,
     PLATFORM_JWT_SECRET: source.PLATFORM_JWT_SECRET!,
     TOTP_ENCRYPTION_KEY: source.TOTP_ENCRYPTION_KEY!,
