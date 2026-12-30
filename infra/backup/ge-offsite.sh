@@ -5,11 +5,19 @@
 set -eu
 [ -f /etc/goelectric/backup.env ] && . /etc/goelectric/backup.env
 
+. /usr/local/lib/ge-status.sh
+
 log() { echo "$(date -u +%FT%TZ) off-site: $*"; }
-die() { log "FAILED: $*" >&2; exit 1; }
+die() {
+  log "FAILED: $*" >&2
+  ge_status_update offsite enabled=true "lastError=$(printf '%s' "$*" | sed 's#/[^ ]*#<path>#g')" || true
+  ge_status_disk || true
+  exit 1
+}
 
 if [ -z "${OFFSITE_TARGET:-}" ]; then
   log "off-site backup disabled (OFFSITE_TARGET is not set)"
+  ge_status_update offsite enabled=false
   exit 0
 fi
 
@@ -75,4 +83,6 @@ else
 fi
 
 date -u +%FT%TZ > "$BACKUP_DIR/.offsite-last-ok"
+ge_status_update offsite enabled=true "lastOkAt=$(date -u +%FT%TZ)" lastError=null
+ge_status_disk
 log "ok: $dump_name and $media_name -> $OFFSITE_TARGET"

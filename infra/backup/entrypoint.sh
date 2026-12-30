@@ -4,7 +4,7 @@
 set -eu
 mkdir -p /etc/goelectric
 umask 077
-export -p | grep -E '^export (PG(HOST|USER|DATABASE|PASSWORD)|BACKUP_(DIR|RETENTION_DAYS)|MEDIA_DIR|OFFSITE_[A-Z_]+)=' > /etc/goelectric/backup.env
+export -p | grep -E '^export (PG(HOST|USER|DATABASE|PASSWORD)|BACKUP_(DIR|RETENTION_DAYS)|MEDIA_DIR|PGDATA_DIR|OFFSITE_[A-Z_]+)=' > /etc/goelectric/backup.env
 {
   echo "$BACKUP_SCHEDULE /usr/local/bin/ge-backup >> /proc/1/fd/1 2>&1"
   if [ -n "${OFFSITE_TARGET:-}" ]; then
