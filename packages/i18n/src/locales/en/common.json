@@ -372,7 +372,21 @@
       "nationalId": "National ID",
       "odometer": "Odometer",
       "by": "Handled by",
-      "back": "Back to visits"
+      "back": "Back to visits",
+      "listBack": "← Visits",
+      "history": "History",
+      "readOnly": "Read-only view. Editing requires the matching active location and an open visit.",
+      "partsHeading": "Replaced parts",
+      "noParts": "No parts yet.",
+      "photos": "Photos",
+      "noPhotos": "No photos yet.",
+      "voided": "Voided",
+      "tabs": {
+        "work": "Operations",
+        "parts": "Parts & Photos",
+        "timeline": "Timeline",
+        "handover": "Handover / Cancel"
+      }
     },
     "events": {
       "appointment.created": "Appointment created",

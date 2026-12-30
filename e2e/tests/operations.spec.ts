@@ -158,7 +158,11 @@ test('a tenant admin works a visit: maintenance, free work, parts and voids', as
   await page.getByRole('button', { name: work.create, exact: true }).click();
   await expect(page.getByRole('article', { name: 'Far ayarı' })).toBeVisible();
 
+  // The actor is shown on the operations.
+  await expect(page.getByText(/OPS Yönetici/u).first()).toBeVisible();
+
   // The timeline names the work in the visit's language, not a generic fallback.
+  await page.getByRole('tab', { name: tr.frontDesk.visits.tabs.timeline }).click();
   for (const code of [
     'operation.created',
     'checklist.item.updated',
@@ -167,7 +171,4 @@ test('a tenant admin works a visit: maintenance, free work, parts and voids', as
   ] as const) {
     await expect(page.getByText(tr.frontDesk.events[code]).first()).toBeVisible();
   }
-
-  // The actor is shown on the operations.
-  await expect(page.getByText(/OPS Yönetici/u).first()).toBeVisible();
 });

@@ -372,7 +372,21 @@
       "nationalId": "Documento",
       "odometer": "Kilometraje",
       "by": "Atendido por",
-      "back": "Volver a visitas"
+      "back": "Volver a visitas",
+      "listBack": "← Visitas",
+      "history": "Historial",
+      "readOnly": "Solo lectura. Editar requiere la sede activa correcta y una visita abierta.",
+      "partsHeading": "Piezas cambiadas",
+      "noParts": "Aún no hay piezas.",
+      "photos": "Fotos",
+      "noPhotos": "Aún no hay fotos.",
+      "voided": "Anulada",
+      "tabs": {
+        "work": "Operaciones",
+        "parts": "Piezas y Fotos",
+        "timeline": "Cronología",
+        "handover": "Entrega / Cancelar"
+      }
     },
     "events": {
       "appointment.created": "Cita creada",

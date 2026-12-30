@@ -372,7 +372,21 @@
       "nationalId": "Kimlik no",
       "odometer": "Kilometre",
       "by": "İşlemi yapan",
-      "back": "Ziyaretlere dön"
+      "back": "Ziyaretlere dön",
+      "listBack": "← Ziyaret Listesi",
+      "history": "Servis Geçmişi",
+      "readOnly": "Salt okunur görünüm. Düzenlemek için aktif şube eşleşmeli ve ziyaret açık olmalıdır.",
+      "partsHeading": "Değişen Parçalar",
+      "noParts": "Henüz parça eklenmedi.",
+      "photos": "Fotoğraflar",
+      "noPhotos": "Henüz fotoğraf yok.",
+      "voided": "İptal edildi",
+      "tabs": {
+        "work": "İşlemler",
+        "parts": "Parça & Foto",
+        "timeline": "Zaman Çizelgesi",
+        "handover": "Teslim / İptal"
+      }
     },
     "events": {
       "appointment.created": "Randevu oluşturuldu",

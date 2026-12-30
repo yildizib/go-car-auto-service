@@ -127,8 +127,10 @@ test('Reception books tomorrow 10:00 and receives the vehicle through the wizard
 
   await expect(page).toHaveURL(/\/visits\//u);
   await expect(page.getByText(plate).first()).toBeVisible();
+  await page.getByRole('tab', { name: fd.visits.tabs.handover }).click();
   await expect(page.getByText(/\*{8}901/u)).toBeVisible();
   await expect(page.getByText(nationalId)).toHaveCount(0);
+  await page.getByRole('tab', { name: fd.visits.tabs.timeline }).click();
   await expect(page.getByText(fd.events['visit.opened'])).toBeVisible();
 
   // Same session: the sign-in limit is per IP and the specs share one stack.
