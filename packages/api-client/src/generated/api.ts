@@ -22,6 +22,7 @@ import type {
 
 import type {
   AddPartRequest,
+  AmendVehicleRequest,
   AppointmentView,
   ArchiveRequest,
   AuthResponse,
@@ -3999,6 +4000,90 @@ export function useGetVehicleHistory<
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+export const getAmendVehicleUrl = (id: string) => {
+  return `/api/v1/vehicles/${id}/amendments`;
+};
+
+/**
+ * @summary Correct a delivered vehicle
+ */
+export const amendVehicle = async (
+  id: string,
+  amendVehicleRequest: AmendVehicleRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<VehicleView> => {
+  return geFetch<VehicleView>(getAmendVehicleUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(amendVehicleRequest),
+  });
+};
+
+export const getAmendVehicleMutationKey = () => ['amendVehicle'] as const;
+
+export const getAmendVehicleMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof amendVehicle>>,
+    TError,
+    AmendVehicleMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof amendVehicle>>,
+  TError,
+  AmendVehicleMutationVariables,
+  TContext
+> => {
+  const mutationKey = getAmendVehicleMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof amendVehicle>>,
+    AmendVehicleMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return amendVehicle(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AmendVehicleMutationResult = NonNullable<Awaited<ReturnType<typeof amendVehicle>>>;
+export type AmendVehicleMutationBody = AmendVehicleRequest;
+export type AmendVehicleMutationError = ErrorResponse;
+export type AmendVehicleMutationVariables = { id: string; data: AmendVehicleRequest };
+
+/** @summary Correct a delivered vehicle */
+export const useAmendVehicle = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof amendVehicle>>,
+      TError,
+      AmendVehicleMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof amendVehicle>>,
+  TError,
+  AmendVehicleMutationVariables,
+  TContext
+> => {
+  return useMutation(getAmendVehicleMutationOptions(options), queryClient);
+};
 
 export const getListTemplatesUrl = (params?: ListTemplatesParams) => {
   const normalizedParams = new URLSearchParams();

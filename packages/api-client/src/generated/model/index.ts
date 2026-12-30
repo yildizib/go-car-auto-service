@@ -6,6 +6,7 @@
  */
 
 export * from './addPartRequest';
+export * from './amendVehicleRequest';
 export * from './appointmentView';
 export * from './appointmentViewCustomer';
 export * from './appointmentViewStatus';

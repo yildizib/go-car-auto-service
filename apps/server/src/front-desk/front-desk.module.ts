@@ -12,10 +12,11 @@ import { HistoryModule } from './history/history.module.js';
 import { CustomersController } from './customers/customers.controller.js';
 import { CustomersService } from './customers/customers.service.js';
 import { VehiclesController } from './vehicles/vehicles.controller.js';
+import { AmendmentsModule } from './amendments/amendments.module.js';
 import { VehiclesService } from './vehicles/vehicles.service.js';
 
 @Module({
-  imports: [StaffAuthModule, HistoryModule],
+  imports: [StaffAuthModule, HistoryModule, AmendmentsModule],
   controllers: [
     CustomersController,
     VehiclesController,
