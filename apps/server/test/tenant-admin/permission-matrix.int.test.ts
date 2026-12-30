@@ -72,7 +72,7 @@ describe('permission matrix (every guarded route follows its permission keys onl
         token,
         r.method === 'GET' ? undefined : {},
       );
-      const body = res.body.startsWith('{') ? (res.json() as { code?: string }) : {};
+      const body = res.body.startsWith('{') ? res.json<{ code?: string }>() : {};
       expect(
         res.statusCode === 403 && body.code === 'forbidden',
         `${r.method} ${r.path} refused a holder of ${r.permissions.join(', ')}`,

@@ -24,6 +24,7 @@ export class AccessDeniedFilter extends BaseExceptionFilter {
     super();
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-misused-promises -- Nest awaits filter results; the audit row must exist before the response
   override async catch(exception: ForbiddenException, host: ArgumentsHost): Promise<void> {
     const req = host.switchToHttp().getRequest<FastifyRequest>();
     const body = exception.getResponse();
