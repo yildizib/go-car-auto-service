@@ -4,3 +4,4 @@ export * from './identity.js';
 export * from './audit.js';
 export * from './permissions-catalog.js';
 export * from './front-desk.js';
+export * from './templates.js';
