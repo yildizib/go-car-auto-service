@@ -78,6 +78,8 @@ GRANT USAGE ON SCHEMA public TO ge_platform;
 
 The `db-backup` service dumps the database once a day (`BACKUP_SCHEDULE`, UTC) to `<BACKUP_PATH>/YYYY-MM-DD.sql.gz`, for example `2026-12-29.sql.gz`, and deletes dumps older than `BACKUP_RETENTION_DAYS`. Run one now with `docker compose exec db-backup ge-backup`; verify with `./scripts/check-backup.sh`. Encrypted off-site copies (`OFFSITE_TARGET`, see `.env.example`) and every restore step are in the [pilot runbook](docs/RUNBOOK.md); verify with `./scripts/check-offsite.sh`. Set `ALERT_WEBHOOK_URL` to get a message when a backup fails or goes stale (verify with `./scripts/check-alerts.sh`); the admin **System** page shows backup age and disk space.
 
+Quality checks (slice 5b): `pnpm --filter @ge/e2e exec playwright test a11y.spec.ts security.spec.ts` scans every route with axe and checks headers and cookies against the running stack, `pnpm audit:prod` audits production dependencies, and `./scripts/check-load.sh` runs a scripted working day (see the [runbook](docs/RUNBOOK.md#6b-quality-checks-before-a-release)).
+
 ## Documentation
 
 - [Product plan](docs/PLAN.md)

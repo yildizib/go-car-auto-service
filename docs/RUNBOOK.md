@@ -122,6 +122,12 @@ Set `ALERT_WEBHOOK_URL` in `.env` (a Slack-compatible or Mattermost incoming web
 | `disk_low` | free space on the backup, media or data disk is under 10% or 5 GiB | free space or grow the disk before the next dump |
 | `unknown` / `stale` (System page only) | no status file yet, or it is older than 36 hours | the backup jobs are not running: `docker compose ps db-backup` |
 
+## 6b. Quality checks (before a release)
+
+- **Dependency audit.** `pnpm audit:prod` fails on any high or critical advisory in production dependencies. Fix it by upgrading; if there is no fix or the code path is never reached, add one line to `.github/audit-waivers.md`: `- <advisory id> | <reason> | review by YYYY-MM-DD`. The review date is at most 90 days away, and an expired waiver fails the build.
+- **Load test.** With the stack up, `./scripts/check-load.sh full` runs 20 simulated users for five minutes (sign in, read visits, receive vehicles, upload photos) and exits non-zero when a limit in `docs/WORKFLOW.md` is crossed. It only talks to `localhost` unless `LOAD_ALLOW_REMOTE=1` is set; do not point it at the production host. It leaves its test tenant ("Load ...") and its visits in the database, because the platform has no tenant delete; run it on a stack you can throw away.
+- **Accessibility.** The axe scan finds about a third of accessibility problems. Before a go-live also walk the staff app once with a screen reader (VoiceOver on the phone) and record anything odd as a follow-up issue.
+
 ## 7. Restore
 
 ### 7.1 Database from a local dump
