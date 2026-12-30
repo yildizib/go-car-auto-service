@@ -1,18 +1,43 @@
-"""OCR service stub. Slice 4 replaces the body of `ocr` with PaddleOCR."""
+"""Go Electric OCR service: one image in, one candidate out.
 
-from typing import Literal
+Stateless and offline. The service never stores an image, never logs an image
+or recognized text, and has no media mount. The API server decides whether a
+candidate is used; this service only reads text.
+"""
 
-from fastapi import FastAPI
-from pydantic import BaseModel, ConfigDict, Field
+import io
+import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Annotated, Literal
 
-app = FastAPI(title="Go Electric OCR", version="0.0.0")
+from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import JSONResponse
+from PIL import Image, UnidentifiedImageError
+from pydantic import BaseModel
+
+from app.engine import Engine, RapidEngine
+from app.parsers import parse
+
+DEFAULT_MAX_BYTES = 10 * 1024 * 1024
+MAX_PIXELS = 40_000_000
 
 
-class OcrRequest(BaseModel):
-    model_config = ConfigDict(populate_by_name=True)
+@asynccontextmanager
+async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+    application.state.engine = RapidEngine()
+    yield
 
-    asset_id: str = Field(alias="assetId", min_length=1)
-    field: Literal["plate", "vin", "odometer"]
+
+app = FastAPI(title="Go Electric OCR", version="0.1.0", lifespan=lifespan)
+app.state.engine = None
+
+
+def get_engine() -> Engine:
+    engine: Engine | None = app.state.engine
+    if engine is None:
+        raise HTTPException(status_code=503, detail="engine not ready")
+    return engine
 
 
 class OcrResponse(BaseModel):
@@ -20,11 +45,40 @@ class OcrResponse(BaseModel):
     confidence: float | None = None
 
 
+def max_bytes() -> int:
+    return int(os.environ.get("OCR_MAX_BYTES", DEFAULT_MAX_BYTES))
+
+
+def decodable(data: bytes) -> bool:
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            width, height = image.size
+            if width * height > MAX_PIXELS:
+                return False
+            image.verify()
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
+        return False
+    return True
+
+
 @app.get("/health")
-def health() -> dict[str, str]:
+def health(_engine: Annotated[Engine, Depends(get_engine)]) -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.post("/ocr")
-def ocr(_request: OcrRequest) -> OcrResponse:
-    return OcrResponse()
+@app.post("/ocr", response_model=OcrResponse)
+def ocr(
+    engine: Annotated[Engine, Depends(get_engine)],
+    file: Annotated[UploadFile, File()],
+    field: Annotated[Literal["plate", "vin", "odometer"], Form()],
+) -> OcrResponse | JSONResponse:
+    limit = max_bytes()
+    data = file.file.read(limit + 1)
+    if len(data) > limit:
+        return JSONResponse({"code": "too_large"}, status_code=422)
+    if not data or not decodable(data):
+        return JSONResponse({"code": "invalid_image"}, status_code=422)
+    found = parse(field, engine.read(data))
+    if found is None:
+        return OcrResponse()
+    return OcrResponse(candidate=found.value, confidence=round(found.confidence, 4))

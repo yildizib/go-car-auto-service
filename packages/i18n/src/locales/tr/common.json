@@ -425,6 +425,24 @@
       "quick": "Hızlı işlemler",
       "newIntake": "Yeni kabul",
       "visits": "Ziyaretleri aç"
+    },
+    "scan": {
+      "button": "Fotoğrafla oku",
+      "scanning": "Okunuyor…",
+      "candidate": "Okunan: {{value}}",
+      "use": "Kullan",
+      "edit": "Düzenle",
+      "uncertain": "Emin değil",
+      "unavailable": "Otomatik okuma şu an yok, elle yazın.",
+      "nothing": "Okunamadı, elle yazın.",
+      "failed": "Fotoğraf okunamadı, elle yazın.",
+      "photoKept": "Fotoğraf ziyarete eklenecek.",
+      "attach": {
+        "saving": "Fotoğraflar ve okuma sonuçları kaydediliyor…",
+        "failed": "Ziyaret açıldı, ama fotoğraflar veya okuma kayıtları kaydedilemedi.",
+        "retry": "Tekrar dene",
+        "skip": "Atla ve ziyarete git"
+      }
     }
   },
   "work": {

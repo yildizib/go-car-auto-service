@@ -9,6 +9,7 @@ import { DbModule } from '../db/db.module.js';
 import { FrontDeskModule } from '../front-desk/front-desk.module.js';
 import { HealthModule } from '../health/health.module.js';
 import { MediaModule } from '../media/media.module.js';
+import { OcrModule } from '../ocr/ocr.module.js';
 import { ServiceWorkModule } from '../service-work/service-work.module.js';
 import { PlatformModule } from '../platform/platform.module.js';
 import { TenantAdminModule } from '../tenant-admin/tenant-admin.module.js';
@@ -24,6 +25,7 @@ import { TenantAdminModule } from '../tenant-admin/tenant-admin.module.js';
     FrontDeskModule,
     ServiceWorkModule,
     MediaModule,
+    OcrModule,
     PlatformModule,
   ],
   providers: [

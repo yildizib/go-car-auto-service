@@ -15,6 +15,8 @@ import { VehiclesController } from './vehicles/vehicles.controller.js';
 import { AmendmentsController } from './amendments/amendments.controller.js';
 import { VehicleAmendmentsService } from './amendments/vehicle-amendments.service.js';
 import { VisitAmendmentsService } from './amendments/visit-amendments.service.js';
+import { CapturesController } from './intake-captures/captures.controller.js';
+import { CapturesService } from './intake-captures/captures.service.js';
 import { VehiclesService } from './vehicles/vehicles.service.js';
 
 @Module({
@@ -26,6 +28,7 @@ import { VehiclesService } from './vehicles/vehicles.service.js';
     VisitsController,
     HistoryController,
     AmendmentsController,
+    CapturesController,
   ],
   providers: [
     CustomersService,
@@ -37,6 +40,7 @@ import { VehiclesService } from './vehicles/vehicles.service.js';
     HistoryService,
     VehicleAmendmentsService,
     VisitAmendmentsService,
+    CapturesService,
   ],
 })
 export class FrontDeskModule {}

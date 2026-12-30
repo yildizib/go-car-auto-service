@@ -1,14 +1,25 @@
 [project]
 name = "ge-ocr"
 version = "0.0.0"
-description = "Go Electric OCR service (stub until slice 4)"
+description = "Go Electric OCR service: reads plate, VIN and odometer text from one image"
 license = "AGPL-3.0-or-later"
 requires-python = ">=3.13"
-dependencies = ["fastapi>=0.120", "uvicorn>=0.38"]
+dependencies = [
+    "fastapi>=0.120",
+    "onnxruntime>=1.32.0",
+    "pillow>=13.0.0",
+    "python-multipart>=0.0.37",
+    "rapidocr>=3.10.1",
+    "uvicorn>=0.38",
+]
 
 [dependency-groups]
-dev = ["pytest>=9", "httpx2"]
+dev = [
+    "pytest>=9",
+    "httpx2",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["models: runs the real OCR models (slower)"]
 pythonpath = ["."]

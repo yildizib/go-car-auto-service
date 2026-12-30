@@ -31,8 +31,10 @@ import type {
   AuthResponse,
   CancelAppointmentRequest,
   CancelVisitRequest,
+  CapturesResponse,
   CloseVisitRequest,
   CreateAppointmentRequest,
+  CreateCapturesRequest,
   CreateCustomerRequest,
   CreateCustomerResponse,
   CreateLocationRequest,
@@ -69,6 +71,7 @@ import type {
   PublishedTemplate,
   ResetPasswordResponse,
   RoleView,
+  ScanResponse,
   SearchCustomersParams,
   SearchVehiclesParams,
   SelectLocationRequest,
@@ -4435,6 +4438,92 @@ export const useAmendVisit = <TError = ErrorResponse, TContext = unknown>(
   return useMutation(getAmendVisitMutationOptions(options), queryClient);
 };
 
+export const getCreateIntakeCapturesUrl = (id: string) => {
+  return `/api/v1/visits/${id}/intake-captures`;
+};
+
+/**
+ * @summary Record what was confirmed for plate, VIN and odometer next to the OCR proposal
+ */
+export const createIntakeCaptures = async (
+  id: string,
+  createCapturesRequest: CreateCapturesRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<CapturesResponse> => {
+  return geFetch<CapturesResponse>(getCreateIntakeCapturesUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createCapturesRequest),
+  });
+};
+
+export const getCreateIntakeCapturesMutationKey = () => ['createIntakeCaptures'] as const;
+
+export const getCreateIntakeCapturesMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createIntakeCaptures>>,
+    TError,
+    CreateIntakeCapturesMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createIntakeCaptures>>,
+  TError,
+  CreateIntakeCapturesMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateIntakeCapturesMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createIntakeCaptures>>,
+    CreateIntakeCapturesMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return createIntakeCaptures(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateIntakeCapturesMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createIntakeCaptures>>
+>;
+export type CreateIntakeCapturesMutationBody = CreateCapturesRequest;
+export type CreateIntakeCapturesMutationError = ErrorResponse;
+export type CreateIntakeCapturesMutationVariables = { id: string; data: CreateCapturesRequest };
+
+/** @summary Record what was confirmed for plate, VIN and odometer next to the OCR proposal */
+export const useCreateIntakeCaptures = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createIntakeCaptures>>,
+      TError,
+      CreateIntakeCapturesMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createIntakeCaptures>>,
+  TError,
+  CreateIntakeCapturesMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateIntakeCapturesMutationOptions(options), queryClient);
+};
+
 export const getListTemplatesUrl = (params?: ListTemplatesParams) => {
   const normalizedParams = new URLSearchParams();
 
@@ -6710,6 +6799,72 @@ export function useGetMediaContent<
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+export const getScanIntakeImageUrl = () => {
+  return `/api/v1/intake/scan`;
+};
+
+/**
+ * @summary Read a plate, VIN or odometer from a photo (multipart: file, field); nothing is stored
+ */
+export const scanIntakeImage = async (
+  options?: Parameters<typeof geFetch>[1],
+): Promise<ScanResponse> => {
+  return geFetch<ScanResponse>(getScanIntakeImageUrl(), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export const getScanIntakeImageMutationKey = () => ['scanIntakeImage'] as const;
+
+export const getScanIntakeImageMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof scanIntakeImage>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<Awaited<ReturnType<typeof scanIntakeImage>>, TError, void, TContext> => {
+  const mutationKey = getScanIntakeImageMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof scanIntakeImage>>, void> = () => {
+    return scanIntakeImage(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ScanIntakeImageMutationResult = NonNullable<
+  Awaited<ReturnType<typeof scanIntakeImage>>
+>;
+
+export type ScanIntakeImageMutationError = ErrorResponse;
+
+/** @summary Read a plate, VIN or odometer from a photo (multipart: file, field); nothing is stored */
+export const useScanIntakeImage = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof scanIntakeImage>>,
+      TError,
+      void,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof scanIntakeImage>>, TError, void, TContext> => {
+  return useMutation(getScanIntakeImageMutationOptions(options), queryClient);
+};
 
 export const getPlatformLoginUrl = () => {
   return `/api/v1/platform/auth/login`;

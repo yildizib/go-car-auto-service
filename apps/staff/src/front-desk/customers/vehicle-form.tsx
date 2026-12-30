@@ -2,21 +2,27 @@ import type { CreateVehicleRequest } from '@ge/api-client';
 import { Button, TextField } from '@ge/ui';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { Held, Taken } from '../intake/scan/capture-state.js';
+import { ScanField } from '../intake/scan/scan-field.js';
 
 type Props = {
   customerId?: string;
   pending: boolean;
-  onSubmit: (body: CreateVehicleRequest) => void;
+  /** Offer the photo scan for plate and VIN (new vehicles only). */
+  canScan?: boolean;
+  onSubmit: (body: CreateVehicleRequest, taken: Taken) => void;
   onCancel?: () => void;
 };
 
 const blankToNull = (value: string) => (value.trim() ? value.trim() : null);
 
 /** Registers a vehicle. Plate is the only required field; foreign plates are accepted as typed. */
-export function VehicleForm({ customerId, pending, onSubmit, onCancel }: Props) {
+export function VehicleForm({ customerId, pending, canScan = false, onSubmit, onCancel }: Props) {
   const { t } = useTranslation();
   const [plate, setPlate] = useState('');
   const [vin, setVin] = useState('');
+  const [plateHeld, setPlateHeld] = useState<Held | undefined>();
+  const [vinHeld, setVinHeld] = useState<Held | undefined>();
   const [make, setMake] = useState('');
   const [model, setModel] = useState('');
   const [year, setYear] = useState('');
@@ -27,28 +33,41 @@ export function VehicleForm({ customerId, pending, onSubmit, onCancel }: Props) 
     if (!plate.trim()) return setInvalid(true);
     setInvalid(false);
     const yearNumber = Number(year);
-    onSubmit({
-      plate: plate.trim(),
-      vin: blankToNull(vin),
-      make: blankToNull(make),
-      model: blankToNull(model),
-      year: year.trim() && Number.isInteger(yearNumber) ? yearNumber : null,
-      ...(customerId ? { customerId } : {}),
-    });
+    const taken: Taken = {
+      plate: { held: plateHeld, value: plate.trim() },
+      ...(vin.trim() ? { vin: { held: vinHeld, value: vin.trim() } } : {}),
+    };
+    onSubmit(
+      {
+        plate: plate.trim(),
+        vin: blankToNull(vin),
+        make: blankToNull(make),
+        model: blankToNull(model),
+        year: year.trim() && Number.isInteger(yearNumber) ? yearNumber : null,
+        ...(customerId ? { customerId } : {}),
+      },
+      taken,
+    );
   };
 
   return (
     <form onSubmit={submit} noValidate className="grid gap-3 rounded-lg bg-surface p-4 shadow-card">
-      <TextField
+      <ScanField
+        field="plate"
         label={t('frontDesk.vehicles.plate')}
         value={plate}
-        onChange={(e) => setPlate(e.target.value)}
+        onChange={setPlate}
+        onHeld={setPlateHeld}
+        canScan={canScan}
         error={invalid ? t('frontDesk.vehicles.plateRequired') : undefined}
       />
-      <TextField
+      <ScanField
+        field="vin"
         label={t('frontDesk.vehicles.vin')}
         value={vin}
-        onChange={(e) => setVin(e.target.value)}
+        onChange={setVin}
+        onHeld={setVinHeld}
+        canScan={canScan}
       />
       <TextField
         label={t('frontDesk.vehicles.make')}
