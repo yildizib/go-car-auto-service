@@ -1,6 +1,6 @@
 # Slice 3e — Amendments and audit view: design
 
-Status: draft for user approval (revised: permission-only policy and universal logging added). Parent spec: [PWA platform design](2026-12-29-pwa-platform-design.md) §11, slice 3. Slice 3 parts 3a–3d are merged; **3e (this document)** closes slice 3. Flows: FLOWS F12 (amend) and F15 (view audit); data: ERD section D.
+Status: approved and implemented on branch `codex/feature/amendments-audit-16` (permission-only policy and universal logging included). Parent spec: [PWA platform design](2026-12-29-pwa-platform-design.md) §11, slice 3. Slice 3 parts 3a–3d are merged; **3e (this document)** closes slice 3. Flows: FLOWS F12 (amend) and F15 (view audit); data: ERD section D.
 
 ## Intent
 

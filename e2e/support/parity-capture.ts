@@ -122,6 +122,12 @@ export const screens: ParityScreen[] = [
     ],
   },
   {
+    name: 'audit',
+    openPrototype: nav('audit'),
+    appPath: '/audit',
+    landmarks: [{ role: 'heading', name: 'Denetim İzi (Audit)' }],
+  },
+  {
     name: 'team',
     openPrototype: nav('admin'),
     appPath: '/team',

@@ -59,7 +59,7 @@ CI (`.github/workflows/ci.yml`) runs these gates on PRs to `develop` and `main` 
 | Database integration (Testcontainers) | `pnpm --filter @ge/server test:int` | `integration` |
 | OCR service | `cd apps/ocr && uv run pytest` | `integration` |
 | Compose stack smoke | `cp .env.example .env && docker compose up -d --build --wait && ./scripts/smoke-stack.sh` | `stack` |
-| Database backup and restore | `./scripts/check-backup.sh` (against the running stack; rebuild it first with `docker compose up -d --build` when server or staff code changed; covers `identity.spec.ts`, `front-desk.spec.ts`, `templates.spec.ts`, `operations.spec.ts`, which also covers closure and photos; the media files live on the `MEDIA_PATH` bind mount and survive `docker compose restart api`) | `stack` |
+| Database backup and restore | `./scripts/check-backup.sh` (against the running stack; rebuild it first with `docker compose up -d --build` when server or staff code changed; covers `identity.spec.ts`, `front-desk.spec.ts`, `templates.spec.ts`, `operations.spec.ts`, which also covers closure and photos, and `amendments.spec.ts`; the media files live on the `MEDIA_PATH` bind mount and survive `docker compose restart api`) | `stack` |
 | Visual parity with `docs/pwa-prototype` | `pnpm --filter @ge/e2e test:visual` (design tokens in `visual.spec.ts`; `parity.spec.ts` signs in once, seeds a visit, checks each screen's prototype landmarks and saves `e2e/visual-output/parity/<screen>-{prototype,app}.png`), then review the screenshot pairs and record the verdict in `docs/PARITY.md` | `stack` (screenshots uploaded as an artifact) |
 | End-to-end PWA | `pnpm turbo run build --filter='@ge/e2e^...'` once, then `pnpm --filter @ge/e2e test:e2e` (against the running stack) | `stack` |
 

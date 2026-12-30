@@ -171,7 +171,14 @@ All routes are under `/api/v1`. Reads span every location of the tenant; writes 
 
 ## F12. Amend a closed visit or delivered vehicle
 
-The Tenant Admin sees old and new values and supplies a mandatory reason. Keep the old historical value. Write the amendment, human-readable timeline event, and technical audit event atomically.
+Authorization is by permission key only: `vehicle.amend_delivered` (a vehicle with at least one closed visit) and `visit.amend_closed` (a closed visit; the actor's active location must equal the visit's location). The protected Tenant Admin role holds both by default; a Tenant Admin can grant them to Chief or any other role, and the screens follow after the next session refresh (a page reload) without a new sign-in. No role name is checked anywhere.
+
+The person sees old and new values and supplies a mandatory reason. Keep the old historical value. Write the amendment, human-readable timeline event, and technical audit event atomically.
+
+- **Routes.** `POST /vehicles/:id/amendments` (`plate`, `vin`, `make`, `model`, `year`) and `POST /visits/:id/amendments` (`resultSummary`, `odometerKm` / `odometerUnavailableReason`, `pendingItemsReason`). Each body carries the record `version`, the changed fields only, and a non-blank `reason`. The response is the updated record.
+- **Errors.** `409 version_conflict`, `409 no_change` (nothing differs), `409 visit_not_closed`, `409 vehicle_not_delivered`, `409 vin_taken`, `409 wrong_location`, `400` for a blank reason, `403` without the permission, `404` across tenants.
+- **Records.** One `record_amendment` row (before and after of the changed fields, reason, actor), a `visit.amended` or `vehicle.amended` timeline event, and the generic audit rows of the update, all in the request transaction.
+- **Staff screen.** A closed visit shows "Ziyareti düzelt" and "Aracı düzelt" only to holders of the matching key; the form lists the old to new changes before the reason and the submit button stays disabled until something changed and a reason is given.
 
 ```mermaid
 flowchart LR
@@ -222,7 +229,12 @@ All routes are under `/api/v1/tenant` and need `user.manage`, `role.manage` or `
 
 ## F15. View audit
 
-Tenant Admin filters their own tenant's audit by time, actor, location, record, or action. The detail shows old/new values, reason, and request ID where relevant. Event times are returned in UTC and shown in the device's local time. Ordinary business reads are not audited; platform support reads are.
+Anyone holding `audit.read` (the protected Tenant Admin role by default; grantable to any role) filters their own tenant's audit by time, actor, location, record, or action. The detail shows old/new values, reason, and request ID where relevant. Event times are returned in UTC and shown in the device's local time. Ordinary business reads are not audited; platform support reads are.
+
+Logging binds everyone: every actor and every outcome is recorded, and no role bypasses it. Besides the row-change triggers, the application records `audit.view` (a read of the audit itself), `access.denied` (a permission or location denial), `auth.login.*`, `auth.logout`, `auth.tenant.selected`, `auth.location.selected`, `auth.refresh.rejected`, `platform.refresh.rejected` and `platform.logout`. A refresh that succeeds is not audited (it only rotates the token); a rejected one is. A test (`audit-coverage`) fails when a mutating route or tenant table is neither audited nor on an explicit allow-list.
+
+- **Routes.** `GET /audit` (filters `from`, `to` as UTC instants, `action` with an optional trailing `*`, `subjectType`, `subjectId`, `actorId`, `locationId`, `limit`, keyset `cursor`; `400 bad_cursor`) and `GET /audit/:id` (`404` across tenants). `national_id` is stripped from before/after JSON by the trigger.
+- **Staff screen.** `/audit` shows a filter bar (local day range converted to UTC, action, record), the list with "load more", and a detail with actor, subject, before/after, reason and request ID. "This actor's events" in the detail sets the actor filter. On a phone the list and detail are separate views with a back button. The navigation item and the page appear only with `audit.read`.
 
 ```mermaid
 flowchart LR

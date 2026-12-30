@@ -55,8 +55,10 @@ pairs were re-read by eye; the rest were judged from their landmarks.
 | --- | --- |
 | Shell | Matches: dark-green sidebar, grouped navigation, active highlight, white top bar. Accepted: global search and count badges. |
 | Home | Heading and quick actions match. Accepted: stat cards and lists (need aggregate endpoints; slice 4). |
-| Appointments, Team | Match (layout through the shell). Accepted: audit view and trash (slice 3e). |
+| Appointments, Team | Match (layout through the shell). Accepted: trash. The audit view is delivered (slice 3e, below). |
 | Customers, Customer detail, Intake, Visits | Match on headings, wording, counts, badge colours and subtitle. |
 | Visit detail and handover | Match: header, tabs, read-only callout, close and cancel forms. The back control is a link, not a button (better navigation semantics); the landmark checks the link. |
 | Visit photos (Parts & Photos tab) | Match: two white rounded cards (parts, photos) side by side, attach-to select, file input, green add button. Accepted: native file input look; the prototype has no thumbnail grid or void flow (slice 3d adds them). |
 | Responsive shell | Sidebar from 820 px, bottom navigation below it, switching automatically with the viewport; the signed-in name is hidden under 560 px. Checked at 390 px (`visits-phone-app.png`) and 1280 px by `parity.spec.ts`. |
+| Audit (slice 3e) | Checked as a screenshot pair at 1280 px. Heading "Denetim İzi (Audit)", subtitle, list cards with action, time, actor and subject, and a sidebar item in the Yönetim group match. Differences, accepted: a filter bar above the list (the prototype has none; the real API needs it), the detail column stays empty until a row is chosen (the prototype preselects the first row), no record-number badge, no top search or count badges (shell). Phone: list and detail are separate views with a back button, covered by `audit-page.test.tsx`. |
+| Visit amendment (slice 3e) | Screenshot `visit-amend-app.png` read at 1280 px. The prototype has no amendment form; it follows the existing card, field, pill-button and green primary-button style. Two toggle pills ("Ziyareti düzelt", "Aracı düzelt") sit under the read-only callout; the saved state is a green status banner. Accepted: the callout still says the view is read-only, which stays true for ordinary edits. |
