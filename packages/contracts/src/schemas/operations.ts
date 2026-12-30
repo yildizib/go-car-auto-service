@@ -6,7 +6,7 @@ export const OPERATION_ERROR_CODES = [
   'wrong_location',
   'operation_voided',
   'template_unavailable',
-  'part_voided',
+  'invalid_kind_fields',
   'version_conflict',
 ] as const;
 export type OperationErrorCode = (typeof OPERATION_ERROR_CODES)[number];
