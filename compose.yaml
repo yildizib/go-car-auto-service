@@ -57,10 +57,13 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       AUTH_RATE_LIMIT_MAX: ${AUTH_RATE_LIMIT_MAX:-10}
       MEDIA_ROOT: /data/media
+      STATUS_DIR: /backup
       MEDIA_MAX_BYTES: ${MEDIA_MAX_BYTES:-10485760}
     volumes:
       # Physical disk on the server (MEDIA_PATH); must be writable by uid 1000 (node).
       - ${MEDIA_PATH:-./.data/media}:/data/media
+      # Backup status files, read-only: the platform System page reads them.
+      - ${BACKUP_PATH:-./.data/backup}:/backup:ro
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -89,6 +92,10 @@ services:
       BACKUP_SCHEDULE: ${BACKUP_SCHEDULE:-30 2 * * *}
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
       MEDIA_DIR: /media
+      PGDATA_DIR: /pgdata
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      ALERT_STALE_HOURS: ${ALERT_STALE_HOURS:-30}
+      ALERT_DISK_MIN_BYTES: ${ALERT_DISK_MIN_BYTES:-5368709120}
       OFFSITE_TARGET: ${OFFSITE_TARGET:-}
       OFFSITE_PATH: ${OFFSITE_PATH:-/offsite}
       OFFSITE_SSH_HOST: ${OFFSITE_SSH_HOST:-}
@@ -102,6 +109,8 @@ services:
       - ${BACKUP_PATH:-./.data/backup}:/backup
       # Media is read-only here: it is only archived for the off-site copy.
       - ${MEDIA_PATH:-./.data/media}:/media:ro
+      # Postgres data disk, read-only: only its free space is measured for the status file.
+      - ${PGDATA_PATH:-./.data/postgres}:/pgdata:ro
       # Destination when OFFSITE_TARGET=path (a second disk or mounted drive), mounted at OFFSITE_PATH.
       - ${OFFSITE_DEST_PATH:-./.data/offsite}:${OFFSITE_PATH:-/offsite}
       # SSH key and known_hosts when OFFSITE_TARGET=ssh (host paths, never in the repository).

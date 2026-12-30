@@ -3,7 +3,8 @@
 #   <into>/YYYY-MM-DD.sql.gz   the database dump (load it with psql, see docs/RUNBOOK.md)
 #   <into>/media/              the media tree
 # Usage: scripts/restore-offsite.sh YYYY-MM-DD --source <dir> --identity <file> --into <dir>
-#   --source    directory holding YYYY-MM-DD.sql.gz.age and media-YYYY-MM-DD.tar.age
+#   --source    the off-site directory: YYYY-MM-DD.sql.gz.age, media-YYYY-MM-DD.manifest.age and
+#               objects/ (older copies hold media-YYYY-MM-DD.tar.age instead; both restore)
 #               (the off-site path, or a copy fetched from the SSH host)
 #   --identity  the age private key file (kept off the server)
 #   --into      empty or new directory outside the live data paths
@@ -68,11 +69,26 @@ docker compose run --rm --no-deps -T --entrypoint sh \
   db-backup -c '
     set -eu
     [ -f "/src/$DAY.sql.gz.age" ] || { echo "missing $DAY.sql.gz.age in the source" >&2; exit 1; }
-    [ -f "/src/media-$DAY.tar.age" ] || { echo "missing media-$DAY.tar.age in the source" >&2; exit 1; }
     age -d -i /identity -o "/out/$DAY.sql.gz" "/src/$DAY.sql.gz.age"
-    age -d -i /identity -o /tmp/media.tar "/src/media-$DAY.tar.age"
     mkdir -p /out/media
-    tar -C /out/media -xf /tmp/media.tar
+    if [ -f "/src/media-$DAY.manifest.age" ]; then
+      age -d -i /identity -o /tmp/manifest "/src/media-$DAY.manifest.age"
+      tab=$(printf "\t")
+      while IFS="$tab" read -r sha size mode path; do
+        case "/$path/" in */../*|//*) echo "unsafe path in the manifest: $path" >&2; exit 1 ;; esac
+        [ -f "/src/objects/$sha.age" ] || { echo "missing object $sha for $path" >&2; exit 1; }
+        mkdir -p "$(dirname "/out/media/$path")"
+        age -d -i /identity -o "/out/media/$path" "/src/objects/$sha.age"
+        [ "$(sha256sum "/out/media/$path" | cut -d" " -f1)" = "$sha" ] || { echo "checksum mismatch for $path" >&2; exit 1; }
+        chmod "$mode" "/out/media/$path"
+      done < /tmp/manifest
+    elif [ -f "/src/media-$DAY.tar.age" ]; then
+      age -d -i /identity -o /tmp/media.tar "/src/media-$DAY.tar.age"
+      tar -C /out/media -xf /tmp/media.tar
+    else
+      echo "missing media-$DAY.manifest.age (or media-$DAY.tar.age) in the source" >&2
+      exit 1
+    fi
     chown -R "$HOST_UID:$HOST_GID" /out
   ' || fail "restore failed (wrong identity or damaged files?)"
 

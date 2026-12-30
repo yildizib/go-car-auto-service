@@ -13,6 +13,7 @@ tmp=$(mktemp -d)
 cleanup() {
   dcs stop offsite-sshd >/dev/null 2>&1 || true
   dcs rm -f offsite-sshd >/dev/null 2>&1 || true
+  dc run --rm --no-deps -T --entrypoint sh -v "$tmp:/x" db-backup -c 'rm -rf /x/* /x/.[!.]*' >/dev/null 2>&1 || true
   rm -rf "$tmp" 2>/dev/null || true
 }
 trap cleanup EXIT
@@ -39,7 +40,13 @@ setup() {
   pub=$(grep 'public key:' "$tmp/identity.txt" | sed 's/.*: *//')
   dc run --rm --no-deps -T --entrypoint age-keygen db-backup 2>/dev/null > "$tmp/other-identity.txt"
   [ -n "$pub" ] || fail "could not generate an age key"
-  mkdir -p "$tmp/media/visits" "$tmp/empty" "$tmp/ro"
+  mkdir -p "$tmp/empty" "$tmp/ro"
+  plant_media
+}
+
+# plant_media: the two files every stage expects in the media tree (a space and a unicode name).
+plant_media() {
+  rm -rf "$tmp/media" && mkdir -p "$tmp/media/visits"
   printf 'photo-bytes-one' > "$tmp/media/visits/photo one.jpg"
   printf 'photo-bytes-two' > "$tmp/media/visits/fotoğraf-ü.jpg"
 }
@@ -64,11 +71,15 @@ expect_fail() {
 # d_sh <snippet>: runs a shell snippet inside the destination directory (set per stage).
 assert_destination() {
   names=$(d_sh 'ls -A' | tr -d '\r' | sort | tr '\n' ' ')
-  want=$(printf '%s\n%s\n' "$day.sql.gz.age" "media-$day.tar.age" | sort | tr '\n' ' ')
+  want=$(printf '%s\n%s\n%s\n' "$day.sql.gz.age" "media-$day.manifest.age" objects | sort | tr '\n' ' ')
   [ "$names" = "$want" ] || fail "destination holds [$names], expected [$want]"
-  d_sh 'for f in *; do head -c 22 "$f" | grep -q "age-encryption.org/v1" || exit 1; done' || fail "a destination file is not age-encrypted"
-  ok "destination holds only the two encrypted files, no plaintext, no partial files"
+  d_sh 'for f in *.age objects/*.age; do head -c 22 "$f" | grep -q "age-encryption.org/v1" || exit 1; done' || fail "a destination file is not age-encrypted"
+  d_sh 'ls -A objects | grep -Evq "^[0-9a-f]{64}\.age$"' && fail "objects/ holds a file that is not <sha256>.age"
+  [ "$(n_objects)" = 2 ] || fail "expected 2 objects for the 2 planted files, found $(n_objects)"
+  ok "destination holds the dump, one manifest and 2 encrypted objects, no plaintext, no partial files"
 }
+
+n_objects() { d_sh 'ls -A objects | wc -l' | tr -d '\r '; }
 
 assert_restore() {
   src=$1
@@ -86,6 +97,105 @@ assert_restore() {
   ok "restore: dump loads into an empty database, media is byte-identical (space and unicode names)"
 }
 
+
+# --- incremental media copy ---------------------------------------------------------------------
+# Runs against an emptied destination with its own dump directory, so the days are under control.
+# Needs: JOB (function running ge-offsite), d_sh, snap (prints a directory holding the destination).
+inc_job() { $JOB -e BACKUP_DIR=/dumps -v "$tmp/dumps:/dumps" "$@"; }
+
+restore_day() { # restore_day <day> <name>
+  ./scripts/restore-offsite.sh "$1" --source "$(snap)" --identity "$tmp/identity.txt" --into "$tmp/r-$2" >/dev/null \
+    || fail "restore of $1 failed"
+}
+same_tree() { # same_tree <expected dir> <name> <label>
+  diff -r "$tmp/r-$2/media" "$1" >/dev/null || fail "$3: restored tree differs from what was backed up"
+}
+
+inc_checks() {
+  d_sh 'find . -mindepth 1 -delete'
+  # The job runs as root and leaves root-owned files (such as .offsite-index) in the dump directory.
+  if [ -d "$tmp/dumps" ]; then
+    dc run --rm --no-deps -T --entrypoint sh -v "$tmp/dumps:/x" db-backup -c 'rm -rf /x/* /x/.[!.]*' >/dev/null 2>&1 || true
+  fi
+  rm -rf "$tmp/dumps" "$tmp/media"
+  mkdir -p "$tmp/dumps" "$tmp/media/dir"
+  echo dump-one | gzip > "$tmp/dumps/2026-12-01.sql.gz"
+  printf alpha > "$tmp/media/a.txt"
+  chmod 600 "$tmp/media/a.txt"
+  printf bravo > "$tmp/media/dir/b b.txt"
+  printf uni > "$tmp/media/ü.txt"
+
+  inc_job >"$tmp/out" 2>&1 || fail "first incremental run failed: $(cat "$tmp/out")"
+  grep -q "3 files, 3 new objects" "$tmp/out" || fail "first run should upload 3 objects: $(cat "$tmp/out")"
+  [ "$(n_objects)" = 3 ] || fail "expected 3 objects, found $(n_objects)"
+  ok "incremental: first run uploads one object per file"
+
+  inc_job >"$tmp/out" 2>&1 || fail "second incremental run failed: $(cat "$tmp/out")"
+  grep -q "3 files, 0 new objects" "$tmp/out" || fail "second run should upload nothing: $(cat "$tmp/out")"
+  [ "$(n_objects)" = 3 ] || fail "second run changed the object count to $(n_objects)"
+  ok "incremental: a second run uploads nothing new"
+
+  printf charlie > "$tmp/media/c.txt"
+  inc_job >"$tmp/out" 2>&1 || fail "third incremental run failed: $(cat "$tmp/out")"
+  grep -q "4 files, 1 new objects" "$tmp/out" || fail "a new file should upload exactly one object: $(cat "$tmp/out")"
+  rm -rf "$tmp/tree-d1" && cp -a "$tmp/media" "$tmp/tree-d1"
+  ok "incremental: a new file uploads exactly one object"
+
+  echo dump-two | gzip > "$tmp/dumps/2026-12-02.sql.gz"
+  rm "$tmp/media/dir/b b.txt" && rmdir "$tmp/media/dir" # the manifest lists files, not empty directories
+  inc_job >"$tmp/out" 2>&1 || fail "next-day run failed: $(cat "$tmp/out")"
+  [ "$(n_objects)" = 4 ] || fail "a removed file's object must stay while an older manifest uses it (found $(n_objects))"
+  rm -rf "$tmp/tree-d2" && cp -a "$tmp/media" "$tmp/tree-d2"
+  restore_day 2026-12-01 d1
+  same_tree "$tmp/tree-d1" d1 "older day"
+  [ -n "$(find "$tmp/r-d1/media" -name a.txt -perm 600)" ] || fail "file mode 600 was not restored"
+  restore_day 2026-12-02 d2
+  same_tree "$tmp/tree-d2" d2 "newer day"
+  ok "incremental: removed file keeps its object; an older day restores its own tree, modes included"
+
+  d_sh 'touch -t 200001010000 media-2026-12-01.manifest.age 2026-12-01.sql.gz.age'
+  inc_job >"$tmp/out" 2>&1 || fail "retention run failed: $(cat "$tmp/out")"
+  d_sh 'test ! -e media-2026-12-01.manifest.age' || fail "the expired manifest was not pruned"
+  [ "$(n_objects)" = 3 ] || fail "after retention only the 3 objects of the kept manifest should remain (found $(n_objects))"
+  rm -rf "$tmp/r-d2" && restore_day 2026-12-02 d2
+  same_tree "$tmp/tree-d2" d2 "after retention"
+  ok "incremental: retention drops the expired manifest and only its unreferenced object"
+
+  src=$(snap)
+  rm -rf "$tmp/tampered" && cp -a "$src" "$tmp/tampered"
+  victim=$(find "$tmp/tampered/objects" -type f | head -n 1)
+  printf 'x' | dd of="$victim" bs=1 seek=100 conv=notrunc 2>/dev/null
+  expect_fail "restore of a tampered object" "restore failed|mismatch" \
+    ./scripts/restore-offsite.sh 2026-12-02 --source "$tmp/tampered" --identity "$tmp/identity.txt" --into "$tmp/r-tampered"
+
+  nl=$(printf 'x\ny')
+  printf bad > "$tmp/media/$nl"
+  echo dump-three | gzip > "$tmp/dumps/2026-12-03.sql.gz"
+  expect_fail "newline in a media file name" "newline" inc_job
+  rm "$tmp/media/$nl"
+
+  find "$tmp/media" -type f -delete
+  inc_job >"$tmp/out" 2>&1 || fail "empty media run failed: $(cat "$tmp/out")"
+  grep -q "0 files, 0 new objects" "$tmp/out" || fail "an empty media tree should log 0 files: $(cat "$tmp/out")"
+  restore_day 2026-12-03 d3
+  [ -d "$tmp/r-d3/media" ] && [ -z "$(find "$tmp/r-d3/media" -type f)" ] || fail "empty media tree did not restore as an empty tree"
+  ok "incremental: empty media tree, odd names and tampering are handled"
+  plant_media # later stages expect the two planted files again
+}
+
+# legacy: a media-YYYY-MM-DD.tar.age copy made before the incremental format must still restore.
+legacy_check() {
+  rm -rf "$tmp/legacy" "$tmp/r-legacy" && mkdir -p "$tmp/legacy" "$tmp/lmedia/sub"
+  printf legacy > "$tmp/lmedia/sub/old file.txt"
+  dc run --rm --no-deps -T --entrypoint sh -v "$tmp/lmedia:/m:ro" -v "$tmp/legacy:/l" -e R="$pub" db-backup -c \
+    'echo d | gzip > /tmp/d.gz && age -r "$R" -o /l/2026-11-01.sql.gz.age /tmp/d.gz && tar -C /m -cf - . | age -r "$R" -o /l/media-2026-11-01.tar.age' \
+    || fail "could not build a legacy copy"
+  ./scripts/restore-offsite.sh 2026-11-01 --source "$tmp/legacy" --identity "$tmp/identity.txt" --into "$tmp/r-legacy" >/dev/null \
+    || fail "legacy tar copy no longer restores"
+  diff -r "$tmp/r-legacy/media" "$tmp/lmedia" >/dev/null || fail "legacy restore differs"
+  ok "legacy: an old media-YYYY-MM-DD.tar.age copy still restores"
+}
+
 # --- path target --------------------------------------------------------------------------------
 stage_path() {
   setup
@@ -99,10 +209,22 @@ stage_path() {
   assert_destination
   assert_restore "$tmp/dest" path
 
-  d_sh 'touch -t 200001010000 2000-01-01.sql.gz.age media-2000-01-01.tar.age'
+  d_sh 'touch -t 200001010000 2000-01-01.sql.gz.age media-2000-01-01.tar.age media-2000-01-01.manifest.age'
   path_job >"$tmp/out" 2>&1 || fail "second path job failed: $(cat "$tmp/out")"
   assert_destination
   ok "retention: expired encrypted files were pruned"
+
+  JOB=path_job
+  # The job runs as root, so on a Linux host the destination is not readable by this user: copy it
+  # through a container and open the permissions on the copy.
+  snap() {
+    d=$(mktemp -d "$tmp/path-snap.XXXXXX")
+    dc run --rm --no-deps -T --entrypoint sh -v "$tmp/dest:/d:ro" -v "$d:/o" db-backup \
+      -c 'cp -a /d/. /o/ && chmod -R a+rwX /o' >/dev/null 2>&1 || fail "could not copy the destination"
+    echo "$d"
+  }
+  legacy_check
+  inc_checks
 
   expect_fail "path: read-only destination" "FAILED: cannot create" \
     run_job -e OFFSITE_TARGET=path -e OFFSITE_PATH=/offsite-ro/sub -v "$tmp/ro:/offsite-ro:ro"
@@ -142,10 +264,15 @@ stage_ssh() {
   dcs cp offsite-sshd:/dest "$tmp/ssh-dest" >/dev/null 2>&1 || fail "could not fetch the remote destination"
   assert_restore "$tmp/ssh-dest" ssh
 
-  d_sh 'touch -t 200001010000 2000-01-01.sql.gz.age media-2000-01-01.tar.age'
+  d_sh 'touch -t 200001010000 2000-01-01.sql.gz.age media-2000-01-01.tar.age media-2000-01-01.manifest.age'
   ssh_job >"$tmp/out" 2>&1 || fail "second ssh job failed: $(cat "$tmp/out")"
   assert_destination
   ok "retention: expired encrypted files were pruned on the remote host"
+
+  JOB=ssh_job
+  # snap runs inside $(...), so it cannot count: every call gets its own fresh directory.
+  snap() { d=$(mktemp -d "$tmp/ssh-snap.XXXXXX"); dcs cp offsite-sshd:/dest/. "$d" >/dev/null 2>&1 || fail "could not fetch the remote destination"; echo "$d"; }
+  inc_checks
 
   KNOWN_HOSTS="$tmp/known_hosts_wrong" expect_fail "ssh: host key does not match known_hosts" "FAILED: cannot reach" ssh_job
   SSH_HOST=no-such-host expect_fail "ssh: unreachable host" "FAILED: cannot reach" ssh_job

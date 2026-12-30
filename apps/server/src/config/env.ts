@@ -17,6 +17,8 @@ export interface Env {
   MEDIA_ROOT: string;
   /** Largest accepted upload in bytes. */
   MEDIA_MAX_BYTES: number;
+  /** Directory holding the backup jobs' status files; a read-only mount of the backup folder. */
+  STATUS_DIR: string;
 }
 
 const REQUIRED = [
@@ -65,5 +67,6 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     COOKIE_SECURE: source.COOKIE_SECURE !== 'false',
     MEDIA_ROOT: source.MEDIA_ROOT || './.data/media',
     MEDIA_MAX_BYTES: mediaMax,
+    STATUS_DIR: source.STATUS_DIR || '/backup',
   };
 }

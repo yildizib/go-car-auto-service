@@ -76,7 +76,7 @@ GRANT USAGE ON SCHEMA public TO ge_platform;
 
 ### Backups
 
-The `db-backup` service dumps the database once a day (`BACKUP_SCHEDULE`, UTC) to `<BACKUP_PATH>/YYYY-MM-DD.sql.gz`, for example `2026-12-29.sql.gz`, and deletes dumps older than `BACKUP_RETENTION_DAYS`. Run one now with `docker compose exec db-backup ge-backup`; verify with `./scripts/check-backup.sh`. Encrypted off-site copies (`OFFSITE_TARGET`, see `.env.example`) and every restore step are in the [pilot runbook](docs/RUNBOOK.md); verify with `./scripts/check-offsite.sh`.
+The `db-backup` service dumps the database once a day (`BACKUP_SCHEDULE`, UTC) to `<BACKUP_PATH>/YYYY-MM-DD.sql.gz`, for example `2026-12-29.sql.gz`, and deletes dumps older than `BACKUP_RETENTION_DAYS`. Run one now with `docker compose exec db-backup ge-backup`; verify with `./scripts/check-backup.sh`. Encrypted off-site copies (`OFFSITE_TARGET`, see `.env.example`) and every restore step are in the [pilot runbook](docs/RUNBOOK.md); verify with `./scripts/check-offsite.sh`. Set `ALERT_WEBHOOK_URL` to get a message when a backup fails or goes stale (verify with `./scripts/check-alerts.sh`); the admin **System** page shows backup age and disk space.
 
 ## Documentation
 

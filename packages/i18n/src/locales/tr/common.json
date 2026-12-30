@@ -183,7 +183,8 @@
     },
     "nav": {
       "tenants": "Tenantlar",
-      "provision": "Tenant oluştur"
+      "provision": "Tenant oluştur",
+      "system": "Sistem"
     },
     "tenants": {
       "title": "Tenantlar",
@@ -252,6 +253,34 @@
       "error": {
         "inactive": "Destek oturumu artık etkin değil.",
         "tooMany": "Çok fazla etkin oturum var. Önce birini bitirin."
+      }
+    },
+    "system": {
+      "title": "Sistem durumu",
+      "unknown": "Yedekleme durumu henüz okunamadı. Yedek işleri çalışınca burada görünür.",
+      "state": {
+        "ok": "Sağlıklı",
+        "dump_failed": "Yedek alınamadı",
+        "dump_stale": "Yedek eski",
+        "offsite_failed": "Dış kopya başarısız",
+        "offsite_stale": "Dış kopya eski",
+        "disk_low": "Disk alanı az",
+        "unknown": "Bilinmiyor",
+        "stale": "Durum eski"
+      },
+      "since": "Şu tarihten beri",
+      "lastDump": "Son yedek",
+      "lastOffsite": "Son dış kopya",
+      "never": "Henüz yok",
+      "offsiteDisabled": "Dış kopya kapalı",
+      "generatedAt": "Durum zamanı",
+      "disk": {
+        "title": "Disk alanı",
+        "backup": "Yedek diski",
+        "media": "Medya diski",
+        "data": "Veritabanı diski",
+        "unavailable": "Ölçülemedi",
+        "used": "%{{percent}} dolu"
       }
     }
   },

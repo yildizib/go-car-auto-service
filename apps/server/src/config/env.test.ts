@@ -17,6 +17,8 @@ describe('loadEnv', () => {
     expect(env.COOKIE_SECURE).toBe(true);
     expect(env.MEDIA_ROOT).toBe('./.data/media');
     expect(env.MEDIA_MAX_BYTES).toBe(10485760);
+    expect(env.STATUS_DIR).toBe('/backup');
+    expect(loadEnv({ ...GOOD, STATUS_DIR: '/x' }).STATUS_DIR).toBe('/x');
   });
 
   it('reads media settings and rejects an invalid size limit', () => {

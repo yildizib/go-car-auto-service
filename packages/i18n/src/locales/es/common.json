@@ -183,7 +183,8 @@
     },
     "nav": {
       "tenants": "Tenants",
-      "provision": "Crear tenant"
+      "provision": "Crear tenant",
+      "system": "Sistema"
     },
     "tenants": {
       "title": "Tenants",
@@ -252,6 +253,34 @@
       "error": {
         "inactive": "La sesión de soporte ya no está activa.",
         "tooMany": "Demasiadas sesiones activas. Finaliza una primero."
+      }
+    },
+    "system": {
+      "title": "Estado del sistema",
+      "unknown": "Todavía no se puede leer el estado de las copias. Aparece aquí cuando los trabajos de copia se hayan ejecutado.",
+      "state": {
+        "ok": "Correcto",
+        "dump_failed": "Falló la copia",
+        "dump_stale": "Copia antigua",
+        "offsite_failed": "Falló la copia externa",
+        "offsite_stale": "Copia externa antigua",
+        "disk_low": "Poco espacio en disco",
+        "unknown": "Desconocido",
+        "stale": "Estado antiguo"
+      },
+      "since": "En este estado desde",
+      "lastDump": "Última copia",
+      "lastOffsite": "Última copia externa",
+      "never": "Todavía no",
+      "offsiteDisabled": "La copia externa está desactivada",
+      "generatedAt": "Hora del estado",
+      "disk": {
+        "title": "Espacio en disco",
+        "backup": "Disco de copias",
+        "media": "Disco de medios",
+        "data": "Disco de la base de datos",
+        "unavailable": "Sin medir",
+        "used": "{{percent}}% usado"
       }
     }
   },

@@ -291,3 +291,20 @@ sequenceDiagram
 Every successful read writes a `support.read` audit row before the data is read; if that audit write fails the read fails and no data is returned. A read that then fails inside the callback (for example a visit of another tenant, `404`) rolls its `support.read` row back with the transaction; a denial persists its own `support.read.denied` row. Session start and end write `support.session.started` and `support.session.ended`. All of these carry `support_session_id` and appear in the tenant's own audit view, so a tenant can see when the platform looked at its data. Reading the audit through a support session does not write an `audit.view` row.
 
 **Admin PWA screens.** `/admin/login` runs the two steps in one card: password, then the 6-digit code. The challenge token is held in component state only. `/admin/tenants` lists tenants with their location and active-user counts. `/admin/support` starts a session (tenant, reason of at least 10 characters, duration) and lists the admin's sessions with an active, ended or expired badge; `/admin/support/:id` shows a banner with the tenant, the reason, a live countdown and an End button, plus read-only tabs (overview, locations, users, visits, audit) that contain no form controls. At expiry the countdown stops the tabs and no further read is issued; a `403 support_session_inactive` shows a translated message. `/admin/provision` posts the tenant form; the temporary password appears once in a handoff card and is discarded when the view is left or closed. A taken admin login (`409 login_taken`) is shown on the admin login field.
+
+## F17. Backup alerts and system health
+
+`ge-backup` and `ge-offsite` record each run in `<BACKUP_PATH>/.status.json` (times, sizes, a path-free last error, free and total bytes of the backup, media and data disks). The hourly `ge-watch` job reads it and keeps exactly one alert state in `<BACKUP_PATH>/.alert-state`: `ok`, `dump_failed`, `dump_stale` (no good dump for `ALERT_STALE_HOURS`, 30), `offsite_failed`, `offsite_stale` (6 hours more), or `disk_low` (free space under 10% or `ALERT_DISK_MIN_BYTES`, whichever is larger). A webhook (`ALERT_WEBHOOK_URL`, payload `{"text","state","since","host"}`) is sent on a state change, as a reminder every 24 hours while the state stays bad, and once as "recovered"; a failed delivery is retried the next hour. An unreadable status file leaves the state unchanged. With no URL the state is still recorded.
+
+The api reads both files through a read-only mount (`STATUS_DIR`, default `/backup`) and serves them to platform admins at `GET /api/v1/platform/system-health` (a staff token gets the same refusal as every `/platform` route). A missing or unreadable file reads as `unknown`, a status file older than 36 hours as `stale`; ages never go below 0 and a disk with no total shows no bar. The admin **System** page shows the state badge, the last dump and off-site times and three disk meters.
+
+```mermaid
+flowchart LR
+  A["ge-backup / ge-offsite"] --> B[".status.json"]
+  B --> C["ge-watch (hourly)"]
+  C --> D[".alert-state"]
+  C -->|change, 24 h reminder, recovery| E["Webhook"]
+  B --> F["api: GET /platform/system-health"]
+  D --> F
+  F --> G["Admin System page"]
+```

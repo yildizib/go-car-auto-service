@@ -10,6 +10,8 @@ import { SupportReadsController } from './support/support-reads.controller.js';
 import { SupportReadService } from './support/support-read.service.js';
 import { SupportSessionsController } from './support/support-sessions.controller.js';
 import { SupportSessionsService } from './support/support-sessions.service.js';
+import { SystemHealthController } from './system-health/system-health.controller.js';
+import { SystemHealthService } from './system-health/system-health.service.js';
 import { TenantsController } from './tenants/tenants.controller.js';
 import { TenantsService } from './tenants/tenants.service.js';
 
@@ -20,12 +22,14 @@ import { TenantsService } from './tenants/tenants.service.js';
     TenantsController,
     SupportSessionsController,
     SupportReadsController,
+    SystemHealthController,
   ],
   providers: [
     PlatformAuthService,
     TenantsService,
     SupportSessionsService,
     SupportReadService,
+    SystemHealthService,
     SessionRepository,
     { provide: APP_GUARD, useClass: PlatformAuthGuard },
   ],
