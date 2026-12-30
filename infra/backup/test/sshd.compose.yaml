@@ -1,0 +1,9 @@
+# Overlay for scripts/check-offsite.sh only:
+#   docker compose -f compose.yaml -f infra/backup/test/sshd.compose.yaml up -d offsite-sshd
+services:
+  offsite-sshd:
+    build:
+      context: infra/backup/test/sshd
+    environment:
+      AUTHORIZED_KEY: ${OFFSITE_TEST_PUBKEY:?set OFFSITE_TEST_PUBKEY}
+    networks: [internal]

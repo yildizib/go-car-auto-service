@@ -1,4 +1,8 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { findUndefinedKeys, placeholders, type SourceFile } from './audit.js';
 import { resources, SUPPORTED_LOCALES } from '../index.js';
 
 type Tree = { [key: string]: string | Tree };
@@ -30,6 +34,32 @@ describe('locale resources', () => {
         expect(value.trim(), `${lng}:${key}`).not.toBe('');
       }
     }
+  });
+
+  it('use the same interpolation placeholders in every language', () => {
+    for (const [key, value] of Object.entries(flat.tr!)) {
+      for (const lng of SUPPORTED_LOCALES) {
+        expect(placeholders(flat[lng]![key]!), `${lng}:${key}`).toEqual(placeholders(value));
+      }
+    }
+  });
+
+  it('define every literal key the apps use', () => {
+    const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../apps');
+    const sources: SourceFile[] = [];
+    const walk = (dir: string): void => {
+      for (const name of readdirSync(dir)) {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) walk(path);
+        else if (/\.tsx?$/.test(name) && !/\.(test|audit\.test)\.tsx?$/.test(name)) {
+          sources.push({ file: path.replace(root, 'apps'), text: readFileSync(path, 'utf8') });
+        }
+      }
+    };
+    walk(join(root, 'staff/src'));
+    walk(join(root, 'admin/src'));
+    expect(sources.length).toBeGreaterThan(20);
+    expect(findUndefinedKeys(sources, new Set(Object.keys(flat.tr!)))).toEqual([]);
   });
 
   it('cover the slice 0 keys', () => {

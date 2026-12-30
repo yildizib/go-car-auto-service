@@ -79,3 +79,10 @@ reuse the admin PWA's existing look: white rounded cards with the card shadow, t
 ended blue, expired amber), the soft tab buttons and the same header and navigation row as Tenants and Provision. The
 session banner uses the warning tone so a live support session is visible at a glance. Verdict: consistent with the
 existing admin screens; accepted that the prototype defines no support state.
+
+## Slice 4b-3 recheck
+
+Slice 4b-3 adds no screens. `parity.spec.ts` passed and the home screenshot pair was read again at 1280 px: the dark
+sidebar, the "Bugünün Özeti" heading, the four stat cards (the last one dark) and the two list cards match the
+prototype's layout. The known differences stay as recorded above (no search box, no role or locale selects in the
+header, no sidebar badges, simpler list rows). Verdict: unchanged, accepted.

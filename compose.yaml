@@ -88,14 +88,39 @@ services:
       BACKUP_DIR: /backup
       BACKUP_SCHEDULE: ${BACKUP_SCHEDULE:-30 2 * * *}
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      MEDIA_DIR: /media
+      OFFSITE_TARGET: ${OFFSITE_TARGET:-}
+      OFFSITE_PATH: ${OFFSITE_PATH:-/offsite}
+      OFFSITE_SSH_HOST: ${OFFSITE_SSH_HOST:-}
+      OFFSITE_SSH_USER: ${OFFSITE_SSH_USER:-}
+      OFFSITE_SSH_PORT: ${OFFSITE_SSH_PORT:-22}
+      OFFSITE_AGE_RECIPIENT: ${OFFSITE_AGE_RECIPIENT:-}
+      OFFSITE_RETENTION_DAYS: ${OFFSITE_RETENTION_DAYS:-30}
+      OFFSITE_SCHEDULE: ${OFFSITE_SCHEDULE:-30 3 * * *}
     volumes:
       # Physical disk on the server (BACKUP_PATH); ./.data/backup locally.
       - ${BACKUP_PATH:-./.data/backup}:/backup
+      # Media is read-only here: it is only archived for the off-site copy.
+      - ${MEDIA_PATH:-./.data/media}:/media:ro
+      # Destination when OFFSITE_TARGET=path (a second disk or mounted drive), mounted at OFFSITE_PATH.
+      - ${OFFSITE_DEST_PATH:-./.data/offsite}:${OFFSITE_PATH:-/offsite}
+      # SSH key and known_hosts when OFFSITE_TARGET=ssh (host paths, never in the repository).
+      - ${OFFSITE_SSH_KEY_PATH:-/dev/null}:/etc/goelectric/ssh/id:ro
+      - ${OFFSITE_SSH_KNOWN_HOSTS_PATH:-/dev/null}:/etc/goelectric/ssh/known_hosts:ro
     depends_on:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ['CMD-SHELL', 'pgrep crond >/dev/null && pg_isready -q']
+      # With the off-site job enabled, also require a success within 36 hours
+      # (a container younger than 36 hours that has not run it yet is still healthy).
+      test:
+        - CMD-SHELL
+        - >-
+          pgrep crond >/dev/null && pg_isready -q &&
+          { [ -z "$$OFFSITE_TARGET" ] ||
+          [ -n "$$(find /backup/.offsite-last-ok -mmin -2160 2>/dev/null)" ] ||
+          { [ ! -e /backup/.offsite-last-ok ] &&
+          [ -n "$$(find /etc/goelectric/backup.env -mmin -2160 2>/dev/null)" ]; }; }
       interval: 30s
       timeout: 5s
       retries: 3
