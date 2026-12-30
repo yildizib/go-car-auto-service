@@ -476,7 +476,8 @@
         "checkIn": "Llegó → Recepción",
         "open": "Abrir →"
       },
-      "error": "No se pudo cargar el resumen."
+      "error": "No se pudo cargar el resumen.",
+      "retry": "Reintentar"
     },
     "scan": {
       "button": "Escanear con la cámara",

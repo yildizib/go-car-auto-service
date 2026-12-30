@@ -476,7 +476,8 @@
         "checkIn": "Araç geldi → Kabul",
         "open": "Detayı aç →"
       },
-      "error": "Özet yüklenemedi."
+      "error": "Özet yüklenemedi.",
+      "retry": "Tekrar dene"
     },
     "scan": {
       "button": "Fotoğrafla oku",

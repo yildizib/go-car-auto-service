@@ -476,7 +476,8 @@
         "checkIn": "Arrived → Check-in",
         "open": "Open →"
       },
-      "error": "Could not load the summary."
+      "error": "Could not load the summary.",
+      "retry": "Try again"
     },
     "scan": {
       "button": "Scan with camera",
