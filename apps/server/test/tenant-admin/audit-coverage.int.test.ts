@@ -47,6 +47,9 @@ const COVERAGE: Record<string, Proof> = {
   'POST /visits/:id/cancel': { tables: ['service_visit'] },
   'POST /visits/:id/amendments': { tables: ['service_visit', 'record_amendment'] },
   'POST /visits/:id/media': { tables: ['media_asset', 'visit_media'] },
+  'POST /visits/:id/intake-captures': { tables: ['intake_capture'] },
+  // Stateless; its ocr.scan row is asserted in test/ocr/intake-scan.int.test.ts.
+  'POST /intake/scan': { action: 'ocr.scan' },
   'POST /visits/:id/media/:linkId/void': { tables: ['visit_media'] },
   'POST /visits/:id/operations': { tables: ['service_operation', 'operation_checklist_item'] },
   'PATCH /visits/:id/operations/:opId': { tables: ['service_operation'] },

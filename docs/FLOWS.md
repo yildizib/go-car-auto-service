@@ -49,6 +49,10 @@ flowchart LR
 
 In the PWA, staff can capture a photo with the device camera or pick an image file. If server-side OCR is enabled, it returns a candidate only; always show it for confirmation or correction before saving. When OCR is unavailable or fails, fall back to manual entry. Keep the source image with the intake record. VIN may be absent with a warning; foreign plates are free text.
 
+Scan, then attach (slice 4a). The scan is stateless: the browser downscales the photo to at most 1600 px JPEG and posts it with the field name to `POST /api/v1/intake/scan` (`visit.create` and an active location; 30 per minute per IP; JPEG, PNG or WebP only). The answer is `{available, candidate, confidence}`; any OCR-side failure is a `200` with `available: false`, so the typed field always keeps working. The server stores neither the image nor the value; it writes an `ocr.scan` audit row with the field, availability, whether a value was found and the confidence. The wizard holds the original photo in browser memory. Plate and VIN scanning is offered only in the new-vehicle form (an existing vehicle already has its plate); the odometer scan is always offered in the handover step. Nothing is filled until the user presses Use; Edit copies the candidate into the field for correction. A confidence below 0.6 is labelled uncertain. Only a user with `visit.create` sees the camera button.
+
+After the visit is created, the wizard uploads each held photo as an intake photo (only when the user has `media.add`) and then posts `POST /api/v1/visits/:id/intake-captures` with `{field, decision, ocrCandidate, confirmedValue, mediaLinkId}` per scanned field. The server compares each value with what the visit and vehicle saved, re-derives the decision (`manual`, `confirmed`, `corrected`) from the normalized candidate and value, and refuses a mismatch with `422 capture_mismatch`. A second post for a visit is `409 capture_exists`, which the client treats as done. If the upload or the post fails, the visit stays open and the wizard offers Retry (already uploaded photos are not sent again) or Skip and go to the visit.
+
 ```mermaid
 flowchart LR
   A["Plate, VIN, or odometer field"] --> B{"Input method"}
@@ -57,8 +61,9 @@ flowchart LR
   C --> D{"Candidate found?"}
   D -->|Yes| E["Confirm or correct candidate"]
   D -->|No| F
-  E --> G["Apply confirmed value and link image"]
+  E --> G["Apply confirmed value in the form"]
   F --> G
+  G --> H["Visit created: upload photos, record captures"]
 ```
 
 ## F5. Intake and visit creation
@@ -72,6 +77,7 @@ flowchart LR
   C --> D["Drop-off person and intake images"]
   D --> E["Review intake"]
   E --> F["Open visit at fixed location"]
+  F --> G["Attach scanned photos and capture records"]
 ```
 
 ## F6. Visit list and detail

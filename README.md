@@ -31,6 +31,10 @@ Service workers and camera access need HTTPS. Set `SITE_ADDRESS=https://<your-LA
 
 On the server set `SITE_ADDRESS` to the domain, `HTTP_PORT=80`, `HTTPS_PORT=443`, strong URL-safe passwords for the three `*_PASSWORD` values (e.g. `openssl rand -hex 32`; they are embedded in connection URLs), and `PGDATA_PATH`, `MEDIA_PATH`, `BACKUP_PATH` to directories on the mounted physical disk (`sudo chown -R 1000:1000 <MEDIA_PATH>`); uploaded photos live only there, up to `MEDIA_MAX_BYTES` (10 MB) each); also fresh `JWT_SECRET`, `PLATFORM_JWT_SECRET` (different) and `TOTP_ENCRYPTION_KEY` (`openssl rand -hex 32` each) and `COOKIE_SECURE=true`; then `docker compose up -d --build`. Caddy obtains certificates automatically. Update with `git pull && docker compose up -d --build`.
 
+### OCR (intake scan)
+
+The `ocr` service (`apps/ocr`) runs RapidOCR on ONNX Runtime with its models inside the image, so it never downloads anything at run time and works with no outbound network. Measured with the shipped image: about 683 MB on disk and about 140 MiB resident after a scan, so a 1 GB host is enough for it. The staff app offers a camera button on the plate, VIN and odometer fields; the result is only a proposal the user confirms. `OCR_ENABLED=false` turns the scan off (the fields stay manual) and `OCR_TIMEOUT_MS` (default 8000) limits the wait per scan. See `docs/FLOWS.md` F4.
+
 ### First platform admin
 
 Platform admins sign in with a password and an authenticator-app code, and they are created only from the server. With the stack running:

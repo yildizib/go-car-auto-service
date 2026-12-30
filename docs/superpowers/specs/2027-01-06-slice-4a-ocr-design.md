@@ -1,6 +1,6 @@
 # Slice 4a — Server-side OCR for intake: design
 
-Status: draft for approval. Parent spec: [PWA platform design](2026-12-29-pwa-platform-design.md) §11, slice 4. Slice 3 is merged. Slice 4 is split like slice 3: **4a (this document) delivers OCR**; 4b delivers platform support sessions, home summaries, off-site backups, PWA and locale audit tests and the pilot runbook. Flows: FLOWS F4 (capture) and F5 (intake); data: ERD `INTAKE_CAPTURE`.
+Status: approved and implemented (issue #18). Parent spec: [PWA platform design](2026-12-29-pwa-platform-design.md) §11, slice 4. Slice 3 is merged. Slice 4 is split like slice 3: **4a (this document) delivers OCR**; 4b delivers platform support sessions, home summaries, off-site backups, PWA and locale audit tests and the pilot runbook. Flows: FLOWS F4 (capture) and F5 (intake); data: ERD `INTAKE_CAPTURE`.
 
 ## Intent
 

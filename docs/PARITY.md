@@ -62,3 +62,12 @@ pairs were re-read by eye; the rest were judged from their landmarks.
 | Responsive shell | Sidebar from 820 px, bottom navigation below it, switching automatically with the viewport; the signed-in name is hidden under 560 px. Checked at 390 px (`visits-phone-app.png`) and 1280 px by `parity.spec.ts`. |
 | Audit (slice 3e) | Checked as a screenshot pair at 1280 px. Heading "Denetim İzi (Audit)", subtitle, list cards with action, time, actor and subject, and a sidebar item in the Yönetim group match. Differences, accepted: a filter bar above the list (the prototype has none; the real API needs it), the detail column stays empty until a row is chosen (the prototype preselects the first row), no record-number badge, no top search or count badges (shell). Phone: list and detail are separate views with a back button, covered by `audit-page.test.tsx`. |
 | Visit amendment (slice 3e) | Screenshot `visit-amend-app.png` read at 1280 px. The prototype has no amendment form; it follows the existing card, field, pill-button and green primary-button style. Two toggle pills ("Ziyareti düzelt", "Aracı düzelt") sit under the read-only callout; the saved state is a green status banner. Accepted: the callout still says the view is read-only, which stays true for ordinary edits. |
+
+## Intake scan (slice 4a)
+
+Screenshot `intake-scan.png` (saved by `e2e/tests/ocr-intake.spec.ts`) read at 1280 px.
+`docs/pwa-prototype/staff.html` has no camera or OCR control, so there is nothing to compare against; the scan
+follows the look of the existing screens. The "Fotoğrafla oku" button is the soft pill button used elsewhere, the
+result row ("Okunan: …", dark "Kullan" pill, soft "Düzenle" pill) sits directly under its field inside the white
+rounded card, and the field stays an ordinary text input. Verdict: consistent with the rest of the form; accepted
+that the prototype defines no scan state.
