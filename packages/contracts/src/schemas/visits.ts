@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { utcInstantSchema, validRange, versionSchema } from './front-desk-common.js';
+import {
+  amendmentReasonSchema,
+  utcInstantSchema,
+  validRange,
+  versionSchema,
+} from './front-desk-common.js';
 import { HistoryEntrySchema } from './history.js';
 
 export const OpenVisitRequestSchema = z
@@ -83,6 +88,45 @@ export const CloseVisitRequestSchema = z
   })
   .meta({ id: 'CloseVisitRequest' });
 export type CloseVisitRequest = z.infer<typeof CloseVisitRequestSchema>;
+
+const AMENDABLE_VISIT_FIELDS = [
+  'resultSummary',
+  'odometerKm',
+  'odometerUnavailableReason',
+  'pendingItemsReason',
+] as const;
+
+/**
+ * Corrects a closed visit. Needs a reason and at least one field. Giving `odometerKm` replaces an
+ * unavailable reason and vice versa; giving both is invalid. A null `pendingItemsReason` clears it.
+ */
+export const AmendVisitRequestSchema = z
+  .object({
+    version: versionSchema,
+    reason: amendmentReasonSchema,
+    resultSummary: trimmed(4000).optional(),
+    odometerKm: z.number().int().min(0).max(5_000_000).optional(),
+    odometerUnavailableReason: trimmed(500).optional(),
+    pendingItemsReason: trimmed(2000).nullable().optional(),
+  })
+  .refine((v) => AMENDABLE_VISIT_FIELDS.some((k) => v[k] !== undefined), {
+    message: 'at least one visit field is required',
+  })
+  .refine((v) => v.odometerKm === undefined || v.odometerUnavailableReason === undefined, {
+    message: 'give either the odometer reading or why it is unavailable',
+    path: ['odometerKm'],
+  })
+  .meta({ id: 'AmendVisitRequest' });
+export type AmendVisitRequest = z.infer<typeof AmendVisitRequestSchema>;
+
+/** Timeline data of `visit.amended`. `before` and `after` hold only the changed fields. */
+export const VisitAmendedDataSchema = z.object({
+  fields: z.array(z.enum(AMENDABLE_VISIT_FIELDS)).min(1),
+  before: z.record(z.string(), z.unknown()),
+  after: z.record(z.string(), z.unknown()),
+  reason: z.string(),
+});
+export type VisitAmendedData = z.infer<typeof VisitAmendedDataSchema>;
 
 export const CancelVisitRequestSchema = z
   .object({ version: versionSchema, cancellationReason: trimmed(2000) })

@@ -7,6 +7,7 @@
 
 export * from './addPartRequest';
 export * from './amendVehicleRequest';
+export * from './amendVisitRequest';
 export * from './appointmentView';
 export * from './appointmentViewCustomer';
 export * from './appointmentViewStatus';

@@ -12,17 +12,20 @@ import { HistoryModule } from './history/history.module.js';
 import { CustomersController } from './customers/customers.controller.js';
 import { CustomersService } from './customers/customers.service.js';
 import { VehiclesController } from './vehicles/vehicles.controller.js';
-import { AmendmentsModule } from './amendments/amendments.module.js';
+import { AmendmentsController } from './amendments/amendments.controller.js';
+import { VehicleAmendmentsService } from './amendments/vehicle-amendments.service.js';
+import { VisitAmendmentsService } from './amendments/visit-amendments.service.js';
 import { VehiclesService } from './vehicles/vehicles.service.js';
 
 @Module({
-  imports: [StaffAuthModule, HistoryModule, AmendmentsModule],
+  imports: [StaffAuthModule, HistoryModule],
   controllers: [
     CustomersController,
     VehiclesController,
     AppointmentsController,
     VisitsController,
     HistoryController,
+    AmendmentsController,
   ],
   providers: [
     CustomersService,
@@ -32,6 +35,8 @@ import { VehiclesService } from './vehicles/vehicles.service.js';
     VisitClosureService,
     HistoryReader,
     HistoryService,
+    VehicleAmendmentsService,
+    VisitAmendmentsService,
   ],
 })
 export class FrontDeskModule {}

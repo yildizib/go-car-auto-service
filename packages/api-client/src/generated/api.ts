@@ -23,6 +23,7 @@ import type {
 import type {
   AddPartRequest,
   AmendVehicleRequest,
+  AmendVisitRequest,
   AppointmentView,
   ArchiveRequest,
   AuthResponse,
@@ -4083,6 +4084,87 @@ export const useAmendVehicle = <TError = ErrorResponse, TContext = unknown>(
   TContext
 > => {
   return useMutation(getAmendVehicleMutationOptions(options), queryClient);
+};
+
+export const getAmendVisitUrl = (id: string) => {
+  return `/api/v1/visits/${id}/amendments`;
+};
+
+/**
+ * @summary Correct a closed visit
+ */
+export const amendVisit = async (
+  id: string,
+  amendVisitRequest: AmendVisitRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<VisitDetailView> => {
+  return geFetch<VisitDetailView>(getAmendVisitUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(amendVisitRequest),
+  });
+};
+
+export const getAmendVisitMutationKey = () => ['amendVisit'] as const;
+
+export const getAmendVisitMutationOptions = <TError = ErrorResponse, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof amendVisit>>,
+    TError,
+    AmendVisitMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof amendVisit>>,
+  TError,
+  AmendVisitMutationVariables,
+  TContext
+> => {
+  const mutationKey = getAmendVisitMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof amendVisit>>,
+    AmendVisitMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return amendVisit(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AmendVisitMutationResult = NonNullable<Awaited<ReturnType<typeof amendVisit>>>;
+export type AmendVisitMutationBody = AmendVisitRequest;
+export type AmendVisitMutationError = ErrorResponse;
+export type AmendVisitMutationVariables = { id: string; data: AmendVisitRequest };
+
+/** @summary Correct a closed visit */
+export const useAmendVisit = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof amendVisit>>,
+      TError,
+      AmendVisitMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof amendVisit>>,
+  TError,
+  AmendVisitMutationVariables,
+  TContext
+> => {
+  return useMutation(getAmendVisitMutationOptions(options), queryClient);
 };
 
 export const getListTemplatesUrl = (params?: ListTemplatesParams) => {
