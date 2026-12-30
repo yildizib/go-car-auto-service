@@ -157,7 +157,7 @@ export class OperationsController {
   @Post('operations/:opId/parts')
   @RequirePermissions('operation.update_open')
   @RequireActiveLocation()
-  @ApiOperation({ operationId: 'addOperationPart', summary: 'Record a replaced part' })
+  @ApiOperation({ operationId: 'addPart', summary: 'Record a replaced part' })
   @ApiResponse({ status: 201, type: OperationViewDto })
   @ApiResponse({ status: 409, type: ErrorDto, description: 'operation_voided' })
   addPart(
@@ -174,7 +174,7 @@ export class OperationsController {
   @HttpCode(200)
   @RequirePermissions('operation.update_open')
   @RequireActiveLocation()
-  @ApiOperation({ operationId: 'voidOperationPart', summary: 'Void a recorded part' })
+  @ApiOperation({ operationId: 'voidPart', summary: 'Void a recorded part' })
   @ApiResponse({ status: 200, type: OperationViewDto })
   @ApiResponse({ status: 409, type: ErrorDto, description: 'version_conflict, operation_voided' })
   voidPart(
