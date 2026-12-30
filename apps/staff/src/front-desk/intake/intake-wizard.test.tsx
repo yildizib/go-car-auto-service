@@ -69,6 +69,7 @@ function api(extra: Record<string, (body: unknown) => Response> = {}) {
     'GET /api/v1/customers': () => json(200, []),
     'GET /api/v1/vehicles': () => json(200, []),
     [`GET /api/v1/visits/${VISIT_ID}`]: () => json(200, visitDetail),
+    [`GET /api/v1/visits/${VISIT_ID}/operations`]: () => json(200, { operations: [] }),
     ...extra,
   });
 }
@@ -94,7 +95,7 @@ describe('intake wizard', () => {
       odometerKm: 1200,
       dropoff: { name: 'Ayşe Yılmaz', phone: '+905551112233' },
     });
-    expect(await screen.findByText(tr.visits.title)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /34 ABC 123/ })).toBeInTheDocument();
   });
 
   it('walk-in: selects a customer, then a vehicle, then the handover', async () => {
@@ -201,9 +202,11 @@ describe('intake wizard', () => {
             ? json(200, vehicle)
             : url.endsWith('/auth/refresh')
               ? refreshWith(PERMISSIONS)()
-              : url.includes(`/visits/${VISIT_ID}`)
-                ? json(200, visitDetail)
-                : json(404, { code: 'not_found' }),
+              : url.endsWith(`/visits/${VISIT_ID}/operations`)
+                ? json(200, { operations: [] })
+                : url.includes(`/visits/${VISIT_ID}`)
+                  ? json(200, visitDetail)
+                  : json(404, { code: 'not_found' }),
       );
     });
     renderApp(FROM_APPOINTMENT);
@@ -217,7 +220,7 @@ describe('intake wizard', () => {
     const submit = screen.getByRole('button', { name: tr.intake.submit });
     await u.dblClick(submit);
     release(json(201, visitDetail));
-    await waitFor(() => expect(screen.getByText(tr.visits.title)).toBeInTheDocument());
+    await screen.findByRole('heading', { name: /34 ABC 123/ });
     const posts = calls(mock, 'POST /api/v1/visits');
     expect(posts).toHaveLength(1);
     expect(bodyOf(posts[0])).toMatchObject({ dropoff: { nationalId: '12345678901' } });

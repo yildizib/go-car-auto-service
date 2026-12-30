@@ -189,6 +189,10 @@ export const serviceVisit = pgTable(
     odometerKm: integer('odometer_km'),
     odometerUnavailableReason: text('odometer_unavailable_reason'),
     openedAt: timestamptz('opened_at').notNull().defaultNow(),
+    resultSummary: text('result_summary'),
+    pendingItemsReason: text('pending_items_reason'),
+    cancellationReason: text('cancellation_reason'),
+    closedAt: timestamptz('closed_at'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     version: version(),
@@ -217,6 +221,12 @@ export const serviceVisit = pgTable(
     check(
       'service_visit_odometer_ck',
       sql`(${t.odometerKm} is not null)::int + (${t.odometerUnavailableReason} is not null)::int = 1`,
+    ),
+    check(
+      'service_visit_closure_fields',
+      sql`(${t.status} = 'open' and ${t.closedAt} is null and ${t.resultSummary} is null and ${t.pendingItemsReason} is null and ${t.cancellationReason} is null)
+        or (${t.status} = 'closed' and ${t.closedAt} is not null and coalesce(btrim(${t.resultSummary}), '') <> '' and ${t.cancellationReason} is null)
+        or (${t.status} = 'canceled' and coalesce(btrim(${t.cancellationReason}), '') <> '' and ${t.closedAt} is null and ${t.resultSummary} is null and ${t.pendingItemsReason} is null)`,
     ),
     index('service_visit_opened_idx').on(t.tenantId, t.openedAt),
     index('service_visit_vehicle_idx').on(t.tenantId, t.vehicleId),

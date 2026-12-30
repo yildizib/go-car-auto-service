@@ -6,6 +6,7 @@ import { totpNow } from '../support/totp.js';
 
 const tr = resources.tr.common;
 const work = tr.work;
+const closure = tr.closure;
 const suffix = Date.now().toString(36);
 const adminLogin = `ops-admin-${suffix}`;
 const newPassword = 'Changed-Pass-2026!';
@@ -33,10 +34,14 @@ async function api<T>(
 }
 
 /** Sets up the data the flow needs: a published template with a threshold and an open visit above it. */
+let apiToken = '';
+let revisionId = '';
+
 async function seed(page: Page): Promise<string> {
   const refreshed = await page.request.post('/api/v1/auth/refresh');
   expect(refreshed.ok()).toBe(true);
   const { accessToken } = (await refreshed.json()) as { accessToken: string };
+  apiToken = accessToken;
   const r = page.request;
 
   const template = await api<{
@@ -57,6 +62,7 @@ async function seed(page: Page): Promise<string> {
   });
   const draft = template.revisions[0];
   if (!draft) throw new Error('The template has no draft revision');
+  revisionId = draft.id;
   await api(r, accessToken, 'POST', `/templates/${template.id}/revisions/${draft.id}/publish`, {
     version: draft.version,
   });
@@ -107,7 +113,7 @@ test('a tenant admin works a visit: maintenance, free work, parts and voids', as
   await page.getByLabel(tr.auth.changePassword.new, { exact: true }).fill(newPassword);
   await page.getByLabel(tr.auth.changePassword.confirm).fill(newPassword);
   await page.getByRole('button', { name: tr.auth.changePassword.submit }).click();
-  await expect(page.getByRole('region', { name: 'home' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bugünün Özeti' })).toBeVisible();
 
   const visitId = await seed(page);
   await page.goto(`/visits/${visitId}`);
@@ -158,7 +164,11 @@ test('a tenant admin works a visit: maintenance, free work, parts and voids', as
   await page.getByRole('button', { name: work.create, exact: true }).click();
   await expect(page.getByRole('article', { name: 'Far ayarı' })).toBeVisible();
 
+  // The actor is shown on the operations.
+  await expect(page.getByText(/OPS Yönetici/u).first()).toBeVisible();
+
   // The timeline names the work in the visit's language, not a generic fallback.
+  await page.getByRole('tab', { name: tr.frontDesk.visits.tabs.timeline }).click();
   for (const code of [
     'operation.created',
     'checklist.item.updated',
@@ -168,6 +178,58 @@ test('a tenant admin works a visit: maintenance, free work, parts and voids', as
     await expect(page.getByText(tr.frontDesk.events[code]).first()).toBeVisible();
   }
 
-  // The actor is shown on the operations.
-  await expect(page.getByText(/OPS Yönetici/u).first()).toBeVisible();
+  // Closure shares this sign-in (staff sign-in is rate limited): a second visit with a pending
+  // checklist item is closed (the reason is mandatory) and this one is canceled.
+  const customer = await api<{ customer: { id: string } }>(
+    page.request,
+    apiToken,
+    'POST',
+    '/customers',
+    { kind: 'person', displayName: `Close Me ${suffix}` },
+  );
+  const vehicle = await api<{ id: string }>(page.request, apiToken, 'POST', '/vehicles', {
+    plate: `34 CL ${suffix.toUpperCase().slice(-4)}`,
+    customerId: customer.customer.id,
+  });
+  const second = await api<{ visit: { id: string } }>(page.request, apiToken, 'POST', '/visits', {
+    customerId: customer.customer.id,
+    vehicleId: vehicle.id,
+    odometerKm: 6200,
+    dropoff: { name: `Close Me ${suffix}`, phone: '+905551112233' },
+  });
+  await api(page.request, apiToken, 'POST', `/visits/${second.visit.id}/operations`, {
+    kind: 'maintenance',
+    templateRevisionId: revisionId,
+  });
+
+  await page.goto(`/visits/${second.visit.id}`);
+  await page.getByRole('tab', { name: tr.frontDesk.visits.tabs.handover }).click();
+  await expect(page.getByText(/2 bekleyen madde var/u)).toBeVisible();
+  await page.getByLabel(closure.resultSummary).fill('Bakım tamamlandı');
+  const submit = page.getByRole('button', { name: closure.submitClose });
+  await expect(submit).toBeDisabled();
+  await page.getByLabel(closure.pendingReason).fill('Parça stokta yok');
+  await submit.click();
+  await expect(page.getByRole('status')).toHaveText(closure.closed);
+  await expect(page.getByRole('tab', { name: tr.frontDesk.visits.tabs.timeline })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(page.getByText(tr.frontDesk.events['visit.closed'], { exact: true })).toBeVisible();
+  await expect(page.getByRole('note')).toContainText('Salt okunur');
+
+  await page.goto(`/visits/${visitId}`);
+  await page.getByRole('tab', { name: tr.frontDesk.visits.tabs.handover }).click();
+  await page.getByRole('button', { name: closure.modeCancel }).click();
+  await page.getByLabel(closure.cancelReason).fill('Müşteri vazgeçti');
+  await page.getByRole('button', { name: closure.submitCancel }).click();
+  await expect(page.getByRole('status')).toHaveText(closure.canceled);
+
+  await page.goto('/visits');
+  await expect(page.getByRole('listitem').filter({ hasText: `Close Me ${suffix}` })).toContainText(
+    tr.frontDesk.visits.closed,
+  );
+  await expect(page.getByRole('listitem').filter({ hasText: `Ops Test ${suffix}` })).toContainText(
+    tr.frontDesk.visits.canceled,
+  );
 });

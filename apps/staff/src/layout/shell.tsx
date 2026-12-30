@@ -20,16 +20,50 @@ const NAV: NavItem[] = [
   { to: '/team', label: 'team.nav', anyOf: ADMIN_PERMISSIONS },
 ];
 
+const GROUPS: { label: string; items: NavItem[] }[] = [
+  { label: 'frontDesk.nav.groupOperations', items: NAV.slice(0, 3) },
+  { label: 'frontDesk.nav.groupManagement', items: NAV.slice(3) },
+];
+
 export function Shell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const { session, logout } = useSession();
   const granted = session?.permissions ?? [];
-  const navItems = NAV.filter((item) => item.anyOf.some((a) => granted.some((p) => p === a)));
+  const allowed = (item: NavItem) => item.anyOf.some((a) => granted.some((p) => p === a));
+  const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter(allowed) })).filter(
+    (g) => g.items.length > 0,
+  );
   return (
-    <div className="min-h-dvh bg-bg text-ink">
-      <header className="flex flex-wrap items-center justify-between gap-3 bg-brand px-4 py-3 text-white">
+    <div className="min-h-dvh bg-bg text-ink md:grid md:grid-cols-[14rem_1fr]">
+      <aside className="bg-brand px-4 py-3 text-white md:min-h-dvh md:py-5">
         <h1 className="text-lg font-extrabold tracking-tight">{t('app.staffTitle')}</h1>
-        <div className="flex flex-wrap items-center gap-2">
+        {groups.length > 0 ? (
+          <nav
+            aria-label={t('frontDesk.nav.label')}
+            className="mt-2 flex flex-wrap gap-x-4 gap-y-1 md:mt-6 md:grid md:gap-4"
+          >
+            {groups.map((group) => (
+              <div key={group.label} className="flex flex-wrap items-center gap-2 md:grid md:gap-1">
+                <p className="hidden text-xs font-bold uppercase tracking-wide text-white/60 md:block">
+                  {t(group.label)}
+                </p>
+                {group.items.map((item) => (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    className="rounded-md px-2 py-1 text-sm font-bold text-white/80 hover:text-white"
+                    activeProps={{ className: 'bg-white/15 text-white', 'aria-current': 'page' }}
+                  >
+                    {t(item.label)}
+                  </Link>
+                ))}
+              </div>
+            ))}
+          </nav>
+        ) : null}
+      </aside>
+      <div className="min-w-0">
+        <header className="flex flex-wrap items-center justify-end gap-2 border-b border-line bg-surface px-4 py-2">
           <LocationSwitcher />
           {session ? (
             <>
@@ -43,21 +77,9 @@ export function Shell({ children }: { children: ReactNode }) {
           ) : null}
           <HealthIndicator />
           <LanguageSwitcher />
-        </div>
-      </header>
-      {navItems.length > 0 ? (
-        <nav
-          aria-label={t('frontDesk.nav.label')}
-          className="mx-auto flex max-w-3xl flex-wrap gap-3 px-4 pt-3"
-        >
-          {navItems.map((item) => (
-            <Link key={item.to} to={item.to} className="text-sm font-bold text-brand underline">
-              {t(item.label)}
-            </Link>
-          ))}
-        </nav>
-      ) : null}
-      <main className="mx-auto max-w-3xl p-4">{children}</main>
+        </header>
+        <main className="mx-auto max-w-5xl p-4">{children}</main>
+      </div>
     </div>
   );
 }

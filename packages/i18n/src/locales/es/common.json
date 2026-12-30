@@ -227,7 +227,9 @@
       "appointments": "Citas",
       "customers": "Clientes y vehículos",
       "visits": "Visitas",
-      "label": "Menú"
+      "label": "Menú",
+      "groupOperations": "Operaciones",
+      "groupManagement": "Gestión"
     },
     "common": {
       "loading": "Cargando…",
@@ -269,7 +271,7 @@
         "title": "Cliente",
         "contacts": "Contactos",
         "vehicles": "Añadir vehículo",
-        "history": "Historial",
+        "history": "Historial de servicio",
         "visits": "Visitas",
         "appointments": "Citas",
         "noHistory": "Aún no hay historial.",
@@ -355,7 +357,7 @@
     },
     "visits": {
       "title": "Visita",
-      "listTitle": "Visitas",
+      "listTitle": "Visitas de servicio",
       "from": "Desde",
       "to": "Hasta",
       "status": "Estado",
@@ -364,7 +366,7 @@
       "closed": "Cerrada",
       "canceled": "Cancelada",
       "none": "No hay visitas en este rango.",
-      "newIntake": "Nueva recepción",
+      "newIntake": "＋ Nueva recepción",
       "handovers": "Entregas",
       "dropoff": "Recepción",
       "pickup": "Devolución",
@@ -372,7 +374,22 @@
       "nationalId": "Documento",
       "odometer": "Kilometraje",
       "by": "Atendido por",
-      "back": "Volver a visitas"
+      "back": "Volver a visitas",
+      "listBack": "← Visitas",
+      "history": "Historial",
+      "readOnly": "Solo lectura. Editar requiere la sede activa correcta y una visita abierta.",
+      "partsHeading": "Piezas cambiadas",
+      "noParts": "Aún no hay piezas.",
+      "photos": "Fotos",
+      "noPhotos": "Aún no hay fotos.",
+      "voided": "Anulada",
+      "tabs": {
+        "work": "Operaciones",
+        "parts": "Piezas y Fotos",
+        "timeline": "Cronología",
+        "handover": "Entrega / Cancelar"
+      },
+      "listSubtitle": "Las visitas abiertas solo se editan en su sede activa."
     },
     "events": {
       "appointment.created": "Cita creada",
@@ -381,6 +398,8 @@
       "appointment.converted": "La cita pasó a visita",
       "visit.opened": "Visita abierta",
       "visit.handover.dropoff": "Vehículo recibido",
+      "visit.closed": "Visita cerrada tras la entrega",
+      "visit.canceled": "Visita cancelada",
       "operation.created": "Operación añadida",
       "operation.voided": "Operación anulada",
       "checklist.item.updated": "Elemento de la lista actualizado",
@@ -395,6 +414,12 @@
       "timeline": "Cronología",
       "none": "Aún no hay historial.",
       "current": "actual"
+    },
+    "home": {
+      "title": "Resumen de hoy",
+      "quick": "Acciones rápidas",
+      "newIntake": "Nueva recepción",
+      "visits": "Abrir visitas"
     }
   },
   "work": {
@@ -447,6 +472,32 @@
       "operation_voided": "Esta operación fue anulada.",
       "template_unavailable": "Esta plantilla ya no está disponible.",
       "forbidden": "No tienes permiso para hacer esto."
+    }
+  },
+  "closure": {
+    "modeClose": "Entregar y cerrar",
+    "modeCancel": "Cancelar",
+    "resultSummary": "Resumen del resultado *",
+    "pendingReason": "Motivo de los elementos pendientes *",
+    "pickupName": "Nombre completo de quien recoge el vehículo *",
+    "submitClose": "Entregar y bloquear ✓",
+    "cancelReason": "Motivo de la cancelación *",
+    "submitCancel": "Cancelar la visita",
+    "noPending": "Sin elementos pendientes ✓",
+    "pendingCount_one": "{{count}} elemento pendiente",
+    "pendingCount_other": "{{count}} elementos pendientes",
+    "summary": "{{operations}} operaciones · {{parts}} piezas · ",
+    "noPermission": "Cerrar o cancelar requiere el rol de Jefe o Tenant Admin.",
+    "locked": "Esta visita está bloqueada porque está cerrada o pertenece a otra sede.",
+    "closed": "Visita cerrada tras la entrega.",
+    "canceled": "Visita cancelada.",
+    "errors": {
+      "pending_reason_required": "Escriba el motivo de los elementos pendientes.",
+      "visit_not_open": "Esta visita ya no está abierta.",
+      "version_conflict": "Otra persona actualizó la visita. Recargue la página e inténtelo de nuevo.",
+      "wrong_location": "Esta visita pertenece a otra sede.",
+      "forbidden": "No tiene permiso para esto.",
+      "generic": "No se pudo completar la acción. Inténtelo de nuevo."
     }
   }
 }

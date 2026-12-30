@@ -61,7 +61,7 @@ test('tenant admin creates, publishes and revises a template', async ({ page }) 
   await page.context().clearCookies();
   await signIn(page, adminLogin, state.adminTemp);
   await changePassword(page, state.adminTemp);
-  await expect(page.getByRole('region', { name: 'home' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bugünün Özeti' })).toBeVisible();
   await page.getByRole('link', { name: tr.team.nav }).click();
   await manageTemplates(page);
 });

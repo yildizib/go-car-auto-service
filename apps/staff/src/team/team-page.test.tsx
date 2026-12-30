@@ -132,7 +132,7 @@ describe('team administration', () => {
   it('shell links to the team page only with an administration permission', async () => {
     baseApi({}, ['customer.read']);
     const first = renderApp('/');
-    await screen.findByRole('region', { name: 'home' });
+    await screen.findByRole('heading', { name: tr.frontDesk.home.title });
     expect(screen.queryByRole('link', { name: tr.team.nav })).not.toBeInTheDocument();
     first.unmount();
     baseApi({}, ['location.manage']);

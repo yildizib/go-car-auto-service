@@ -227,7 +227,9 @@
       "appointments": "Randevular",
       "customers": "Müşteri & Araç",
       "visits": "Ziyaretler",
-      "label": "Menü"
+      "label": "Menü",
+      "groupOperations": "Operasyon",
+      "groupManagement": "Yönetim"
     },
     "common": {
       "loading": "Yükleniyor…",
@@ -240,7 +242,7 @@
       "back": "Geri"
     },
     "customers": {
-      "title": "Müşteri & Araç",
+      "title": "Müşteri & Araçlar",
       "searchLabel": "Ara (ad, telefon, plaka)",
       "customersHeading": "Müşteriler",
       "vehiclesHeading": "Araçlar",
@@ -269,7 +271,7 @@
         "title": "Müşteri",
         "contacts": "İletişim",
         "vehicles": "Araç ekle",
-        "history": "Geçmiş",
+        "history": "Servis Geçmişi",
         "visits": "Ziyaretler",
         "appointments": "Randevular",
         "noHistory": "Geçmiş yok.",
@@ -327,7 +329,7 @@
       }
     },
     "intake": {
-      "title": "Araç kabul",
+      "title": "Araç Kabulü",
       "receive": "Kabul et",
       "select": "Seç",
       "change": "Değiştir",
@@ -355,7 +357,7 @@
     },
     "visits": {
       "title": "Ziyaret",
-      "listTitle": "Ziyaretler",
+      "listTitle": "Servis Ziyaretleri",
       "from": "Başlangıç tarihi",
       "to": "Bitiş tarihi",
       "status": "Durum",
@@ -364,7 +366,7 @@
       "closed": "Kapalı",
       "canceled": "İptal",
       "none": "Bu aralıkta ziyaret yok.",
-      "newIntake": "Yeni kabul",
+      "newIntake": "＋ Yeni Kabul",
       "handovers": "Teslimler",
       "dropoff": "Teslim alma",
       "pickup": "Teslim verme",
@@ -372,7 +374,22 @@
       "nationalId": "Kimlik no",
       "odometer": "Kilometre",
       "by": "İşlemi yapan",
-      "back": "Ziyaretlere dön"
+      "back": "Ziyaretlere dön",
+      "listBack": "← Ziyaret Listesi",
+      "history": "Servis Geçmişi",
+      "readOnly": "Salt okunur görünüm. Düzenlemek için aktif şube eşleşmeli ve ziyaret açık olmalıdır.",
+      "partsHeading": "Değişen Parçalar",
+      "noParts": "Henüz parça eklenmedi.",
+      "photos": "Fotoğraflar",
+      "noPhotos": "Henüz fotoğraf yok.",
+      "voided": "İptal edildi",
+      "tabs": {
+        "work": "İşlemler",
+        "parts": "Parça & Foto",
+        "timeline": "Zaman Çizelgesi",
+        "handover": "Teslim / İptal"
+      },
+      "listSubtitle": "Açık ziyaretler yalnızca bulunduğunuz şubede düzenlenebilir."
     },
     "events": {
       "appointment.created": "Randevu oluşturuldu",
@@ -381,6 +398,8 @@
       "appointment.converted": "Randevu ziyarete dönüştü",
       "visit.opened": "Ziyaret açıldı",
       "visit.handover.dropoff": "Araç teslim alındı",
+      "visit.closed": "Ziyaret teslim edilerek kapatıldı",
+      "visit.canceled": "Ziyaret iptal edildi",
       "operation.created": "İş eklendi",
       "operation.voided": "İş iptal edildi",
       "checklist.item.updated": "Kontrol maddesi güncellendi",
@@ -395,6 +414,12 @@
       "timeline": "Zaman çizelgesi",
       "none": "Geçmiş kaydı yok.",
       "current": "güncel"
+    },
+    "home": {
+      "title": "Bugünün Özeti",
+      "quick": "Hızlı işlemler",
+      "newIntake": "Yeni kabul",
+      "visits": "Ziyaretleri aç"
     }
   },
   "work": {
@@ -447,6 +472,32 @@
       "operation_voided": "Bu işlem iptal edilmiş.",
       "template_unavailable": "Bu şablon artık kullanılamıyor.",
       "forbidden": "Bu işlem için yetkiniz yok."
+    }
+  },
+  "closure": {
+    "modeClose": "Teslim Ederek Kapat",
+    "modeCancel": "İptal Et",
+    "resultSummary": "Sonuç Özeti *",
+    "pendingReason": "Bekleyen Maddeler İçin Gerekçe *",
+    "pickupName": "Aracı Teslim Alan Ad Soyad *",
+    "submitClose": "Teslim Et ve Kilitle ✓",
+    "cancelReason": "İptal Gerekçesi *",
+    "submitCancel": "Ziyareti İptal Et",
+    "noPending": "Bekleyen madde yok ✓",
+    "pendingCount_one": "{{count}} bekleyen madde var",
+    "pendingCount_other": "{{count}} bekleyen madde var",
+    "summary": "{{operations}} işlem · {{parts}} parça · ",
+    "noPermission": "Kapatma/iptal için Şef veya Tenant Admin rolü gerekir.",
+    "locked": "Bu ziyaret kapalı veya başka şubeye ait olduğu için kilitlidir.",
+    "closed": "Ziyaret teslim edilerek kapatıldı.",
+    "canceled": "Ziyaret iptal edildi.",
+    "errors": {
+      "pending_reason_required": "Bekleyen maddeler için gerekçe yazın.",
+      "visit_not_open": "Bu ziyaret artık açık değil.",
+      "version_conflict": "Ziyaret başka biri tarafından güncellendi. Sayfayı yenileyip tekrar deneyin.",
+      "wrong_location": "Bu ziyaret başka bir şubeye ait.",
+      "forbidden": "Bu işlem için yetkiniz yok.",
+      "generic": "İşlem tamamlanamadı. Tekrar deneyin."
     }
   }
 }

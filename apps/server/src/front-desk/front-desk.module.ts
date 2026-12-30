@@ -6,6 +6,7 @@ import { HistoryController } from './history/history.controller.js';
 import { HistoryService } from './history/history.service.js';
 import { HistoryReader } from './history/history.reader.js';
 import { VisitsController } from './visits/visits.controller.js';
+import { VisitClosureService } from './visits/visit-closure.service.js';
 import { VisitsService } from './visits/visits.service.js';
 import { HistoryModule } from './history/history.module.js';
 import { CustomersController } from './customers/customers.controller.js';
@@ -27,6 +28,7 @@ import { VehiclesService } from './vehicles/vehicles.service.js';
     VehiclesService,
     AppointmentsService,
     VisitsService,
+    VisitClosureService,
     HistoryReader,
     HistoryService,
   ],

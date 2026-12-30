@@ -62,7 +62,7 @@ test('tenant admin signs in, changes password, creates a technician with two loc
   await staffSignIn(page, tenantAdminLogin, state.adminTemp);
   expect((await login).ok()).toBe(true);
   await changePassword(page, state.adminTemp);
-  await expect(page.getByRole('region', { name: 'home' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bugünün Özeti' })).toBeVisible();
 
   await page.getByRole('link', { name: tr.team.nav }).click();
   await page.getByRole('tab', { name: tr.team.tabs.locations }).click();

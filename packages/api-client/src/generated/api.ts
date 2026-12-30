@@ -26,6 +26,8 @@ import type {
   ArchiveRequest,
   AuthResponse,
   CancelAppointmentRequest,
+  CancelVisitRequest,
+  CloseVisitRequest,
   CreateAppointmentRequest,
   CreateCustomerRequest,
   CreateCustomerResponse,
@@ -3549,6 +3551,171 @@ export function useGetVisit<TData = Awaited<ReturnType<typeof getVisit>>, TError
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+export const getCloseVisitUrl = (id: string) => {
+  return `/api/v1/visits/${id}/close`;
+};
+
+/**
+ * @summary Hand the vehicle over and lock the visit
+ */
+export const closeVisit = async (
+  id: string,
+  closeVisitRequest: CloseVisitRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<VisitDetailView> => {
+  return geFetch<VisitDetailView>(getCloseVisitUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(closeVisitRequest),
+  });
+};
+
+export const getCloseVisitMutationKey = () => ['closeVisit'] as const;
+
+export const getCloseVisitMutationOptions = <TError = ErrorResponse, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof closeVisit>>,
+    TError,
+    CloseVisitMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof closeVisit>>,
+  TError,
+  CloseVisitMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCloseVisitMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof closeVisit>>,
+    CloseVisitMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return closeVisit(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CloseVisitMutationResult = NonNullable<Awaited<ReturnType<typeof closeVisit>>>;
+export type CloseVisitMutationBody = CloseVisitRequest;
+export type CloseVisitMutationError = ErrorResponse;
+export type CloseVisitMutationVariables = { id: string; data: CloseVisitRequest };
+
+/** @summary Hand the vehicle over and lock the visit */
+export const useCloseVisit = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof closeVisit>>,
+      TError,
+      CloseVisitMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof closeVisit>>,
+  TError,
+  CloseVisitMutationVariables,
+  TContext
+> => {
+  return useMutation(getCloseVisitMutationOptions(options), queryClient);
+};
+
+export const getCancelVisitUrl = (id: string) => {
+  return `/api/v1/visits/${id}/cancel`;
+};
+
+/**
+ * @summary Cancel an open visit with a reason
+ */
+export const cancelVisit = async (
+  id: string,
+  cancelVisitRequest: CancelVisitRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<VisitDetailView> => {
+  return geFetch<VisitDetailView>(getCancelVisitUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(cancelVisitRequest),
+  });
+};
+
+export const getCancelVisitMutationKey = () => ['cancelVisit'] as const;
+
+export const getCancelVisitMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof cancelVisit>>,
+    TError,
+    CancelVisitMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof cancelVisit>>,
+  TError,
+  CancelVisitMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCancelVisitMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof cancelVisit>>,
+    CancelVisitMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return cancelVisit(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CancelVisitMutationResult = NonNullable<Awaited<ReturnType<typeof cancelVisit>>>;
+export type CancelVisitMutationBody = CancelVisitRequest;
+export type CancelVisitMutationError = ErrorResponse;
+export type CancelVisitMutationVariables = { id: string; data: CancelVisitRequest };
+
+/** @summary Cancel an open visit with a reason */
+export const useCancelVisit = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof cancelVisit>>,
+      TError,
+      CancelVisitMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof cancelVisit>>,
+  TError,
+  CancelVisitMutationVariables,
+  TContext
+> => {
+  return useMutation(getCancelVisitMutationOptions(options), queryClient);
+};
 
 export const getGetCustomerHistoryUrl = (id: string) => {
   return `/api/v1/customers/${id}/history`;

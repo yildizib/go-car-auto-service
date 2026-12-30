@@ -17,7 +17,7 @@ interface Tokens {
 }
 
 interface TokenSource {
-  /** CSS variable holding the brand colour, or null to read the header background. */
+  /** CSS variable holding the brand colour, or null to read the brand bar background. */
   brandVar: string | null;
   accentVar: string;
 }
@@ -41,7 +41,7 @@ function readTokens(page: Page, source: TokenSource): Promise<Tokens> {
       probe.remove();
       return value;
     };
-    const header = document.querySelector('header');
+    const header = document.querySelector('aside, header');
     const body = getComputedStyle(document.body);
     return {
       background: body.backgroundColor,
@@ -69,7 +69,7 @@ for (const surface of surfaces) {
     await page.screenshot({ path: shot('prototype') });
 
     await page.goto(surface.app);
-    await expect(page.locator('header h1')).toBeVisible();
+    await expect(page.locator('aside h1, header h1')).toBeVisible();
     const app = await readTokens(page, appSource);
     await page.screenshot({ path: shot('app') });
 

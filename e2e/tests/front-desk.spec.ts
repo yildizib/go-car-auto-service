@@ -65,7 +65,7 @@ test('platform admin provisions a tenant; its admin creates a Reception user', a
   await page.context().clearCookies();
   await signIn(page, adminLogin, state.adminTemp);
   await changePassword(page, state.adminTemp);
-  await expect(page.getByRole('region', { name: 'home' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bugünün Özeti' })).toBeVisible();
   await page.getByRole('link', { name: tr.team.nav }).click();
   await page.getByRole('tab', { name: tr.team.tabs.users }).click();
   await page.getByRole('button', { name: tr.team.users.add }).click();
@@ -84,7 +84,7 @@ test('Reception creates a customer and a vehicle', async ({ page }) => {
   await changePassword(page, state.receptionTemp);
   const merkez = page.getByRole('button', { name: 'Merkez' });
   if (await merkez.isVisible().catch(() => false)) await merkez.click();
-  await expect(page.getByRole('region', { name: 'home' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bugünün Özeti' })).toBeVisible();
 
   await page.getByRole('link', { name: fd.nav.customers }).click();
   await page.getByRole('button', { name: fd.customers.add }).click();
@@ -127,8 +127,10 @@ test('Reception books tomorrow 10:00 and receives the vehicle through the wizard
 
   await expect(page).toHaveURL(/\/visits\//u);
   await expect(page.getByText(plate).first()).toBeVisible();
+  await page.getByRole('tab', { name: fd.visits.tabs.handover }).click();
   await expect(page.getByText(/\*{8}901/u)).toBeVisible();
   await expect(page.getByText(nationalId)).toHaveCount(0);
+  await page.getByRole('tab', { name: fd.visits.tabs.timeline }).click();
   await expect(page.getByText(fd.events['visit.opened'])).toBeVisible();
 
   // Same session: the sign-in limit is per IP and the specs share one stack.

@@ -70,3 +70,21 @@ export const ListVisitsQuerySchema = z
   })
   .refine(validRange, { message: 'Range must be positive and at most 31 days', path: ['to'] });
 export type ListVisitsQuery = z.infer<typeof ListVisitsQuerySchema>;
+
+const trimmed = (max: number) => z.string().trim().min(1).max(max);
+
+export const CloseVisitRequestSchema = z
+  .object({
+    version: versionSchema,
+    resultSummary: trimmed(4000),
+    pickupName: trimmed(200),
+    /** Required by the server when pending checklist items exist. */
+    pendingItemsReason: trimmed(2000).optional(),
+  })
+  .meta({ id: 'CloseVisitRequest' });
+export type CloseVisitRequest = z.infer<typeof CloseVisitRequestSchema>;
+
+export const CancelVisitRequestSchema = z
+  .object({ version: versionSchema, cancellationReason: trimmed(2000) })
+  .meta({ id: 'CancelVisitRequest' });
+export type CancelVisitRequest = z.infer<typeof CancelVisitRequestSchema>;

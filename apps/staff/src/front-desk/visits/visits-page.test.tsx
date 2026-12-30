@@ -98,8 +98,11 @@ describe('visit screens', () => {
   it('detail shows the masked national id only and the localised timeline', async () => {
     stub([entry('visit.opened'), entry('visit.handover.dropoff'), entry('something.new', 'x')]);
     renderApp(`/visits/${VISIT_ID}`);
+    const u = userEvent.setup();
+    await u.click(await screen.findByRole('tab', { name: tr.visits.tabs.handover }));
     expect(await screen.findByText('*******8901')).toBeInTheDocument();
     expect(screen.queryByText('12345678901')).not.toBeInTheDocument();
+    await u.click(screen.getByRole('tab', { name: tr.visits.tabs.timeline }));
     const timeline = screen.getByRole('list', { name: tr.visits.timeline });
     expect(within(timeline).getByText(tr.events['visit.opened'])).toBeInTheDocument();
     expect(within(timeline).getByText(tr.events['visit.handover.dropoff'])).toBeInTheDocument();

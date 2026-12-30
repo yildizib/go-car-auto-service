@@ -6,6 +6,6 @@ import base from './playwright.config';
 export default defineConfig({
   ...base,
   testIgnore: [],
-  testMatch: 'visual.spec.ts',
+  testMatch: ['visual.spec.ts', 'parity.spec.ts'],
   use: { ...base.use, serviceWorkers: 'block' },
 });
