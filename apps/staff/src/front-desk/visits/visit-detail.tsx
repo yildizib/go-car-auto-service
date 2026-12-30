@@ -30,7 +30,9 @@ export function VisitDetail({ visitId }: { visitId: string }) {
             {tab === 'work' ? (
               <WorkSection visitId={visitId} visitStatus={detail.visit.status} />
             ) : null}
-            {tab === 'parts' ? <PartsTab visitId={visitId} /> : null}
+            {tab === 'parts' ? (
+              <PartsTab visitId={visitId} visitStatus={detail.visit.status} />
+            ) : null}
             {tab === 'timeline' ? (
               <Timeline entries={detail.timeline} label={t('frontDesk.visits.timeline')} />
             ) : null}

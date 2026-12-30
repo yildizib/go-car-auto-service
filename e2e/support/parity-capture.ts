@@ -107,6 +107,21 @@ export const screens: ParityScreen[] = [
     ],
   },
   {
+    name: 'visit-photos',
+    openPrototype: async (page) => {
+      await openFirstVisit(page);
+      await page.locator('[data-act="visit-tab"][data-val="parts"]').click();
+    },
+    appPath: '/visits/{visit}',
+    openApp: async (page) => {
+      await page.getByRole('tab', { name: 'Parça & Foto' }).click();
+    },
+    landmarks: [
+      { role: 'heading', name: 'Fotoğraflar' },
+      { role: 'button', name: 'Fotoğraf Ekle' },
+    ],
+  },
+  {
     name: 'team',
     openPrototype: nav('admin'),
     appPath: '/team',

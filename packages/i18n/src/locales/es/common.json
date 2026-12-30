@@ -501,5 +501,38 @@
       "forbidden": "No tiene permiso para esto.",
       "generic": "No se pudo completar la acción. Inténtelo de nuevo."
     }
+  },
+  "photos": {
+    "title": "Fotos",
+    "empty": "Sin fotos.",
+    "loading": "Cargando…",
+    "targetIntake": "Recepción",
+    "targetOperation": "Operación: {{title}}",
+    "attachTo": "Vincular a",
+    "attachIntake": "Recepción (general)",
+    "attachOperation": "Operación: {{title}}",
+    "file": "Foto",
+    "previewAlt": "Vista previa de la foto elegida",
+    "thumbAlt": "Foto: {{target}}",
+    "add": "Añadir foto",
+    "adding": "Subiendo…",
+    "added": "Foto añadida",
+    "void": "Anular",
+    "voidReason": "Motivo de la anulación",
+    "voidConfirm": "Anular foto",
+    "voidCancel": "Cancelar",
+    "locked": "Esta visita está bloqueada: cerrada, cancelada o de otra sede. Las fotos son de solo lectura.",
+    "noPermission": "No tienes permiso para añadir fotos.",
+    "errors": {
+      "not_an_image": "Solo se pueden añadir imágenes.",
+      "file_too_large": "El archivo es demasiado grande (máximo 10 MB).",
+      "unsupported_media_type": "Este tipo de archivo no es compatible. Usa JPEG, PNG, WebP o HEIC.",
+      "media_limit_reached": "Una visita admite como máximo 50 fotos.",
+      "operation_invalid": "La operación elegida ya no es válida.",
+      "visit_not_open": "La visita ya no está abierta.",
+      "wrong_location": "Esta visita pertenece a otra sede.",
+      "generic": "No se pudo completar la acción. Inténtalo de nuevo.",
+      "thumbFailed": "No se pudo cargar la vista previa."
+    }
   }
 }

@@ -58,3 +58,4 @@ pairs were re-read by eye; the rest were judged from their landmarks.
 | Appointments, Team | Match (layout through the shell). Accepted: audit view and trash (slice 3e). |
 | Customers, Customer detail, Intake, Visits | Match on headings, wording, counts, badge colours and subtitle. |
 | Visit detail and handover | Match: header, tabs, read-only callout, close and cancel forms. The back control is a link, not a button (better navigation semantics); the landmark checks the link. |
+| Visit photos (Parts & Photos tab) | Match: two white rounded cards (parts, photos) side by side, attach-to select, file input, green add button. Accepted: native file input look; the prototype has no thumbnail grid or void flow (slice 3d adds them). |

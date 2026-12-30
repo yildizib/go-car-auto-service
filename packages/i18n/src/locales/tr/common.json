@@ -501,5 +501,38 @@
       "forbidden": "Bu işlem için yetkiniz yok.",
       "generic": "İşlem tamamlanamadı. Tekrar deneyin."
     }
+  },
+  "photos": {
+    "title": "Fotoğraflar",
+    "empty": "Fotoğraf yok.",
+    "loading": "Yükleniyor…",
+    "targetIntake": "Araç kabulü",
+    "targetOperation": "İşlem: {{title}}",
+    "attachTo": "Bağlanacak yer",
+    "attachIntake": "Araç kabulü (genel)",
+    "attachOperation": "İşlem: {{title}}",
+    "file": "Fotoğraf",
+    "previewAlt": "Seçilen fotoğrafın önizlemesi",
+    "thumbAlt": "Fotoğraf: {{target}}",
+    "add": "Fotoğraf Ekle",
+    "adding": "Yükleniyor…",
+    "added": "Fotoğraf eklendi",
+    "void": "İptal et",
+    "voidReason": "İptal nedeni",
+    "voidConfirm": "Fotoğrafı iptal et",
+    "voidCancel": "Vazgeç",
+    "locked": "Bu ziyaret kilitli: kapalı, iptal edilmiş ya da başka bir lokasyona ait. Fotoğraflar yalnızca görüntülenebilir.",
+    "noPermission": "Fotoğraf eklemek için yetkiniz yok.",
+    "errors": {
+      "not_an_image": "Yalnızca görüntü dosyaları eklenebilir.",
+      "file_too_large": "Dosya çok büyük (en fazla 10 MB).",
+      "unsupported_media_type": "Bu dosya türü desteklenmiyor. JPEG, PNG, WebP veya HEIC kullanın.",
+      "media_limit_reached": "Bu ziyaret için en fazla 50 fotoğraf eklenebilir.",
+      "operation_invalid": "Seçilen işlem artık geçerli değil.",
+      "visit_not_open": "Ziyaret artık açık değil.",
+      "wrong_location": "Bu ziyaret başka bir lokasyona ait.",
+      "generic": "Fotoğraf işlemi tamamlanamadı. Tekrar deneyin.",
+      "thumbFailed": "Önizleme yüklenemedi."
+    }
   }
 }
