@@ -18,6 +18,11 @@ def test_turkish_pattern_beats_longer_noise_token() -> None:
     assert parse_plate(lines) == Candidate("34ABC123", 0.8)
 
 
+def test_turkish_plate_split_across_lines_is_joined_in_order() -> None:
+    lines = [("34", 0.99), ("ABC", 0.97), ("123", 0.98)]
+    assert parse_plate(lines) == Candidate("34ABC123", 0.97)
+
+
 def test_foreign_plate_returns_longest_alnum_token_with_reduced_confidence() -> None:
     result = parse_plate([("B", 0.9), ("AB-CD 1234", 0.8)])
     assert result is not None

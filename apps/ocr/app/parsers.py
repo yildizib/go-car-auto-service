@@ -52,7 +52,19 @@ def parse_plate(lines: list[Line]) -> Candidate | None:
             )
             if better:
                 free = Candidate(value, score * FREE_PLATE_FACTOR)
-    return turkish or free
+    return turkish or _joined_turkish_plate(lines) or free
+
+
+def _joined_turkish_plate(lines: list[Line]) -> Candidate | None:
+    # Recognizers often return `34`, `ABC`, `123` as separate boxes; try
+    # neighbouring pairs and triples in reading order.
+    for size in (2, 3):
+        for start in range(len(lines) - size + 1):
+            window = lines[start : start + size]
+            value = _alnum("".join(text for text, _ in window))
+            if TURKISH_PLATE.match(value):
+                return Candidate(value, min(score for _, score in window))
+    return None
 
 
 def parse_vin(lines: list[Line]) -> Candidate | None:
