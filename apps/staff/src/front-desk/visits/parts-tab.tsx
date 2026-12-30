@@ -18,7 +18,7 @@ export function PartsTab({
   const list = useListOperations(visitId);
   const parts = (list.data?.operations ?? []).flatMap((operation) => operation.parts);
   return (
-    <div className="grid gap-3 md:grid-cols-2">
+    <div className="grid gap-3 min-[1080px]:grid-cols-2">
       <section
         className="grid content-start gap-2 rounded-xl bg-surface p-4 shadow-card"
         aria-label={t('frontDesk.visits.partsHeading')}

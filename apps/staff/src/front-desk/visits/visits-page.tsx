@@ -44,7 +44,7 @@ export function VisitsPage() {
           </Link>
         ) : null}
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 min-[560px]:grid-cols-2 min-[820px]:grid-cols-3">
         <TextField
           label={t('frontDesk.visits.from')}
           type="date"

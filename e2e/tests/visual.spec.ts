@@ -28,7 +28,7 @@ const surfaces = [
 ] as const;
 
 const prototypeSource: TokenSource = { brandVar: '--brand', accentVar: '--accent' };
-const appSource: TokenSource = { brandVar: null, accentVar: '--color-accent' };
+const appSource: TokenSource = { brandVar: '--color-brand', accentVar: '--color-accent' };
 
 /** Reads the shared design tokens as computed (normalised) values. */
 function readTokens(page: Page, source: TokenSource): Promise<Tokens> {
