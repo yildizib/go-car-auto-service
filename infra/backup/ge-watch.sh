@@ -88,5 +88,6 @@ fi
 
 umask 077
 printf 'state=%s\nsince=%s\nsentState=%s\nsentAt=%s\n' "$state" "$since" "$sent_state" "$sent_at" > "$STATE.partial"
+chmod 644 "$STATE.partial"
 mv -f "$STATE.partial" "$STATE"
 log "state $state"

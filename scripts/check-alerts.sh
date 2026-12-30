@@ -23,7 +23,9 @@ stage_status() {
   [ "$(st '.generatedAt | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$")')" = true ] || fail "generatedAt is not a UTC timestamp"
   raw=$(dc exec -T db-backup cat /backup/.status.json)
   echo "$raw" | grep -Eq '/backup|/media|/pgdata|PGPASSWORD' && fail "status file leaks a path or a secret"
-  ok "status: dump entry, disk meters, UTC timestamp, no paths or secrets"
+  # The api runs as another user and reads the status files through a read-only mount.
+  [ "$(dc exec -T db-backup stat -c %a /backup/.status.json | tr -d '\r')" = 644 ] || fail "status file is not world-readable (mode 644)"
+  ok "status: dump entry, disk meters, UTC timestamp, no paths or secrets, readable by the api"
 
   # Off-site disabled: recorded as enabled=false.
   dc run --rm --no-deps -T --entrypoint ge-offsite -e OFFSITE_TARGET= db-backup >/dev/null
@@ -95,6 +97,7 @@ stage_alerts() {
   watch 0 $hook >/dev/null
   expect_count 0 "healthy first run"
   alert_state | grep -q '^state=ok$' || fail "healthy first run: state is not ok"
+  [ "$(dc exec -T db-backup stat -c %a /backup/.alert-state | tr -d '\r')" = 644 ] || fail "alert state is not world-readable (mode 644)"
   ok "healthy first run sends nothing"
 
   watch 40 $hook >"$tmp/watch.out"

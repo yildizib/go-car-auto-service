@@ -22,6 +22,8 @@ ge_status_update() {
   done
   jq --arg s "$section" --argjson p "$patch" --arg now "$(date -u +%FT%TZ)" \
     '.[$s] = ((.[$s] // {}) + $p) | .generatedAt = $now' "$base" > "$STATUS_FILE.partial"
+  # No secrets in here, and the api (another user) reads it through a read-only mount.
+  chmod 644 "$STATUS_FILE.partial"
   mv -f "$STATUS_FILE.partial" "$STATUS_FILE"
   rm -f "$STATUS_FILE.base"
 }
