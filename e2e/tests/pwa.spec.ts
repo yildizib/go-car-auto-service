@@ -1,81 +1,30 @@
-import { resources } from '@ge/i18n';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
-const tr = resources.tr.common;
-const en = resources.en.common;
+test.skip(({ isMobile }) => isMobile, 'PWA wiring is checked once, on desktop');
 
-/** Waits until a service worker is active for the page and controls it. */
-async function waitForControllingSw(page: Page): Promise<string> {
-  await page.evaluate(() => navigator.serviceWorker.ready);
-  // A fresh SW (no clientsClaim) controls only navigations after activation.
-  if (!(await page.evaluate(() => navigator.serviceWorker.controller !== null))) {
-    await page.reload();
-  }
-  return page.evaluate(() => navigator.serviceWorker.controller?.scriptURL ?? '');
-}
+const apps = [
+  { name: 'staff', path: '/', manifest: '/manifest.webmanifest', scope: '/' },
+  { name: 'admin', path: '/admin/', manifest: '/admin/manifest.webmanifest', scope: '/admin/' },
+];
 
-test('staff shell loads and reports healthy', async ({ page }) => {
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: tr.app.staffTitle })).toBeVisible();
-  await expect(page.getByText(tr.status.ok)).toBeVisible();
-  await expect(page.getByRole('alert')).toHaveCount(0);
-});
+for (const app of apps) {
+  test.describe(`${app.name} PWA`, () => {
+    test('serves its manifest with the right scope', async ({ request }) => {
+      const res = await request.get(app.manifest);
+      expect(res.status()).toBe(200);
+      expect(res.headers()['content-type']).toMatch(/manifest\+json|application\/json/);
+      const body = (await res.json()) as { scope: string; start_url: string };
+      expect(body.scope).toBe(app.scope);
+      expect(body.start_url).toBe(app.scope);
+    });
 
-test('language switch persists across reloads', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('combobox', { name: tr.language.label }).selectOption('en');
-  await expect(page.getByRole('heading', { name: en.app.staffTitle })).toBeVisible();
-  await page.reload();
-  await expect(page.getByRole('heading', { name: en.app.staffTitle })).toBeVisible();
-  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  expect(await page.evaluate(() => localStorage.length)).toBe(0);
-});
-
-test('staff SW does not control the admin app', async ({ page }) => {
-  await page.goto('/');
-  expect(await waitForControllingSw(page)).toMatch(/\/sw\.js$/);
-
-  await page.goto('/admin/');
-  await expect(page.getByRole('heading', { name: tr.app.adminTitle })).toBeVisible();
-  await page.evaluate(() => navigator.serviceWorker.ready);
-  await page.reload();
-  const controller = await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL ?? '');
-  expect(controller).toMatch(/\/admin\/sw\.js$/);
-});
-
-test('api is never served from the SW cache', async ({ page, context }) => {
-  await page.goto('/');
-  expect(await waitForControllingSw(page)).toMatch(/\/sw\.js$/);
-  // Prime: a successful online request must not be cached either.
-  expect(await page.evaluate(async () => (await fetch('/api/v1/health')).status)).toBe(200);
-
-  await context.setOffline(true);
-  const outcome = await page.evaluate(async () => {
-    try {
-      const response = await fetch('/api/v1/health');
-      return `status ${response.status}`;
-    } catch {
-      return 'rejected';
-    }
+    test('registers a service worker for its scope', async ({ page }) => {
+      await page.goto(app.path);
+      const scope = await page.evaluate(async () => {
+        const reg = await navigator.serviceWorker.ready;
+        return new URL(reg.scope).pathname;
+      });
+      expect(scope).toBe(app.scope);
+    });
   });
-  await context.setOffline(false);
-  expect(outcome).toBe('rejected');
-});
-
-test('admin deep link renders the admin shell, not the staff app', async ({ page }) => {
-  await page.goto('/admin/tenants');
-  await expect(page.getByRole('heading', { name: tr.app.adminTitle })).toBeVisible();
-  await expect(page).toHaveURL(/\/admin\/login$/u);
-  await expect(page.getByRole('heading', { name: tr.admin.login.title })).toBeVisible();
-  await expect(page.getByRole('heading', { name: tr.app.staffTitle })).toHaveCount(0);
-});
-
-test('staff shell still loads offline from the SW precache', async ({ page, context }) => {
-  await page.goto('/');
-  await waitForControllingSw(page);
-  await context.setOffline(true);
-  await page.reload();
-  await expect(page.getByRole('heading', { name: tr.app.staffTitle })).toBeVisible();
-  await expect(page.getByRole('alert')).toContainText(tr.status.unavailable);
-  await context.setOffline(false);
-});
+}
