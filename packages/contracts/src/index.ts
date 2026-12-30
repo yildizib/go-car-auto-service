@@ -10,3 +10,4 @@ export * from './schemas/appointments.js';
 export * from './schemas/history.js';
 export * from './schemas/history-views.js';
 export * from './schemas/visits.js';
+export * from './schemas/templates.js';
