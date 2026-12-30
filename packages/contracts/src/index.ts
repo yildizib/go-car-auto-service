@@ -17,3 +17,4 @@ export * from './schemas/audit.js';
 export * from './schemas/intake.js';
 export * from './schemas/home.js';
 export * from './schemas/support.js';
+export * from './schemas/system-health.js';

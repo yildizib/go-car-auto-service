@@ -4196,6 +4196,38 @@
           "platform-support"
         ]
       }
+    },
+    "/api/v1/platform/system-health": {
+      "get": {
+        "operationId": "getSystemHealth",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemHealth"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Backup, off-site copy and disk status reported by the backup jobs",
+        "tags": [
+          "platform-system-health"
+        ]
+      }
     }
   },
   "info": {
@@ -7659,6 +7691,139 @@
           "expiresAt",
           "endedAt",
           "state"
+        ]
+      },
+      "SystemHealthState": {
+        "type": "string",
+        "enum": [
+          "ok",
+          "dump_failed",
+          "dump_stale",
+          "offsite_failed",
+          "offsite_stale",
+          "disk_low",
+          "unknown",
+          "stale"
+        ]
+      },
+      "DiskMeter": {
+        "type": "object",
+        "properties": {
+          "freeBytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "totalBytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "freePercent": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "freeBytes",
+          "totalBytes",
+          "freePercent"
+        ]
+      },
+      "SystemHealth": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/SystemHealthState"
+          },
+          "since": {
+            "type": "string",
+            "nullable": true
+          },
+          "generatedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "dump": {
+            "type": "object",
+            "properties": {
+              "lastOkAt": {
+                "type": "string",
+                "nullable": true
+              },
+              "ageHours": {
+                "type": "number",
+                "minimum": 0,
+                "nullable": true
+              },
+              "bytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "nullable": true
+              }
+            },
+            "required": [
+              "lastOkAt",
+              "ageHours",
+              "bytes"
+            ]
+          },
+          "offsite": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "lastOkAt": {
+                "type": "string",
+                "nullable": true
+              },
+              "ageHours": {
+                "type": "number",
+                "minimum": 0,
+                "nullable": true
+              },
+              "lastError": {
+                "type": "string",
+                "nullable": true
+              }
+            },
+            "required": [
+              "enabled",
+              "lastOkAt",
+              "ageHours",
+              "lastError"
+            ]
+          },
+          "disk": {
+            "type": "object",
+            "properties": {
+              "backup": {
+                "$ref": "#/components/schemas/DiskMeter"
+              },
+              "media": {
+                "$ref": "#/components/schemas/DiskMeter"
+              },
+              "data": {
+                "$ref": "#/components/schemas/DiskMeter"
+              }
+            },
+            "required": [
+              "backup",
+              "media",
+              "data"
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "since",
+          "generatedAt",
+          "dump",
+          "offsite",
+          "disk"
         ]
       }
     }

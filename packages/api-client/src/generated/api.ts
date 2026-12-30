@@ -83,6 +83,7 @@ import type {
   SetVehicleCustomerRequest,
   StartSupportSessionRequest,
   SupportSession,
+  SystemHealth,
   TemplateListEntry,
   TemplateRevisionView,
   TemplateSuggestions,
@@ -8964,6 +8965,132 @@ export function useGetSupportAuditEvent<
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
     queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSupportAuditEvent>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getGetSystemHealthUrl = () => {
+  return `/api/v1/platform/system-health`;
+};
+
+/**
+ * @summary Backup, off-site copy and disk status reported by the backup jobs
+ */
+export const getSystemHealth = async (
+  options?: Parameters<typeof geFetch>[1],
+): Promise<SystemHealth> => {
+  return geFetch<SystemHealth>(getGetSystemHealthUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetSystemHealthQueryKey = () => {
+  const queryKey = [`/api/v1/platform/system-health`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getSystemHealth>>,
+    ErrorResponse
+  >;
+};
+
+export const getGetSystemHealthQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSystemHealth>>,
+  TError = ErrorResponse,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSystemHealth>>, TError, TData>>;
+  request?: SecondParameter<typeof geFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetSystemHealthQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSystemHealth>>> = ({ signal }) =>
+    getSystemHealth({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSystemHealth>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSystemHealth>>, TError> };
+};
+
+export type GetSystemHealthQueryResult = NonNullable<Awaited<ReturnType<typeof getSystemHealth>>>;
+export type GetSystemHealthQueryError = ErrorResponse;
+
+/** @summary Backup, off-site copy and disk status reported by the backup jobs */
+export function useGetSystemHealth<
+  TData = Awaited<ReturnType<typeof getSystemHealth>>,
+  TError = ErrorResponse,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSystemHealth>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSystemHealth>>,
+          TError,
+          Awaited<ReturnType<typeof getSystemHealth>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSystemHealth>>, TError>;
+};
+/** @summary Backup, off-site copy and disk status reported by the backup jobs */
+export function useGetSystemHealth<
+  TData = Awaited<ReturnType<typeof getSystemHealth>>,
+  TError = ErrorResponse,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSystemHealth>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSystemHealth>>,
+          TError,
+          Awaited<ReturnType<typeof getSystemHealth>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSystemHealth>>, TError>;
+};
+/** @summary Backup, off-site copy and disk status reported by the backup jobs */
+export function useGetSystemHealth<
+  TData = Awaited<ReturnType<typeof getSystemHealth>>,
+  TError = ErrorResponse,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSystemHealth>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSystemHealth>>, TError>;
+};
+/** @summary Backup, off-site copy and disk status reported by the backup jobs */
+export function useGetSystemHealth<
+  TData = Awaited<ReturnType<typeof getSystemHealth>>,
+  TError = ErrorResponse,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSystemHealth>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSystemHealth>>, TError>;
+} {
+  const queryOptions = getGetSystemHealthQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSystemHealth>>, TError>;
   };
 
   return withQueryKey(query, queryOptions.queryKey);
