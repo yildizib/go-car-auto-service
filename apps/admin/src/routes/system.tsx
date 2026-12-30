@@ -64,7 +64,7 @@ function SystemPage() {
   const { t } = useTranslation();
   const query = useGetSystemHealth();
   const health = query.data;
-  const known = health && health.state !== 'unknown';
+  const known = health && health.generatedAt !== null;
   const dumpAt = health ? when(health.dump.lastOkAt) : null;
   const offsiteAt = health ? when(health.offsite.lastOkAt) : null;
   const since = health ? when(health.since) : null;

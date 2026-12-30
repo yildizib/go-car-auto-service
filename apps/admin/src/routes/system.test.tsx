@@ -77,6 +77,12 @@ describe('admin System page', () => {
     expect(screen.queryAllByRole('meter')).toHaveLength(0);
   });
 
+  it('unknown state with a readable status file (no alert state yet) still shows the meters', async () => {
+    await open(health({ state: 'unknown', since: null }));
+    expect(await screen.findByText(tr.unknown)).toBeInTheDocument();
+    expect(screen.getAllByRole('meter')).toHaveLength(3);
+  });
+
   it('a disabled off-site copy says so', async () => {
     await open(
       health({ offsite: { enabled: false, lastOkAt: null, ageHours: null, lastError: null } }),

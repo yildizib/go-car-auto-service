@@ -1,6 +1,6 @@
 # Pilot runbook
 
-How to install, operate, back up and restore Go Electric on one server. Every command here is taken from the compose file or from a script that CI runs (`smoke-stack.sh`, `check-backup.sh`, `check-offsite.sh`). Values come from `.env` (template: `.env.example`); never commit `.env`.
+How to install, operate, back up and restore Go Electric on one server. Every command here is taken from the compose file or from a script that CI runs (`smoke-stack.sh`, `check-backup.sh`, `check-offsite.sh`, `check-alerts.sh`). Values come from `.env` (template: `.env.example`); never commit `.env`.
 
 ## 1. Prerequisites
 
@@ -41,7 +41,8 @@ Keep a copy of `.env` somewhere safe and off the server. Losing `TOTP_ENCRYPTION
 - `docker compose ps`: every service is `healthy` (the proxy, api, postgres, ocr and db-backup have health checks).
 - `ls -l <BACKUP_PATH>`: today's `YYYY-MM-DD.sql.gz` exists (the dump runs at `BACKUP_SCHEDULE`, UTC).
 - When off-site is on: `<BACKUP_PATH>/.offsite-last-ok` is younger than 36 hours. The `db-backup` health check fails when it is older, so `docker compose ps` shows it as `unhealthy`.
-- `docker compose logs --since 24h db-backup`: look for `off-site:` lines and failed dumps.
+- The admin **System** page (platform admin sign-in) shows the state badge, the last dump and off-site times and the three disk meters. Anything but a green badge needs a look (section 6a).
+- `docker compose logs --since 24h db-backup`: look for `off-site:` and `alerts:` lines and failed dumps.
 
 ## 5. How backups work
 
@@ -50,7 +51,7 @@ Keep a copy of `.env` somewhere safe and off the server. Losing `TOTP_ENCRYPTION
 | Database dump `YYYY-MM-DD.sql.gz` | `BACKUP_PATH`, plain gzip, same disk as the data               | daily at `BACKUP_SCHEDULE`              |
 | Retention of local dumps         | dumps older than `BACKUP_RETENTION_DAYS` (14) are deleted      | after each successful dump              |
 | Off-site dump copy               | `YYYY-MM-DD.sql.gz.age`, encrypted with `age`                  | daily at `OFFSITE_SCHEDULE`             |
-| Off-site media copy              | `media-YYYY-MM-DD.tar.age`, a full encrypted tar of the media  | daily at `OFFSITE_SCHEDULE`             |
+| Off-site media copy              | `objects/<sha256>.age` (one per distinct file) and `media-YYYY-MM-DD.manifest.age` | daily at `OFFSITE_SCHEDULE`             |
 | Off-site retention               | files older than `OFFSITE_RETENTION_DAYS` (30) are deleted     | after each successful off-site run      |
 
 Details of the off-site job:
@@ -59,7 +60,7 @@ Details of the off-site job:
 - Transfers go to `.partial` names, are verified by SHA-256 (over SSH too) and only then renamed, so a half-written file never looks complete.
 - With `OFFSITE_TARGET=ssh` the host key is pinned (`StrictHostKeyChecking=yes` with your known_hosts file) and the key is used in batch mode.
 - With `OFFSITE_TARGET` unset the job is off and the container logs `off-site disabled`.
-- Media is copied as a full tar every run. Incremental sync is deferred (see `docs/PLAN.md`).
+- Media is incremental: a file is encrypted and uploaded once, named after the SHA-256 of its content; each run uploads only the missing objects and then one encrypted manifest for the day (path, hash, size, mode). Retention removes expired manifests and then any object no kept manifest lists. Older `media-YYYY-MM-DD.tar.age` copies still restore. A file name that contains a newline or a tab fails the run.
 
 Run a copy now: `docker compose exec db-backup ge-backup` (dump) and `docker compose exec db-backup ge-offsite` (off-site).
 
@@ -108,6 +109,19 @@ OFFSITE_DEST_PATH=/mnt/offsite
 - **age key:** make a new pair, change `OFFSITE_AGE_RECIPIENT`, `docker compose up -d db-backup`. Old files stay readable only with the old identity: keep it until they age out of retention.
 - **SSH key:** make a new key, add its public half on the backup host, change `OFFSITE_SSH_KEY_PATH`, apply, run one off-site backup, then remove the old public key from the backup host.
 
+## 6a. Alerts and the System page
+
+Set `ALERT_WEBHOOK_URL` in `.env` (a Slack-compatible or Mattermost incoming webhook, or any relay that forwards to email), then `docker compose up -d db-backup`. The URL is a secret: it is never logged. The hourly `ge-watch` job posts `{"text","state","since","host"}` when the state changes, every 24 hours while it stays bad, and once when it recovers. Check it now with `docker compose exec db-backup ge-watch` (logs `alerts: state ok`). With no URL the state is still recorded and shown on the System page. Thresholds: `ALERT_STALE_HOURS` (30; the off-site copy gets 6 more) and `ALERT_DISK_MIN_BYTES` (5 GiB).
+
+| State | Meaning | What to do |
+| ----- | ------- | ---------- |
+| `dump_failed` | the last `ge-backup` run failed | `docker compose logs db-backup`, fix the cause, run `docker compose exec db-backup ge-backup` |
+| `dump_stale` | no good dump for 30 hours | check that `db-backup` is running and `BACKUP_SCHEDULE`, then run `ge-backup` |
+| `offsite_failed` | the last `ge-offsite` run failed (the System page shows the reason) | check the destination disk or SSH host, then run `docker compose exec db-backup ge-offsite` |
+| `offsite_stale` | no good off-site copy for 36 hours | same as above; also check `OFFSITE_SCHEDULE` |
+| `disk_low` | free space on the backup, media or data disk is under 10% or 5 GiB | free space or grow the disk before the next dump |
+| `unknown` / `stale` (System page only) | no status file yet, or it is older than 36 hours | the backup jobs are not running: `docker compose ps db-backup` |
+
 ## 7. Restore
 
 ### 7.1 Database from a local dump
@@ -129,7 +143,7 @@ On the machine that holds the identity file, with the encrypted files in `<dir>`
 ./scripts/restore-offsite.sh 2026-12-29 --source <dir> --identity identity.txt --into ./restore
 ```
 
-This writes `./restore/2026-12-29.sql.gz` and `./restore/media/`, owned by the user who ran it. It refuses an `--into` that is inside, or contains, the live `PGDATA_PATH`, `MEDIA_PATH` or `BACKUP_PATH`, and a wrong identity makes it fail. Then:
+This writes `./restore/2026-12-29.sql.gz` and `./restore/media/`, owned by the user who ran it. It restores the day's media from its manifest (each object is decrypted and its SHA-256 checked; a missing or altered object fails the restore) or, for older copies, from `media-2026-12-29.tar.age`. Empty directories are not restored. It refuses an `--into` that is inside, or contains, the live `PGDATA_PATH`, `MEDIA_PATH` or `BACKUP_PATH`, and a wrong identity makes it fail. Then:
 
 1. Load the dump as in 7.1.
 2. Copy the media back: `rsync -a ./restore/media/ <MEDIA_PATH>/`, then `sudo chown -R 1000:1000 <MEDIA_PATH>`.
