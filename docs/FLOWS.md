@@ -131,6 +131,8 @@ flowchart LR
 
 The default Chief and Tenant Admin roles can close/cancel. Closure needs a result summary, reasons for pending checklist items, and the pickup person's name. The delivering staff member and UTC instant come from the authenticated server operation and server application clock; the client sends no event time. The client shows the returned UTC instant in the device's local time. Cancellation needs a reason and has no pickup event. A closed visit is read-only.
 
+Implementation (slice 3c): `POST /visits/:id/close` (`visit.close`) and `POST /visits/:id/cancel` (`visit.cancel`) take the visit `version`. The server locks the visit row, then answers `404`, `403 wrong_location`, `409 visit_not_open` and `409 version_conflict` in that order. A close with pending checklist items of non-voided operations and no `pendingItemsReason` returns `400 pending_reason_required`; without pending items the reason is not stored. One transaction sets the status, writes the pickup handover (name only) and a `visit.closed` / `visit.canceled` timeline event. Closed and canceled visits are immutable in the database.
+
 ```mermaid
 flowchart LR
   A["Open visit"] --> B{"Close or cancel"}

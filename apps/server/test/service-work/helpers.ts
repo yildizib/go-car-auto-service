@@ -12,6 +12,12 @@ export interface ServiceWorkTenant {
   reception: { loginName: string; membershipId: string };
   /** Holds `visit.read` plus every Work key, at the first location. */
   technician: { loginName: string; membershipId: string };
+  /** Holds `visit.read`, `visit.close` and `visit.cancel` at the first location. */
+  chief: { loginName: string; membershipId: string };
+  /** Holds `visit.read` and `visit.close` only. */
+  closeOnly: { loginName: string; membershipId: string };
+  /** Same keys as `chief`, but only at the second location. */
+  otherChief: { loginName: string; membershipId: string };
   /** A second location of the same tenant. */
   otherLocationId: string;
   /** Holds the same keys as `technician`, but only at the second location. */
@@ -47,6 +53,13 @@ export async function seedServiceWork(t: TestApp, prefix: string): Promise<Servi
     admin: await make('admin', ['template.manage']),
     reception: await make('reception', ['visit.read']),
     technician: await make('technician', WORK_PERMISSIONS),
+    chief: await make('chief', ['visit.read', 'visit.close', 'visit.cancel']),
+    closeOnly: await make('closeonly', ['visit.read', 'visit.close']),
+    otherChief: await make(
+      'otherchief',
+      ['visit.read', 'visit.close', 'visit.cancel'],
+      [otherLocationId],
+    ),
     otherLocationId,
     otherSite: await make('othersite', WORK_PERMISSIONS, [otherLocationId]),
   };
