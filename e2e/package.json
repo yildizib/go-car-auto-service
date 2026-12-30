@@ -11,6 +11,7 @@
     "lint": "eslint ."
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@ge/config": "workspace:*",
     "@ge/i18n": "workspace:*",
     "@playwright/test": "^1.66.1",
