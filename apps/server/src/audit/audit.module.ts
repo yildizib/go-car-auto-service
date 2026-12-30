@@ -7,6 +7,6 @@ import { AuditWriter } from './audit.writer.js';
 @Module({
   controllers: [AuditViewController],
   providers: [AuditWriter, AuditViewService],
-  exports: [AuditWriter],
+  exports: [AuditWriter, AuditViewService],
 })
 export class AuditModule {}

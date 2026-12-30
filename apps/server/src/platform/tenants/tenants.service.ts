@@ -17,7 +17,7 @@ import { DEFAULT_ROLES } from '../../db/schema/permissions-catalog.js';
 import { TxRunner, type Tx } from '../../db/tx/tx-runner.js';
 import { hashPassword } from '../../security/passwords.js';
 import { generateTempPassword, TEMP_PASSWORD_TTL_HOURS } from '../../security/temp-password.js';
-import { conflict, isUniqueViolation } from '../../tenant-admin/common.js';
+import { conflict, isUniqueViolation, notFound } from '../../tenant-admin/common.js';
 
 @Injectable()
 export class TenantsService {
@@ -113,6 +113,13 @@ export class TenantsService {
         temporaryPassword,
       };
     });
+  }
+
+  /** One tenant's summary; the caller's transaction decides what else it may do. */
+  async summaryOf(tx: Tx, tenantId: string): Promise<TenantSummary> {
+    const [summary] = await this.summaries(tx, tenantId);
+    if (!summary) throw notFound();
+    return summary;
   }
 
   private async summaries(tx: Tx, tenantId?: string): Promise<TenantSummary[]> {

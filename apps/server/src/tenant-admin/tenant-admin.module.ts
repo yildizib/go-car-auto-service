@@ -12,5 +12,6 @@ import { UsersService } from './users/users.service.js';
   imports: [StaffAuthModule],
   controllers: [UsersController, RolesController, LocationsController],
   providers: [AdminGuardService, UsersService, RolesService, LocationsService],
+  exports: [UsersService, LocationsService],
 })
 export class TenantAdminModule {}
