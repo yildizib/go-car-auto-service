@@ -13,6 +13,7 @@ export const FRONT_DESK_ERROR_CODES = [
   'vehicle_not_delivered',
   'visit_not_closed',
   'no_change',
+  'bad_cursor',
   'customer_not_current',
   'customer_inactive',
   'vehicle_inactive',

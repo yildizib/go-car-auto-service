@@ -26,6 +26,8 @@ import type {
   AmendVisitRequest,
   AppointmentView,
   ArchiveRequest,
+  AuditEventView,
+  AuditListResponse,
   AuthResponse,
   CancelAppointmentRequest,
   CancelVisitRequest,
@@ -46,6 +48,7 @@ import type {
   HealthResponse,
   HistoryView,
   ListAppointmentsParams,
+  ListAuditParams,
   ListTemplatesParams,
   ListVisitsParams,
   LocationView,
@@ -150,6 +153,271 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getListAuditUrl = (params?: ListAuditParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/audit?${stringifiedParams}` : `/api/v1/audit`;
+};
+
+/**
+ * @summary List the tenant audit trail
+ */
+export const listAudit = async (
+  params?: ListAuditParams,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<AuditListResponse> => {
+  return geFetch<AuditListResponse>(getListAuditUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getListAuditQueryKey = (params?: ListAuditParams) => {
+  const queryKey = [`/api/v1/audit`, ...(params ? [params] : [])] as const;
+  return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listAudit>>, ErrorResponse>;
+};
+
+export const getListAuditQueryOptions = <
+  TData = Awaited<ReturnType<typeof listAudit>>,
+  TError = ErrorResponse,
+>(
+  params?: ListAuditParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listAudit>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListAuditQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listAudit>>> = ({ signal }) =>
+    listAudit(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listAudit>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAudit>>, TError> };
+};
+
+export type ListAuditQueryResult = NonNullable<Awaited<ReturnType<typeof listAudit>>>;
+export type ListAuditQueryError = ErrorResponse;
+
+/** @summary List the tenant audit trail */
+export function useListAudit<TData = Awaited<ReturnType<typeof listAudit>>, TError = ErrorResponse>(
+  params: undefined | ListAuditParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listAudit>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAudit>>,
+          TError,
+          Awaited<ReturnType<typeof listAudit>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAudit>>, TError>;
+};
+/** @summary List the tenant audit trail */
+export function useListAudit<TData = Awaited<ReturnType<typeof listAudit>>, TError = ErrorResponse>(
+  params?: ListAuditParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listAudit>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listAudit>>,
+          TError,
+          Awaited<ReturnType<typeof listAudit>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAudit>>, TError>;
+};
+/** @summary List the tenant audit trail */
+export function useListAudit<TData = Awaited<ReturnType<typeof listAudit>>, TError = ErrorResponse>(
+  params?: ListAuditParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listAudit>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAudit>>, TError>;
+};
+/** @summary List the tenant audit trail */
+export function useListAudit<TData = Awaited<ReturnType<typeof listAudit>>, TError = ErrorResponse>(
+  params?: ListAuditParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listAudit>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAudit>>, TError>;
+} {
+  const queryOptions = getListAuditQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listAudit>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getGetAuditEventUrl = (id: string) => {
+  return `/api/v1/audit/${id}`;
+};
+
+/**
+ * @summary One audit event
+ */
+export const getAuditEvent = async (
+  id: string,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<AuditEventView> => {
+  return geFetch<AuditEventView>(getGetAuditEventUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetAuditEventQueryKey = (id: string) => {
+  const queryKey = [`/api/v1/audit/${id}`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getAuditEvent>>,
+    ErrorResponse
+  >;
+};
+
+export const getGetAuditEventQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAuditEvent>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuditEvent>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAuditEventQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAuditEvent>>> = ({ signal }) =>
+    getAuditEvent(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getAuditEvent>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAuditEvent>>, TError>;
+  };
+};
+
+export type GetAuditEventQueryResult = NonNullable<Awaited<ReturnType<typeof getAuditEvent>>>;
+export type GetAuditEventQueryError = ErrorResponse;
+
+/** @summary One audit event */
+export function useGetAuditEvent<
+  TData = Awaited<ReturnType<typeof getAuditEvent>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuditEvent>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAuditEvent>>,
+          TError,
+          Awaited<ReturnType<typeof getAuditEvent>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAuditEvent>>, TError>;
+};
+/** @summary One audit event */
+export function useGetAuditEvent<
+  TData = Awaited<ReturnType<typeof getAuditEvent>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuditEvent>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAuditEvent>>,
+          TError,
+          Awaited<ReturnType<typeof getAuditEvent>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAuditEvent>>, TError>;
+};
+/** @summary One audit event */
+export function useGetAuditEvent<
+  TData = Awaited<ReturnType<typeof getAuditEvent>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuditEvent>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAuditEvent>>, TError>;
+};
+/** @summary One audit event */
+export function useGetAuditEvent<
+  TData = Awaited<ReturnType<typeof getAuditEvent>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuditEvent>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAuditEvent>>, TError>;
+} {
+  const queryOptions = getGetAuditEventQueryOptions(id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAuditEvent>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
 
 export const getGetHealthUrl = () => {
   return `/api/v1/health`;

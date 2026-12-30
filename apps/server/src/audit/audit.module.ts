@@ -1,6 +1,12 @@
 import { Global, Module } from '@nestjs/common';
+import { AuditViewController } from './audit-view.controller.js';
+import { AuditViewService } from './audit-view.service.js';
 import { AuditWriter } from './audit.writer.js';
 
 @Global()
-@Module({ providers: [AuditWriter], exports: [AuditWriter] })
+@Module({
+  controllers: [AuditViewController],
+  providers: [AuditWriter, AuditViewService],
+  exports: [AuditWriter],
+})
 export class AuditModule {}
