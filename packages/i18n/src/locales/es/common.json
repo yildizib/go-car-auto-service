@@ -391,5 +391,57 @@
       "none": "Aún no hay historial.",
       "current": "actual"
     }
+  },
+  "work": {
+    "title": "Trabajo",
+    "empty": "Aún no hay trabajo registrado.",
+    "add": "Añadir operación",
+    "kindMaintenance": "Mantenimiento",
+    "kindFree": "Trabajo libre",
+    "templates": "Plantillas de mantenimiento",
+    "suggested": "Sugerida",
+    "noTemplates": "Aún no hay plantillas publicadas.",
+    "itemsCount": "{{count}} elementos",
+    "noteOptional": "Nota (opcional)",
+    "note": "Nota",
+    "titleField": "Título",
+    "create": "Añadir",
+    "cancel": "Cancelar",
+    "confirm": "Confirmar",
+    "addTemplate": "Añadir {{title}}",
+    "createdBy": "Añadido por {{name}}",
+    "voidedBadge": "Anulada",
+    "void": "Anular",
+    "voidOperationTitle": "¿Anular esta operación?",
+    "voidOperationBody": "La operación queda registrada pero ya no se puede modificar.",
+    "voidPartTitle": "¿Anular esta pieza?",
+    "voidPartBody": "La pieza queda registrada, marcada como anulada.",
+    "status": {
+      "pending": "Pendiente",
+      "done": "Hecho",
+      "not_applicable": "No aplica"
+    },
+    "reason": "Motivo",
+    "saveReason": "Guardar motivo",
+    "reasonShown": "Motivo: {{reason}}",
+    "checklist": "Lista de control",
+    "parts": "Piezas",
+    "noParts": "No hay piezas registradas.",
+    "partName": "Nombre de la pieza",
+    "partCode": "Código de la pieza (opcional)",
+    "quantity": "Cantidad",
+    "addPart": "Añadir pieza",
+    "quantityInvalid": "Introduce una cantidad mayor que 0 con un máximo de dos decimales.",
+    "partVoided": "anulada",
+    "loading": "Cargando trabajo…",
+    "errors": {
+      "generic": "No se pudo completar la acción. Inténtalo de nuevo.",
+      "version_conflict": "Otra persona cambió esto. Se cargó la última versión; inténtalo de nuevo.",
+      "visit_not_open": "La visita ya no está abierta.",
+      "wrong_location": "Esta visita pertenece a otra ubicación; cámbiate a ella primero.",
+      "operation_voided": "Esta operación fue anulada.",
+      "template_unavailable": "Esta plantilla ya no está disponible.",
+      "forbidden": "No tienes permiso para hacer esto."
+    }
   }
 }

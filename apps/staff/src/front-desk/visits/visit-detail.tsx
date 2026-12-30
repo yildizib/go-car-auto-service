@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { formatInstant } from '../../time/local-time.js';
 import { Timeline } from '../history/history-card.js';
+import { WorkSection } from './work/work-section.js';
 
 /** Visit detail: odometer, handovers (national ID only ever masked) and the timeline. */
 export function VisitDetail({ visitId }: { visitId: string }) {
@@ -56,6 +57,7 @@ export function VisitDetail({ visitId }: { visitId: string }) {
               </li>
             ))}
           </ul>
+          <WorkSection visitId={visitId} visitStatus={detail.visit.status} />
           <h3 className="text-sm font-extrabold">{t('frontDesk.visits.timeline')}</h3>
           <Timeline entries={detail.timeline} label={t('frontDesk.visits.timeline')} />
         </>

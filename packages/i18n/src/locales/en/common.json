@@ -391,5 +391,57 @@
       "none": "No history yet.",
       "current": "current"
     }
+  },
+  "work": {
+    "title": "Work",
+    "empty": "No work recorded yet.",
+    "add": "Add operation",
+    "kindMaintenance": "Maintenance",
+    "kindFree": "Free work",
+    "templates": "Maintenance templates",
+    "suggested": "Suggested",
+    "noTemplates": "No published templates yet.",
+    "itemsCount": "{{count}} items",
+    "noteOptional": "Note (optional)",
+    "note": "Note",
+    "titleField": "Title",
+    "create": "Add",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "addTemplate": "Add {{title}}",
+    "createdBy": "Added by {{name}}",
+    "voidedBadge": "Voided",
+    "void": "Void",
+    "voidOperationTitle": "Void this operation?",
+    "voidOperationBody": "The operation stays on record but can no longer be changed.",
+    "voidPartTitle": "Void this part?",
+    "voidPartBody": "The part stays on record, marked as voided.",
+    "status": {
+      "pending": "Pending",
+      "done": "Done",
+      "not_applicable": "Not applicable"
+    },
+    "reason": "Reason",
+    "saveReason": "Save reason",
+    "reasonShown": "Reason: {{reason}}",
+    "checklist": "Checklist",
+    "parts": "Parts",
+    "noParts": "No parts recorded.",
+    "partName": "Part name",
+    "partCode": "Part code (optional)",
+    "quantity": "Quantity",
+    "addPart": "Add part",
+    "quantityInvalid": "Enter a quantity above 0 with at most two decimals.",
+    "partVoided": "voided",
+    "loading": "Loading work…",
+    "errors": {
+      "generic": "The action could not be completed. Try again.",
+      "version_conflict": "Someone else changed this. The latest version was loaded; try again.",
+      "visit_not_open": "The visit is no longer open.",
+      "wrong_location": "This visit belongs to another location; switch to it first.",
+      "operation_voided": "This operation was voided.",
+      "template_unavailable": "This template is no longer available.",
+      "forbidden": "You are not allowed to do this."
+    }
   }
 }
