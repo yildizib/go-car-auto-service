@@ -71,6 +71,7 @@ jobs:
       - run: ./scripts/smoke-stack.sh
       - run: ./scripts/check-backup.sh
       - run: ./scripts/check-offsite.sh
+      - run: ./scripts/check-alerts.sh
       - run: pnpm turbo run build --filter='@ge/e2e^...'
       - run: pnpm --filter @ge/e2e exec playwright install --with-deps chromium
       - run: pnpm --filter @ge/e2e test:e2e

@@ -17,7 +17,7 @@ die() {
 
 if [ -z "${OFFSITE_TARGET:-}" ]; then
   log "off-site backup disabled (OFFSITE_TARGET is not set)"
-  ge_status_update offsite enabled=false
+  ge_status_update offsite enabled=false lastError=null
   exit 0
 fi
 
