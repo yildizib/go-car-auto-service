@@ -64,6 +64,13 @@
       "when": 1798592794472,
       "tag": "0008_operations_rls_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798618586369,
+      "tag": "0009_visit_closure",
+      "breakpoints": true
     }
   ]
 }

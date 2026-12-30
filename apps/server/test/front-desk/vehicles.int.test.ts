@@ -119,8 +119,8 @@ describe('front desk: vehicles', () => {
     const c = await mkCustomer('Locked Owner');
     const { view } = await mkVehicle({ plate: 'LOCK1', customerId: c.id });
     await t.seed.query(
-      `insert into service_visit (tenant_id, location_id, customer_id, vehicle_id, status, customer_name_snapshot, plate_snapshot, odometer_km)
-       values ($1,$2,$3,$4,'closed','Locked Owner','LOCK1',1)`,
+      `insert into service_visit (tenant_id, location_id, customer_id, vehicle_id, status, customer_name_snapshot, plate_snapshot, odometer_km, closed_at, result_summary)
+       values ($1,$2,$3,$4,'closed','Locked Owner','LOCK1',1,now(),'Done')`,
       [a.tenantId, a.l1, c.id, view.id],
     );
     const res = await api.call('PATCH', `/vehicles/${view.id}`, rec, {

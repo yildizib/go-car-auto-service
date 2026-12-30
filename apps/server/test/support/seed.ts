@@ -210,8 +210,11 @@ export class Seeder {
     await this.query(
       `with c as (insert into customer (id, tenant_id, kind, display_name, search_text) values ($1, $2, 'person', 'Seed Customer', 'seed customer')),
             v as (insert into vehicle (id, tenant_id, plate, normalized_plate, search_text) values ($3, $2, $4, $5, 'seed'))
-       insert into service_visit (id, tenant_id, location_id, customer_id, vehicle_id, status, customer_name_snapshot, plate_snapshot, odometer_km, odometer_unavailable_reason)
-       values ($6, $2, $7, $1, $3, $8, 'Seed Customer', $4, $9, $10)`,
+       insert into service_visit (id, tenant_id, location_id, customer_id, vehicle_id, status, customer_name_snapshot, plate_snapshot, odometer_km, odometer_unavailable_reason, closed_at, result_summary, cancellation_reason)
+       values ($6, $2, $7, $1, $3, $8, 'Seed Customer', $4, $9, $10,
+         case when $8::visit_status = 'closed' then now() end,
+         case when $8::visit_status = 'closed' then 'Seeded result' end,
+         case when $8::visit_status = 'canceled' then 'Seeded reason' end)`,
       [
         customerId,
         tenantId,

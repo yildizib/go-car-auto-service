@@ -110,8 +110,11 @@ describe('operation schema', () => {
         );
         for (const status of ['open', 'closed', 'canceled'] as const) {
           ids[`${status}${k}`] = await one(
-            `insert into service_visit (tenant_id, location_id, customer_id, vehicle_id, status, customer_name_snapshot, plate_snapshot, odometer_km)
-             values ($1,$2,$3,$4,$5,'C','34 ABC 1',1000) returning id`,
+            `insert into service_visit (tenant_id, location_id, customer_id, vehicle_id, status, customer_name_snapshot, plate_snapshot, odometer_km, closed_at, result_summary, cancellation_reason)
+             values ($1,$2,$3,$4,$5,'C','34 ABC 1',1000,
+               case when $5::visit_status = 'closed' then now() end,
+               case when $5::visit_status = 'closed' then 'r' end,
+               case when $5::visit_status = 'canceled' then 'r' end) returning id`,
             [t, ids[`loc${k}`], ids[`cust${k}`], ids[`veh${k}`], status],
           );
         }
@@ -212,15 +215,25 @@ describe('operation schema', () => {
   it.each(['closed', 'canceled'] as const)(
     'locks operations, items and parts of a %s visit for the app role',
     async (status) => {
-      const visit = ids[`${status}A`];
       // Seeded as the platform role while the visit was open, then closed.
-      const { op, itemId, partId } = await asPlatform(async () => {
-        await db.query(`update service_visit set status = 'open' where id = $1`, [visit]);
+      const { visit, op, itemId, partId } = await asPlatform(async () => {
+        const visit = await one(
+          `insert into service_visit (tenant_id, location_id, customer_id, vehicle_id, customer_name_snapshot, plate_snapshot, odometer_km)
+           values ($1,$2,$3,$4,'C','34 ABC 1',1000) returning id`,
+          [ids.tA, ids.locA, ids.custA, ids.vehA],
+        );
         const op = (await freeOp(ids.tA, visit, ids.mA)).rows[0]!.id;
         const itemId = (await item(ids.tA, op, ids.mA, 1)).rows[0]!.id;
         const partId = (await part(ids.tA, op, ids.mA, 1)).rows[0]!.id;
-        await db.query(`update service_visit set status = $2 where id = $1`, [visit, status]);
-        return { op, itemId, partId };
+        await db.query(
+          `update service_visit set status = $2::visit_status,
+             closed_at = case when $2::visit_status = 'closed' then now() end,
+             result_summary = case when $2::visit_status = 'closed' then 'r' end,
+             cancellation_reason = case when $2::visit_status = 'canceled' then 'r' end
+           where id = $1`,
+          [visit, status],
+        );
+        return { visit, op, itemId, partId };
       });
       await asApp({ tenantId: ids.tA }, async () => {
         const attempt = async (sql: string, values: unknown[] = []) => {
