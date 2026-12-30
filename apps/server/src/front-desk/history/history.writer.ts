@@ -4,7 +4,7 @@ import { recordHistory } from '../../db/schema/index.js';
 import type { Tx } from '../../db/tx/tx-runner.js';
 
 export interface HistoryEvent {
-  subjectType: 'customer' | 'vehicle' | 'appointment' | 'visit';
+  subjectType: 'customer' | 'vehicle' | 'appointment' | 'visit' | 'template';
   subjectId: string;
   visitId?: string;
   eventCode: string;

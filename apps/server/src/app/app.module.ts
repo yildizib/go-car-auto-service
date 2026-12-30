@@ -7,6 +7,7 @@ import { ConfigModule } from '../config/config.module.js';
 import { DbModule } from '../db/db.module.js';
 import { FrontDeskModule } from '../front-desk/front-desk.module.js';
 import { HealthModule } from '../health/health.module.js';
+import { ServiceWorkModule } from '../service-work/service-work.module.js';
 import { PlatformModule } from '../platform/platform.module.js';
 import { TenantAdminModule } from '../tenant-admin/tenant-admin.module.js';
 
@@ -19,6 +20,7 @@ import { TenantAdminModule } from '../tenant-admin/tenant-admin.module.js';
     StaffAuthModule,
     TenantAdminModule,
     FrontDeskModule,
+    ServiceWorkModule,
     PlatformModule,
   ],
   providers: [{ provide: APP_PIPE, useClass: ZodValidationPipe }],
