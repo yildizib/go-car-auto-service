@@ -197,6 +197,102 @@ export class Seeder {
     return id;
   }
 
+  /** An open (default) visit with the customer and vehicle it needs. */
+  async visit(
+    tenantId: string,
+    locationId: string,
+    opts: { status?: 'open' | 'closed' | 'canceled'; odometerKm?: number | null } = {},
+  ): Promise<string> {
+    const customerId = randomUUID();
+    const vehicleId = randomUUID();
+    const id = randomUUID();
+    const odometer = opts.odometerKm === undefined ? 1000 : opts.odometerKm;
+    await this.query(
+      `with c as (insert into customer (id, tenant_id, kind, display_name, search_text) values ($1, $2, 'person', 'Seed Customer', 'seed customer')),
+            v as (insert into vehicle (id, tenant_id, plate, normalized_plate, search_text) values ($3, $2, $4, $5, 'seed'))
+       insert into service_visit (id, tenant_id, location_id, customer_id, vehicle_id, status, customer_name_snapshot, plate_snapshot, odometer_km, odometer_unavailable_reason)
+       values ($6, $2, $7, $1, $3, $8, 'Seed Customer', $4, $9, $10)`,
+      [
+        customerId,
+        tenantId,
+        vehicleId,
+        `34 SEED ${id.slice(0, 4)}`,
+        `34SEED${id.slice(0, 4)}`,
+        id,
+        locationId,
+        opts.status ?? 'open',
+        odometer,
+        odometer === null ? 'unreadable' : null,
+      ],
+    );
+    return id;
+  }
+
+  async operation(
+    tenantId: string,
+    visitId: string,
+    membershipId: string,
+    opts: { kind?: 'maintenance' | 'free'; revisionId?: string; note?: string } = {},
+  ): Promise<string> {
+    const id = randomUUID();
+    if ((opts.kind ?? 'free') === 'free') {
+      await this.query(
+        `insert into service_operation (id, tenant_id, visit_id, kind, title, note, created_by_membership_id)
+         values ($1, $2, $3, 'free', 'Seed work', $4, $5)`,
+        [id, tenantId, visitId, opts.note ?? 'Seed note', membershipId],
+      );
+    } else {
+      await this.query(
+        `insert into service_operation (id, tenant_id, visit_id, kind, template_revision_id, title_tr, title_en, title_es, created_by_membership_id)
+         values ($1, $2, $3, 'maintenance', $4, 'Bakım', 'Service', 'Servicio', $5)`,
+        [id, tenantId, visitId, opts.revisionId, membershipId],
+      );
+    }
+    return id;
+  }
+
+  async checklistItem(
+    tenantId: string,
+    operationId: string,
+    membershipId: string,
+    opts: {
+      sortOrder?: number;
+      status?: 'pending' | 'done' | 'not_applicable';
+      reason?: string;
+    } = {},
+  ): Promise<string> {
+    const id = randomUUID();
+    await this.query(
+      `insert into operation_checklist_item (id, tenant_id, operation_id, sort_order, label_tr, label_en, label_es, status, not_applicable_reason, updated_by_membership_id)
+       values ($1, $2, $3, $4, 'Madde', 'Item', 'Elemento', $5, $6, $7)`,
+      [
+        id,
+        tenantId,
+        operationId,
+        opts.sortOrder ?? 1,
+        opts.status ?? 'pending',
+        opts.reason ?? null,
+        membershipId,
+      ],
+    );
+    return id;
+  }
+
+  async part(
+    tenantId: string,
+    operationId: string,
+    membershipId: string,
+    opts: { quantity?: number } = {},
+  ): Promise<string> {
+    const id = randomUUID();
+    await this.query(
+      `insert into operation_part (id, tenant_id, operation_id, part_name, quantity, added_by_membership_id)
+       values ($1, $2, $3, 'Seed part', $4, $5)`,
+      [id, tenantId, operationId, opts.quantity ?? 1, membershipId],
+    );
+    return id;
+  }
+
   async close(): Promise<void> {
     await this.pool.end();
   }

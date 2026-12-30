@@ -89,7 +89,7 @@ flowchart LR
 
 ## F7. Maintenance operation
 
-Mileage may suggest templates, but the worker confirms one. Copy the published revision into the operation. Each item is pending, done, or not applicable; not applicable requires an item reason. Record the actor/time of each item change. Notes, images, and replaced parts belong to the maintenance operation as a whole.
+Mileage may suggest templates (the published template with the nearest threshold at or below the odometer reading is marked suggested; the others stay available), but the worker confirms one. Writes need an open visit (`409 visit_not_open`), the actor's active location to be the visit's location (`403 wrong_location`), and the current `version` (`409 version_conflict`). Copy the published revision into the operation. Each item is pending, done, or not applicable; not applicable requires an item reason. Record the actor/time of each item change. Notes, images, and replaced parts belong to the maintenance operation as a whole.
 
 ```mermaid
 flowchart LR
@@ -102,7 +102,7 @@ flowchart LR
 
 ## F8. Free operation
 
-A short title and at least one note or image are required. Replaced parts are optional. The operation has no automatic owner; each contribution retains its own actor and timestamp.
+A short title and a note are required in slice 3b; images join in slice 3c. Replaced parts are optional. The operation has no automatic owner; each contribution retains its own actor and timestamp.
 
 ```mermaid
 flowchart LR

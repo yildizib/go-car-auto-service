@@ -381,6 +381,11 @@
       "appointment.converted": "Randevu ziyarete dönüştü",
       "visit.opened": "Ziyaret açıldı",
       "visit.handover.dropoff": "Araç teslim alındı",
+      "operation.created": "İş eklendi",
+      "operation.voided": "İş iptal edildi",
+      "checklist.item.updated": "Kontrol maddesi güncellendi",
+      "part.added": "Parça eklendi",
+      "part.voided": "Parça iptal edildi",
       "unknown": "Diğer işlem"
     },
     "history": {
@@ -390,6 +395,58 @@
       "timeline": "Zaman çizelgesi",
       "none": "Geçmiş kaydı yok.",
       "current": "güncel"
+    }
+  },
+  "work": {
+    "title": "İş",
+    "empty": "Henüz kayıtlı iş yok.",
+    "add": "İşlem ekle",
+    "kindMaintenance": "Bakım",
+    "kindFree": "Serbest iş",
+    "templates": "Bakım şablonları",
+    "suggested": "Önerilen",
+    "noTemplates": "Henüz yayımlanmış şablon yok.",
+    "itemsCount": "{{count}} madde",
+    "noteOptional": "Not (isteğe bağlı)",
+    "note": "Not",
+    "titleField": "Başlık",
+    "create": "Ekle",
+    "cancel": "Vazgeç",
+    "confirm": "Onayla",
+    "addTemplate": "{{title}} ekle",
+    "createdBy": "Ekleyen: {{name}}",
+    "voidedBadge": "İptal edildi",
+    "void": "İptal et",
+    "voidOperationTitle": "Bu işlem iptal edilsin mi?",
+    "voidOperationBody": "İşlem kayıtta kalır ancak artık değiştirilemez.",
+    "voidPartTitle": "Bu parça iptal edilsin mi?",
+    "voidPartBody": "Parça kayıtta iptal edilmiş olarak kalır.",
+    "status": {
+      "pending": "Bekliyor",
+      "done": "Tamam",
+      "not_applicable": "Uygulanamaz"
+    },
+    "reason": "Gerekçe",
+    "saveReason": "Gerekçeyi kaydet",
+    "reasonShown": "Gerekçe: {{reason}}",
+    "checklist": "Kontrol listesi",
+    "parts": "Parçalar",
+    "noParts": "Kayıtlı parça yok.",
+    "partName": "Parça adı",
+    "partCode": "Parça kodu (isteğe bağlı)",
+    "quantity": "Adet",
+    "addPart": "Parça ekle",
+    "quantityInvalid": "0'dan büyük, en fazla iki ondalıklı bir miktar girin.",
+    "partVoided": "iptal",
+    "loading": "İş yükleniyor…",
+    "errors": {
+      "generic": "İşlem tamamlanamadı. Tekrar deneyin.",
+      "version_conflict": "Kayıt başkası tarafından değiştirildi. Güncel hali yüklendi; tekrar deneyin.",
+      "visit_not_open": "Ziyaret artık açık değil.",
+      "wrong_location": "Bu ziyaret başka bir lokasyona ait; önce o lokasyona geçin.",
+      "operation_voided": "Bu işlem iptal edilmiş.",
+      "template_unavailable": "Bu şablon artık kullanılamıyor.",
+      "forbidden": "Bu işlem için yetkiniz yok."
     }
   }
 }

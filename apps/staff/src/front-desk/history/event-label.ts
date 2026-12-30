@@ -8,6 +8,11 @@ export const EVENT_CODES = [
   'appointment.converted',
   'visit.opened',
   'visit.handover.dropoff',
+  'operation.created',
+  'operation.voided',
+  'checklist.item.updated',
+  'part.added',
+  'part.voided',
 ] as const;
 
 const KNOWN = new Set<string>(EVENT_CODES);

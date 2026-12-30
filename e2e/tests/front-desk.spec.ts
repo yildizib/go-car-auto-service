@@ -97,7 +97,7 @@ test('Reception creates a customer and a vehicle', async ({ page }) => {
   await expect(page.getByText(`${plate} eklendi.`)).toBeVisible();
 });
 
-test('Reception books tomorrow 10:00 and receives the vehicle through the wizard', async ({
+test('Reception books tomorrow 10:00 and receives the vehicle through the wizard; history lists the visit', async ({
   page,
 }) => {
   await signIn(page, receptionLogin, newPassword);
@@ -130,12 +130,8 @@ test('Reception books tomorrow 10:00 and receives the vehicle through the wizard
   await expect(page.getByText(/\*{8}901/u)).toBeVisible();
   await expect(page.getByText(nationalId)).toHaveCount(0);
   await expect(page.getByText(fd.events['visit.opened'])).toBeVisible();
-});
 
-test('customer history lists the visit', async ({ page }) => {
-  await signIn(page, receptionLogin, newPassword);
-  const merkez = page.getByRole('button', { name: 'Merkez' });
-  if (await merkez.isVisible().catch(() => false)) await merkez.click();
+  // Same session: the sign-in limit is per IP and the specs share one stack.
   await page.getByRole('link', { name: fd.nav.customers }).click();
   await page.getByLabel(fd.customers.searchLabel).fill(customerName);
   await page.getByRole('link', { name: customerName }).click();

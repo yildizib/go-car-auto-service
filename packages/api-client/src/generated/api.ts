@@ -21,6 +21,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AddPartRequest,
   AppointmentView,
   ArchiveRequest,
   AuthResponse,
@@ -29,6 +30,7 @@ import type {
   CreateCustomerRequest,
   CreateCustomerResponse,
   CreateLocationRequest,
+  CreateOperationRequest,
   CreateRoleRequest,
   CreateTemplateRequest,
   CreateUserRequest,
@@ -45,6 +47,8 @@ import type {
   LocationView,
   LoginRequest,
   OpenVisitRequest,
+  OperationList,
+  OperationView,
   PasswordChangeRequest,
   PermissionCatalog,
   PlatformAdminView,
@@ -66,12 +70,15 @@ import type {
   SetVehicleCustomerRequest,
   TemplateListEntry,
   TemplateRevisionView,
+  TemplateSuggestions,
   TemplateView,
   TenantSummary,
   UpdateAppointmentRequest,
+  UpdateChecklistItemRequest,
   UpdateCustomerRequest,
   UpdateDraftRequest,
   UpdateLocationRequest,
+  UpdateOperationRequest,
   UpdateRoleRequest,
   UpdateUserRequest,
   UpdateVehicleRequest,
@@ -80,6 +87,7 @@ import type {
   VehicleView,
   VisitDetailView,
   VisitView,
+  VoidRequest,
 } from './model';
 
 import { geFetch } from '../client/fetcher';
@@ -4841,6 +4849,817 @@ export const useRestoreTemplate = <TError = ErrorResponse, TContext = unknown>(
   TContext
 > => {
   return useMutation(getRestoreTemplateMutationOptions(options), queryClient);
+};
+
+export const getListOperationsUrl = (id: string) => {
+  return `/api/v1/visits/${id}/operations`;
+};
+
+/**
+ * @summary Operations of a visit
+ */
+export const listOperations = async (
+  id: string,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<OperationList> => {
+  return geFetch<OperationList>(getListOperationsUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getListOperationsQueryKey = (id: string) => {
+  const queryKey = [`/api/v1/visits/${id}/operations`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof listOperations>>,
+    ErrorResponse
+  >;
+};
+
+export const getListOperationsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listOperations>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listOperations>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListOperationsQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listOperations>>> = ({ signal }) =>
+    listOperations(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof listOperations>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOperations>>, TError>;
+  };
+};
+
+export type ListOperationsQueryResult = NonNullable<Awaited<ReturnType<typeof listOperations>>>;
+export type ListOperationsQueryError = ErrorResponse;
+
+/** @summary Operations of a visit */
+export function useListOperations<
+  TData = Awaited<ReturnType<typeof listOperations>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listOperations>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOperations>>,
+          TError,
+          Awaited<ReturnType<typeof listOperations>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOperations>>, TError>;
+};
+/** @summary Operations of a visit */
+export function useListOperations<
+  TData = Awaited<ReturnType<typeof listOperations>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listOperations>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listOperations>>,
+          TError,
+          Awaited<ReturnType<typeof listOperations>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOperations>>, TError>;
+};
+/** @summary Operations of a visit */
+export function useListOperations<
+  TData = Awaited<ReturnType<typeof listOperations>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listOperations>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOperations>>, TError>;
+};
+/** @summary Operations of a visit */
+export function useListOperations<
+  TData = Awaited<ReturnType<typeof listOperations>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listOperations>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOperations>>, TError>;
+} {
+  const queryOptions = getListOperationsQueryOptions(id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listOperations>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getCreateOperationUrl = (id: string) => {
+  return `/api/v1/visits/${id}/operations`;
+};
+
+/**
+ * @summary Add a maintenance or free operation
+ */
+export const createOperation = async (
+  id: string,
+  createOperationRequest: CreateOperationRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<OperationView> => {
+  return geFetch<OperationView>(getCreateOperationUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createOperationRequest),
+  });
+};
+
+export const getCreateOperationMutationKey = () => ['createOperation'] as const;
+
+export const getCreateOperationMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createOperation>>,
+    TError,
+    CreateOperationMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createOperation>>,
+  TError,
+  CreateOperationMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateOperationMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createOperation>>,
+    CreateOperationMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return createOperation(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateOperationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createOperation>>
+>;
+export type CreateOperationMutationBody = CreateOperationRequest;
+export type CreateOperationMutationError = ErrorResponse;
+export type CreateOperationMutationVariables = { id: string; data: CreateOperationRequest };
+
+/** @summary Add a maintenance or free operation */
+export const useCreateOperation = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createOperation>>,
+      TError,
+      CreateOperationMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createOperation>>,
+  TError,
+  CreateOperationMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateOperationMutationOptions(options), queryClient);
+};
+
+export const getGetTemplateSuggestionsUrl = (id: string) => {
+  return `/api/v1/visits/${id}/template-suggestions`;
+};
+
+/**
+ * @summary Published templates for a visit, with the one nearest to its odometer reading
+ */
+export const getTemplateSuggestions = async (
+  id: string,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<TemplateSuggestions> => {
+  return geFetch<TemplateSuggestions>(getGetTemplateSuggestionsUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetTemplateSuggestionsQueryKey = (id: string) => {
+  const queryKey = [`/api/v1/visits/${id}/template-suggestions`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getTemplateSuggestions>>,
+    ErrorResponse
+  >;
+};
+
+export const getGetTemplateSuggestionsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTemplateSuggestions>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getTemplateSuggestions>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetTemplateSuggestionsQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getTemplateSuggestions>>> = ({ signal }) =>
+    getTemplateSuggestions(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getTemplateSuggestions>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTemplateSuggestions>>, TError>;
+  };
+};
+
+export type GetTemplateSuggestionsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getTemplateSuggestions>>
+>;
+export type GetTemplateSuggestionsQueryError = ErrorResponse;
+
+/** @summary Published templates for a visit, with the one nearest to its odometer reading */
+export function useGetTemplateSuggestions<
+  TData = Awaited<ReturnType<typeof getTemplateSuggestions>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getTemplateSuggestions>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTemplateSuggestions>>,
+          TError,
+          Awaited<ReturnType<typeof getTemplateSuggestions>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTemplateSuggestions>>, TError>;
+};
+/** @summary Published templates for a visit, with the one nearest to its odometer reading */
+export function useGetTemplateSuggestions<
+  TData = Awaited<ReturnType<typeof getTemplateSuggestions>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getTemplateSuggestions>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTemplateSuggestions>>,
+          TError,
+          Awaited<ReturnType<typeof getTemplateSuggestions>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTemplateSuggestions>>, TError>;
+};
+/** @summary Published templates for a visit, with the one nearest to its odometer reading */
+export function useGetTemplateSuggestions<
+  TData = Awaited<ReturnType<typeof getTemplateSuggestions>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getTemplateSuggestions>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTemplateSuggestions>>, TError>;
+};
+/** @summary Published templates for a visit, with the one nearest to its odometer reading */
+export function useGetTemplateSuggestions<
+  TData = Awaited<ReturnType<typeof getTemplateSuggestions>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getTemplateSuggestions>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTemplateSuggestions>>, TError>;
+} {
+  const queryOptions = getGetTemplateSuggestionsQueryOptions(id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTemplateSuggestions>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getUpdateOperationUrl = (id: string, opId: string) => {
+  return `/api/v1/visits/${id}/operations/${opId}`;
+};
+
+/**
+ * @summary Change the note or free title
+ */
+export const updateOperation = async (
+  id: string,
+  opId: string,
+  updateOperationRequest: UpdateOperationRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<OperationView> => {
+  return geFetch<OperationView>(getUpdateOperationUrl(id, opId), {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateOperationRequest),
+  });
+};
+
+export const getUpdateOperationMutationKey = () => ['updateOperation'] as const;
+
+export const getUpdateOperationMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateOperation>>,
+    TError,
+    UpdateOperationMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateOperation>>,
+  TError,
+  UpdateOperationMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateOperationMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateOperation>>,
+    UpdateOperationMutationVariables
+  > = (props) => {
+    const { id, opId, data } = props ?? {};
+
+    return updateOperation(id, opId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateOperationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateOperation>>
+>;
+export type UpdateOperationMutationBody = UpdateOperationRequest;
+export type UpdateOperationMutationError = ErrorResponse;
+export type UpdateOperationMutationVariables = {
+  id: string;
+  opId: string;
+  data: UpdateOperationRequest;
+};
+
+/** @summary Change the note or free title */
+export const useUpdateOperation = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateOperation>>,
+      TError,
+      UpdateOperationMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateOperation>>,
+  TError,
+  UpdateOperationMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateOperationMutationOptions(options), queryClient);
+};
+
+export const getVoidOperationUrl = (id: string, opId: string) => {
+  return `/api/v1/visits/${id}/operations/${opId}/void`;
+};
+
+/**
+ * @summary Void an operation
+ */
+export const voidOperation = async (
+  id: string,
+  opId: string,
+  voidRequest: VoidRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<OperationView> => {
+  return geFetch<OperationView>(getVoidOperationUrl(id, opId), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(voidRequest),
+  });
+};
+
+export const getVoidOperationMutationKey = () => ['voidOperation'] as const;
+
+export const getVoidOperationMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof voidOperation>>,
+    TError,
+    VoidOperationMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof voidOperation>>,
+  TError,
+  VoidOperationMutationVariables,
+  TContext
+> => {
+  const mutationKey = getVoidOperationMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof voidOperation>>,
+    VoidOperationMutationVariables
+  > = (props) => {
+    const { id, opId, data } = props ?? {};
+
+    return voidOperation(id, opId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type VoidOperationMutationResult = NonNullable<Awaited<ReturnType<typeof voidOperation>>>;
+export type VoidOperationMutationBody = VoidRequest;
+export type VoidOperationMutationError = ErrorResponse;
+export type VoidOperationMutationVariables = { id: string; opId: string; data: VoidRequest };
+
+/** @summary Void an operation */
+export const useVoidOperation = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof voidOperation>>,
+      TError,
+      VoidOperationMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof voidOperation>>,
+  TError,
+  VoidOperationMutationVariables,
+  TContext
+> => {
+  return useMutation(getVoidOperationMutationOptions(options), queryClient);
+};
+
+export const getUpdateChecklistItemUrl = (id: string, opId: string, itemId: string) => {
+  return `/api/v1/visits/${id}/operations/${opId}/items/${itemId}`;
+};
+
+/**
+ * @summary Set the state of a checklist item
+ */
+export const updateChecklistItem = async (
+  id: string,
+  opId: string,
+  itemId: string,
+  updateChecklistItemRequest: UpdateChecklistItemRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<OperationView> => {
+  return geFetch<OperationView>(getUpdateChecklistItemUrl(id, opId, itemId), {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateChecklistItemRequest),
+  });
+};
+
+export const getUpdateChecklistItemMutationKey = () => ['updateChecklistItem'] as const;
+
+export const getUpdateChecklistItemMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateChecklistItem>>,
+    TError,
+    UpdateChecklistItemMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateChecklistItem>>,
+  TError,
+  UpdateChecklistItemMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateChecklistItemMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateChecklistItem>>,
+    UpdateChecklistItemMutationVariables
+  > = (props) => {
+    const { id, opId, itemId, data } = props ?? {};
+
+    return updateChecklistItem(id, opId, itemId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateChecklistItemMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateChecklistItem>>
+>;
+export type UpdateChecklistItemMutationBody = UpdateChecklistItemRequest;
+export type UpdateChecklistItemMutationError = ErrorResponse;
+export type UpdateChecklistItemMutationVariables = {
+  id: string;
+  opId: string;
+  itemId: string;
+  data: UpdateChecklistItemRequest;
+};
+
+/** @summary Set the state of a checklist item */
+export const useUpdateChecklistItem = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateChecklistItem>>,
+      TError,
+      UpdateChecklistItemMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateChecklistItem>>,
+  TError,
+  UpdateChecklistItemMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateChecklistItemMutationOptions(options), queryClient);
+};
+
+export const getAddPartUrl = (id: string, opId: string) => {
+  return `/api/v1/visits/${id}/operations/${opId}/parts`;
+};
+
+/**
+ * @summary Record a replaced part
+ */
+export const addPart = async (
+  id: string,
+  opId: string,
+  addPartRequest: AddPartRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<OperationView> => {
+  return geFetch<OperationView>(getAddPartUrl(id, opId), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(addPartRequest),
+  });
+};
+
+export const getAddPartMutationKey = () => ['addPart'] as const;
+
+export const getAddPartMutationOptions = <TError = ErrorResponse, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addPart>>,
+    TError,
+    AddPartMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof addPart>>,
+  TError,
+  AddPartMutationVariables,
+  TContext
+> => {
+  const mutationKey = getAddPartMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof addPart>>,
+    AddPartMutationVariables
+  > = (props) => {
+    const { id, opId, data } = props ?? {};
+
+    return addPart(id, opId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AddPartMutationResult = NonNullable<Awaited<ReturnType<typeof addPart>>>;
+export type AddPartMutationBody = AddPartRequest;
+export type AddPartMutationError = ErrorResponse;
+export type AddPartMutationVariables = { id: string; opId: string; data: AddPartRequest };
+
+/** @summary Record a replaced part */
+export const useAddPart = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof addPart>>,
+      TError,
+      AddPartMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof addPart>>,
+  TError,
+  AddPartMutationVariables,
+  TContext
+> => {
+  return useMutation(getAddPartMutationOptions(options), queryClient);
+};
+
+export const getVoidPartUrl = (id: string, opId: string, partId: string) => {
+  return `/api/v1/visits/${id}/operations/${opId}/parts/${partId}/void`;
+};
+
+/**
+ * @summary Void a recorded part
+ */
+export const voidPart = async (
+  id: string,
+  opId: string,
+  partId: string,
+  voidRequest: VoidRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<OperationView> => {
+  return geFetch<OperationView>(getVoidPartUrl(id, opId, partId), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(voidRequest),
+  });
+};
+
+export const getVoidPartMutationKey = () => ['voidPart'] as const;
+
+export const getVoidPartMutationOptions = <TError = ErrorResponse, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof voidPart>>,
+    TError,
+    VoidPartMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof voidPart>>,
+  TError,
+  VoidPartMutationVariables,
+  TContext
+> => {
+  const mutationKey = getVoidPartMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof voidPart>>,
+    VoidPartMutationVariables
+  > = (props) => {
+    const { id, opId, partId, data } = props ?? {};
+
+    return voidPart(id, opId, partId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type VoidPartMutationResult = NonNullable<Awaited<ReturnType<typeof voidPart>>>;
+export type VoidPartMutationBody = VoidRequest;
+export type VoidPartMutationError = ErrorResponse;
+export type VoidPartMutationVariables = {
+  id: string;
+  opId: string;
+  partId: string;
+  data: VoidRequest;
+};
+
+/** @summary Void a recorded part */
+export const useVoidPart = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof voidPart>>,
+      TError,
+      VoidPartMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof voidPart>>,
+  TError,
+  VoidPartMutationVariables,
+  TContext
+> => {
+  return useMutation(getVoidPartMutationOptions(options), queryClient);
 };
 
 export const getPlatformLoginUrl = () => {

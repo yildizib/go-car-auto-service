@@ -5,3 +5,4 @@ export * from './audit.js';
 export * from './permissions-catalog.js';
 export * from './front-desk.js';
 export * from './templates.js';
+export * from './operations.js';

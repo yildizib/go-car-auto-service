@@ -10,17 +10,33 @@ export interface ServiceWorkTenant {
   admin: { loginName: string; membershipId: string };
   /** Holds only `visit.read`. */
   reception: { loginName: string; membershipId: string };
+  /** Holds `visit.read` plus every Work key, at the first location. */
+  technician: { loginName: string; membershipId: string };
+  /** A second location of the same tenant. */
+  otherLocationId: string;
+  /** Holds the same keys as `technician`, but only at the second location. */
+  otherSite: { loginName: string; membershipId: string };
 }
+
+export const WORK_PERMISSIONS = [
+  'visit.read',
+  'checklist.apply',
+  'checklist.update',
+  'operation.create',
+  'operation.update_open',
+  'operation.void_open',
+];
 
 /** A tenant with one location, a template admin (`template.manage`) and a reception user (`visit.read`). */
 export async function seedServiceWork(t: TestApp, prefix: string): Promise<ServiceWorkTenant> {
   const tenantId = await t.seed.tenant(`${prefix} tenant`);
   const locationId = await t.seed.location(tenantId, `${prefix} L1`);
-  const make = async (name: string, perms: string[]) => {
+  const otherLocationId = await t.seed.location(tenantId, `${prefix} L2`);
+  const make = async (name: string, perms: string[], locationIds = [locationId]) => {
     const loginName = `${prefix}-${name}`;
     const userId = await t.seed.user(loginName, PW);
     const membershipId = await t.seed.membership(tenantId, userId, name, {
-      locationIds: [locationId],
+      locationIds,
     });
     await t.seed.role(tenantId, membershipId, `${name} role`, perms);
     return { loginName, membershipId };
@@ -30,6 +46,9 @@ export async function seedServiceWork(t: TestApp, prefix: string): Promise<Servi
     locationId,
     admin: await make('admin', ['template.manage']),
     reception: await make('reception', ['visit.read']),
+    technician: await make('technician', WORK_PERMISSIONS),
+    otherLocationId,
+    otherSite: await make('othersite', WORK_PERMISSIONS, [otherLocationId]),
   };
 }
 
