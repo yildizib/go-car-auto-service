@@ -33,7 +33,7 @@ Let staff attach photos to an open visit, either to the visit in general ("vehic
 ## Approaches considered
 
 1. **Chosen (A1): upload through the API** (multipart to NestJS/Fastify, server writes via `StoragePort`). Simple, validates content server side, works the same for the S3 adapter later. Cost: file bytes pass through the API process (bounded by the size limit).
-2. Rejected (A2): presigned direct upload. Needs S3 first; the first deployment is a mounted disk.
+2. Rejected (A2): presigned direct upload. That is an object-store feature (the client writes straight to the store); a mounted disk has no such endpoint, so with local storage every upload must pass through the API anyway. S3 is not needed in V1; it stays only a possible later adapter behind the port.
 3. **Chosen (B1): serve files through an authenticated API route** that streams from the port. Rejected (B2): proxy serves the media directory directly; it would bypass tenant and location checks.
 4. **Chosen (C1): store the original only**, no server-side resize. The PWA displays the original with CSS sizing. Rejected (C2): thumbnails now; it adds an image dependency and a second stored object for little pilot value.
 
