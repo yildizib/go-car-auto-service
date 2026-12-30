@@ -73,7 +73,8 @@
     "tabs": {
       "users": "Usuarios",
       "roles": "Roles",
-      "locations": "Sedes"
+      "locations": "Sedes",
+      "templates": "Plantillas"
     },
     "users": {
       "add": "Añadir usuario",
@@ -124,6 +125,51 @@
       "shared_login": "Este usuario pertenece a varios talleres; no se puede restablecer la contraseña.",
       "location_inactive": "No se puede asignar una sede inactiva.",
       "nameRequired": "El nombre es obligatorio.",
+      "generic": "No se pudo completar la acción. Inténtelo de nuevo."
+    }
+  },
+  "templates": {
+    "add": "Añadir plantilla",
+    "filterActive": "Activas",
+    "filterArchived": "Archivadas",
+    "empty": "No hay plantillas.",
+    "hasDraft": "Con borrador",
+    "revision": "Revisión {{n}}",
+    "draft": "Borrador",
+    "published": "Publicada",
+    "archived": "Archivada",
+    "open": "Abrir",
+    "back": "Volver a la lista",
+    "code": "Código",
+    "titleTr": "Título (TR)",
+    "titleEn": "Título (EN)",
+    "titleEs": "Título (ES)",
+    "suggestAtKm": "Umbral de km sugerido",
+    "items": "Elementos",
+    "addItem": "Añadir elemento",
+    "removeItem": "Eliminar elemento {{n}}",
+    "moveUp": "Subir elemento {{n}}",
+    "moveDown": "Bajar elemento {{n}}",
+    "itemLabel": "Elemento {{n}} ({{lang}})",
+    "saveDraft": "Guardar borrador",
+    "publish": "Publicar",
+    "newDraft": "Nuevo borrador",
+    "discardDraft": "Descartar borrador",
+    "archive": "Archivar",
+    "restore": "Restaurar",
+    "incomplete": "Para publicar hacen falta títulos en los tres idiomas y al menos un elemento.",
+    "readOnly": "Una revisión publicada no se puede modificar.",
+    "confirmTitle": "Confirmar publicación",
+    "confirmBody": "Una vez publicada, esta revisión pasa a solo lectura; para cambiarla se abre un nuevo borrador.",
+    "confirm": "Confirmar",
+    "cancel": "Cancelar",
+    "errors": {
+      "template_code_taken": "Este código de plantilla ya está en uso.",
+      "draft_exists": "Esta plantilla ya tiene un borrador.",
+      "revision_not_draft": "La revisión está publicada y no se puede modificar.",
+      "revision_incomplete": "El contenido está incompleto para publicar.",
+      "version_conflict": "Otra persona modificó este registro. Recargue la página e inténtelo de nuevo.",
+      "template_archived": "Una plantilla archivada no se puede modificar.",
       "generic": "No se pudo completar la acción. Inténtelo de nuevo."
     }
   },

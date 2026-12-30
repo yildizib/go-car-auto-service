@@ -133,6 +133,70 @@ export class Seeder {
     ]);
   }
 
+  async template(
+    tenantId: string,
+    opts: { code: string; status?: 'active' | 'archived' },
+  ): Promise<string> {
+    const id = randomUUID();
+    await this.query(
+      'insert into checklist_template (id, tenant_id, code, normalized_code, status) values ($1, $2, $3, $4, $5)',
+      [id, tenantId, opts.code, opts.code.toLowerCase(), opts.status ?? 'active'],
+    );
+    return id;
+  }
+
+  /** A draft revision (default) or, with `published`, one that is published after its items exist. */
+  async templateRevision(
+    tenantId: string,
+    templateId: string,
+    opts: {
+      revisionNo?: number;
+      published?: boolean;
+      titles?: { tr: string; en: string; es: string };
+      suggestAtKm?: number | null;
+      items?: number;
+    } = {},
+  ): Promise<string> {
+    const id = randomUUID();
+    const titles = opts.titles ?? { tr: 'Bakım', en: 'Service', es: 'Servicio' };
+    const client = await this.pool.connect();
+    try {
+      await client.query('begin');
+      await client.query('set local role ge_platform');
+      await client.query(
+        `insert into template_revision (id, tenant_id, template_id, revision_no, title_tr, title_en, title_es, suggest_at_km)
+         values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [
+          id,
+          tenantId,
+          templateId,
+          opts.revisionNo ?? 1,
+          titles.tr,
+          titles.en,
+          titles.es,
+          opts.suggestAtKm ?? null,
+        ],
+      );
+      for (let i = 1; i <= (opts.items ?? 1); i += 1) {
+        await client.query(
+          `insert into template_item (tenant_id, revision_id, sort_order, label_tr, label_en, label_es)
+           values ($1, $2, $3, $4, $5, $6)`,
+          [tenantId, id, i, `Madde ${i}`, `Item ${i}`, `Elemento ${i}`],
+        );
+      }
+      if (opts.published) {
+        await client.query('update template_revision set published_at = now() where id = $1', [id]);
+      }
+      await client.query('commit');
+    } catch (error) {
+      await client.query('rollback');
+      throw error;
+    } finally {
+      client.release();
+    }
+    return id;
+  }
+
   async close(): Promise<void> {
     await this.pool.end();
   }

@@ -73,7 +73,8 @@
     "tabs": {
       "users": "Users",
       "roles": "Roles",
-      "locations": "Locations"
+      "locations": "Locations",
+      "templates": "Templates"
     },
     "users": {
       "add": "Add user",
@@ -124,6 +125,51 @@
       "shared_login": "This user belongs to several workshops; the password cannot be reset.",
       "location_inactive": "An inactive location cannot be assigned.",
       "nameRequired": "Name is required.",
+      "generic": "The action could not be completed. Try again."
+    }
+  },
+  "templates": {
+    "add": "Add template",
+    "filterActive": "Active",
+    "filterArchived": "Archived",
+    "empty": "No templates.",
+    "hasDraft": "Has draft",
+    "revision": "Revision {{n}}",
+    "draft": "Draft",
+    "published": "Published",
+    "archived": "Archived",
+    "open": "Open",
+    "back": "Back to list",
+    "code": "Code",
+    "titleTr": "Title (TR)",
+    "titleEn": "Title (EN)",
+    "titleEs": "Title (ES)",
+    "suggestAtKm": "Suggested km threshold",
+    "items": "Items",
+    "addItem": "Add item",
+    "removeItem": "Remove item {{n}}",
+    "moveUp": "Move item {{n}} up",
+    "moveDown": "Move item {{n}} down",
+    "itemLabel": "Item {{n}} ({{lang}})",
+    "saveDraft": "Save draft",
+    "publish": "Publish",
+    "newDraft": "New draft",
+    "discardDraft": "Discard draft",
+    "archive": "Archive",
+    "restore": "Restore",
+    "incomplete": "Publishing needs titles in all three languages and at least one item.",
+    "readOnly": "A published revision cannot be changed.",
+    "confirmTitle": "Confirm publishing",
+    "confirmBody": "Once published this revision becomes read-only; changes need a new draft.",
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "errors": {
+      "template_code_taken": "This template code is already in use.",
+      "draft_exists": "This template already has a draft.",
+      "revision_not_draft": "The revision is published and cannot change.",
+      "revision_incomplete": "The content is incomplete for publishing.",
+      "version_conflict": "Someone else changed this record. Reload the page and try again.",
+      "template_archived": "An archived template cannot be changed.",
       "generic": "The action could not be completed. Try again."
     }
   },

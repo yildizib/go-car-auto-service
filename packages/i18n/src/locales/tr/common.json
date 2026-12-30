@@ -73,7 +73,8 @@
     "tabs": {
       "users": "Kullanıcılar",
       "roles": "Roller",
-      "locations": "Lokasyonlar"
+      "locations": "Lokasyonlar",
+      "templates": "Şablonlar"
     },
     "users": {
       "add": "Kullanıcı ekle",
@@ -124,6 +125,51 @@
       "shared_login": "Bu kullanıcı birden fazla işletmede kayıtlı; parolası sıfırlanamaz.",
       "location_inactive": "Pasif lokasyon atanamaz.",
       "nameRequired": "Ad zorunludur.",
+      "generic": "İşlem tamamlanamadı. Tekrar deneyin."
+    }
+  },
+  "templates": {
+    "add": "Şablon ekle",
+    "filterActive": "Aktif",
+    "filterArchived": "Arşiv",
+    "empty": "Şablon yok.",
+    "hasDraft": "Taslak var",
+    "revision": "Revizyon {{n}}",
+    "draft": "Taslak",
+    "published": "Yayında",
+    "archived": "Arşivde",
+    "open": "Aç",
+    "back": "Listeye dön",
+    "code": "Kod",
+    "titleTr": "Başlık (TR)",
+    "titleEn": "Başlık (EN)",
+    "titleEs": "Başlık (ES)",
+    "suggestAtKm": "Önerilen km eşiği",
+    "items": "Maddeler",
+    "addItem": "Madde ekle",
+    "removeItem": "Madde {{n}} sil",
+    "moveUp": "Madde {{n}} yukarı",
+    "moveDown": "Madde {{n}} aşağı",
+    "itemLabel": "Madde {{n}} ({{lang}})",
+    "saveDraft": "Taslağı kaydet",
+    "publish": "Yayınla",
+    "newDraft": "Yeni taslak",
+    "discardDraft": "Taslağı sil",
+    "archive": "Arşivle",
+    "restore": "Geri al",
+    "incomplete": "Yayın için üç dilde başlık ve en az bir madde gerekir.",
+    "readOnly": "Yayınlanmış revizyon değiştirilemez.",
+    "confirmTitle": "Yayınlamayı onayla",
+    "confirmBody": "Yayınlandıktan sonra bu revizyon salt okunur olur; değişiklik için yeni taslak açılır.",
+    "confirm": "Onayla",
+    "cancel": "Vazgeç",
+    "errors": {
+      "template_code_taken": "Bu şablon kodu zaten kullanılıyor.",
+      "draft_exists": "Bu şablonun zaten bir taslağı var.",
+      "revision_not_draft": "Revizyon yayınlanmış; değiştirilemez.",
+      "revision_incomplete": "Yayın için içerik eksik.",
+      "version_conflict": "Kayıt başka biri tarafından değiştirildi. Sayfayı yenileyip tekrar deneyin.",
+      "template_archived": "Arşivdeki şablon değiştirilemez.",
       "generic": "İşlem tamamlanamadı. Tekrar deneyin."
     }
   },

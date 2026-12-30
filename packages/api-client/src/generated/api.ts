@@ -22,6 +22,7 @@ import type {
 
 import type {
   AppointmentView,
+  ArchiveRequest,
   AuthResponse,
   CancelAppointmentRequest,
   CreateAppointmentRequest,
@@ -29,6 +30,7 @@ import type {
   CreateCustomerResponse,
   CreateLocationRequest,
   CreateRoleRequest,
+  CreateTemplateRequest,
   CreateUserRequest,
   CreateUserResponse,
   CreateVehicleRequest,
@@ -38,6 +40,7 @@ import type {
   HealthResponse,
   HistoryView,
   ListAppointmentsParams,
+  ListTemplatesParams,
   ListVisitsParams,
   LocationView,
   LoginRequest,
@@ -51,6 +54,8 @@ import type {
   PlatformTotpRequest,
   ProvisionTenantRequest,
   ProvisionTenantResponse,
+  PublishRequest,
+  PublishedTemplate,
   ResetPasswordResponse,
   RoleView,
   SearchCustomersParams,
@@ -59,9 +64,13 @@ import type {
   SelectTenantRequest,
   SessionView,
   SetVehicleCustomerRequest,
+  TemplateListEntry,
+  TemplateRevisionView,
+  TemplateView,
   TenantSummary,
   UpdateAppointmentRequest,
   UpdateCustomerRequest,
+  UpdateDraftRequest,
   UpdateLocationRequest,
   UpdateRoleRequest,
   UpdateUserRequest,
@@ -3812,6 +3821,1027 @@ export function useGetVehicleHistory<
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+export const getListTemplatesUrl = (params?: ListTemplatesParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/templates?${stringifiedParams}`
+    : `/api/v1/templates`;
+};
+
+/**
+ * @summary List templates by status
+ */
+export const listTemplates = async (
+  params?: ListTemplatesParams,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<TemplateListEntry[]> => {
+  return geFetch<TemplateListEntry[]>(getListTemplatesUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getListTemplatesQueryKey = (params?: ListTemplatesParams) => {
+  const queryKey = [`/api/v1/templates`, ...(params ? [params] : [])] as const;
+  return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listTemplates>>, unknown>;
+};
+
+export const getListTemplatesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listTemplates>>,
+  TError = unknown,
+>(
+  params?: ListTemplatesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listTemplates>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListTemplatesQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listTemplates>>> = ({ signal }) =>
+    listTemplates(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listTemplates>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTemplates>>, TError> };
+};
+
+export type ListTemplatesQueryResult = NonNullable<Awaited<ReturnType<typeof listTemplates>>>;
+export type ListTemplatesQueryError = unknown;
+
+/** @summary List templates by status */
+export function useListTemplates<
+  TData = Awaited<ReturnType<typeof listTemplates>>,
+  TError = unknown,
+>(
+  params: undefined | ListTemplatesParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listTemplates>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTemplates>>,
+          TError,
+          Awaited<ReturnType<typeof listTemplates>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTemplates>>, TError>;
+};
+/** @summary List templates by status */
+export function useListTemplates<
+  TData = Awaited<ReturnType<typeof listTemplates>>,
+  TError = unknown,
+>(
+  params?: ListTemplatesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listTemplates>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTemplates>>,
+          TError,
+          Awaited<ReturnType<typeof listTemplates>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTemplates>>, TError>;
+};
+/** @summary List templates by status */
+export function useListTemplates<
+  TData = Awaited<ReturnType<typeof listTemplates>>,
+  TError = unknown,
+>(
+  params?: ListTemplatesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listTemplates>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTemplates>>, TError>;
+};
+/** @summary List templates by status */
+export function useListTemplates<
+  TData = Awaited<ReturnType<typeof listTemplates>>,
+  TError = unknown,
+>(
+  params?: ListTemplatesParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listTemplates>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTemplates>>, TError>;
+} {
+  const queryOptions = getListTemplatesQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTemplates>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getCreateTemplateUrl = () => {
+  return `/api/v1/templates`;
+};
+
+/**
+ * @summary Create a template with its first draft
+ */
+export const createTemplate = async (
+  createTemplateRequest: CreateTemplateRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<TemplateView> => {
+  return geFetch<TemplateView>(getCreateTemplateUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createTemplateRequest),
+  });
+};
+
+export const getCreateTemplateMutationKey = () => ['createTemplate'] as const;
+
+export const getCreateTemplateMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createTemplate>>,
+    TError,
+    CreateTemplateMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createTemplate>>,
+  TError,
+  CreateTemplateMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateTemplateMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createTemplate>>,
+    CreateTemplateMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createTemplate(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateTemplateMutationResult = NonNullable<Awaited<ReturnType<typeof createTemplate>>>;
+export type CreateTemplateMutationBody = CreateTemplateRequest;
+export type CreateTemplateMutationError = ErrorResponse;
+export type CreateTemplateMutationVariables = { data: CreateTemplateRequest };
+
+/** @summary Create a template with its first draft */
+export const useCreateTemplate = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createTemplate>>,
+      TError,
+      CreateTemplateMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createTemplate>>,
+  TError,
+  CreateTemplateMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateTemplateMutationOptions(options), queryClient);
+};
+
+export const getListPublishedTemplatesUrl = () => {
+  return `/api/v1/templates/published`;
+};
+
+/**
+ * @summary Latest published revision of every active template (visit.read or template.manage)
+ */
+export const listPublishedTemplates = async (
+  options?: Parameters<typeof geFetch>[1],
+): Promise<PublishedTemplate[]> => {
+  return geFetch<PublishedTemplate[]>(getListPublishedTemplatesUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getListPublishedTemplatesQueryKey = () => {
+  const queryKey = [`/api/v1/templates/published`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof listPublishedTemplates>>,
+    ErrorResponse
+  >;
+};
+
+export const getListPublishedTemplatesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listPublishedTemplates>>,
+  TError = ErrorResponse,
+>(options?: {
+  query?: Partial<
+    UseQueryOptions<Awaited<ReturnType<typeof listPublishedTemplates>>, TError, TData>
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListPublishedTemplatesQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listPublishedTemplates>>> = ({ signal }) =>
+    listPublishedTemplates({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listPublishedTemplates>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPublishedTemplates>>, TError> };
+};
+
+export type ListPublishedTemplatesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listPublishedTemplates>>
+>;
+export type ListPublishedTemplatesQueryError = ErrorResponse;
+
+/** @summary Latest published revision of every active template (visit.read or template.manage) */
+export function useListPublishedTemplates<
+  TData = Awaited<ReturnType<typeof listPublishedTemplates>>,
+  TError = ErrorResponse,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listPublishedTemplates>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPublishedTemplates>>,
+          TError,
+          Awaited<ReturnType<typeof listPublishedTemplates>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPublishedTemplates>>, TError>;
+};
+/** @summary Latest published revision of every active template (visit.read or template.manage) */
+export function useListPublishedTemplates<
+  TData = Awaited<ReturnType<typeof listPublishedTemplates>>,
+  TError = ErrorResponse,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listPublishedTemplates>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPublishedTemplates>>,
+          TError,
+          Awaited<ReturnType<typeof listPublishedTemplates>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPublishedTemplates>>, TError>;
+};
+/** @summary Latest published revision of every active template (visit.read or template.manage) */
+export function useListPublishedTemplates<
+  TData = Awaited<ReturnType<typeof listPublishedTemplates>>,
+  TError = ErrorResponse,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listPublishedTemplates>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPublishedTemplates>>, TError>;
+};
+/** @summary Latest published revision of every active template (visit.read or template.manage) */
+export function useListPublishedTemplates<
+  TData = Awaited<ReturnType<typeof listPublishedTemplates>>,
+  TError = ErrorResponse,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listPublishedTemplates>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPublishedTemplates>>, TError>;
+} {
+  const queryOptions = getListPublishedTemplatesQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPublishedTemplates>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getGetTemplateUrl = (id: string) => {
+  return `/api/v1/templates/${id}`;
+};
+
+/**
+ * @summary Read a template with all revisions
+ */
+export const getTemplate = async (
+  id: string,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<TemplateView> => {
+  return geFetch<TemplateView>(getGetTemplateUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetTemplateQueryKey = (id: string) => {
+  const queryKey = [`/api/v1/templates/${id}`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getTemplate>>,
+    ErrorResponse
+  >;
+};
+
+export const getGetTemplateQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTemplate>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getTemplate>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetTemplateQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getTemplate>>> = ({ signal }) =>
+    getTemplate(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getTemplate>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTemplate>>, TError>;
+  };
+};
+
+export type GetTemplateQueryResult = NonNullable<Awaited<ReturnType<typeof getTemplate>>>;
+export type GetTemplateQueryError = ErrorResponse;
+
+/** @summary Read a template with all revisions */
+export function useGetTemplate<
+  TData = Awaited<ReturnType<typeof getTemplate>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getTemplate>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTemplate>>,
+          TError,
+          Awaited<ReturnType<typeof getTemplate>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTemplate>>, TError>;
+};
+/** @summary Read a template with all revisions */
+export function useGetTemplate<
+  TData = Awaited<ReturnType<typeof getTemplate>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getTemplate>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTemplate>>,
+          TError,
+          Awaited<ReturnType<typeof getTemplate>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTemplate>>, TError>;
+};
+/** @summary Read a template with all revisions */
+export function useGetTemplate<
+  TData = Awaited<ReturnType<typeof getTemplate>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getTemplate>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTemplate>>, TError>;
+};
+/** @summary Read a template with all revisions */
+export function useGetTemplate<
+  TData = Awaited<ReturnType<typeof getTemplate>>,
+  TError = ErrorResponse,
+>(
+  id: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getTemplate>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTemplate>>, TError>;
+} {
+  const queryOptions = getGetTemplateQueryOptions(id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTemplate>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getUpdateTemplateDraftUrl = (id: string, revisionId: string) => {
+  return `/api/v1/templates/${id}/revisions/${revisionId}`;
+};
+
+/**
+ * @summary Replace the content of a draft
+ */
+export const updateTemplateDraft = async (
+  id: string,
+  revisionId: string,
+  updateDraftRequest: UpdateDraftRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<TemplateRevisionView> => {
+  return geFetch<TemplateRevisionView>(getUpdateTemplateDraftUrl(id, revisionId), {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateDraftRequest),
+  });
+};
+
+export const getUpdateTemplateDraftMutationKey = () => ['updateTemplateDraft'] as const;
+
+export const getUpdateTemplateDraftMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateTemplateDraft>>,
+    TError,
+    UpdateTemplateDraftMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateTemplateDraft>>,
+  TError,
+  UpdateTemplateDraftMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateTemplateDraftMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateTemplateDraft>>,
+    UpdateTemplateDraftMutationVariables
+  > = (props) => {
+    const { id, revisionId, data } = props ?? {};
+
+    return updateTemplateDraft(id, revisionId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateTemplateDraftMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateTemplateDraft>>
+>;
+export type UpdateTemplateDraftMutationBody = UpdateDraftRequest;
+export type UpdateTemplateDraftMutationError = ErrorResponse;
+export type UpdateTemplateDraftMutationVariables = {
+  id: string;
+  revisionId: string;
+  data: UpdateDraftRequest;
+};
+
+/** @summary Replace the content of a draft */
+export const useUpdateTemplateDraft = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateTemplateDraft>>,
+      TError,
+      UpdateTemplateDraftMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateTemplateDraft>>,
+  TError,
+  UpdateTemplateDraftMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateTemplateDraftMutationOptions(options), queryClient);
+};
+
+export const getDiscardTemplateDraftUrl = (id: string, revisionId: string) => {
+  return `/api/v1/templates/${id}/revisions/${revisionId}`;
+};
+
+/**
+ * @summary Discard a draft revision
+ */
+export const discardTemplateDraft = async (
+  id: string,
+  revisionId: string,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<void> => {
+  return geFetch<void>(getDiscardTemplateDraftUrl(id, revisionId), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export const getDiscardTemplateDraftMutationKey = () => ['discardTemplateDraft'] as const;
+
+export const getDiscardTemplateDraftMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof discardTemplateDraft>>,
+    TError,
+    DiscardTemplateDraftMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof discardTemplateDraft>>,
+  TError,
+  DiscardTemplateDraftMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDiscardTemplateDraftMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof discardTemplateDraft>>,
+    DiscardTemplateDraftMutationVariables
+  > = (props) => {
+    const { id, revisionId } = props ?? {};
+
+    return discardTemplateDraft(id, revisionId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DiscardTemplateDraftMutationResult = NonNullable<
+  Awaited<ReturnType<typeof discardTemplateDraft>>
+>;
+
+export type DiscardTemplateDraftMutationError = ErrorResponse;
+export type DiscardTemplateDraftMutationVariables = { id: string; revisionId: string };
+
+/** @summary Discard a draft revision */
+export const useDiscardTemplateDraft = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof discardTemplateDraft>>,
+      TError,
+      DiscardTemplateDraftMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof discardTemplateDraft>>,
+  TError,
+  DiscardTemplateDraftMutationVariables,
+  TContext
+> => {
+  return useMutation(getDiscardTemplateDraftMutationOptions(options), queryClient);
+};
+
+export const getCreateTemplateDraftUrl = (id: string) => {
+  return `/api/v1/templates/${id}/revisions`;
+};
+
+/**
+ * @summary Start a new draft from the latest published revision
+ */
+export const createTemplateDraft = async (
+  id: string,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<TemplateRevisionView> => {
+  return geFetch<TemplateRevisionView>(getCreateTemplateDraftUrl(id), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export const getCreateTemplateDraftMutationKey = () => ['createTemplateDraft'] as const;
+
+export const getCreateTemplateDraftMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createTemplateDraft>>,
+    TError,
+    CreateTemplateDraftMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createTemplateDraft>>,
+  TError,
+  CreateTemplateDraftMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateTemplateDraftMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createTemplateDraft>>,
+    CreateTemplateDraftMutationVariables
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return createTemplateDraft(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateTemplateDraftMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createTemplateDraft>>
+>;
+
+export type CreateTemplateDraftMutationError = ErrorResponse;
+export type CreateTemplateDraftMutationVariables = { id: string };
+
+/** @summary Start a new draft from the latest published revision */
+export const useCreateTemplateDraft = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createTemplateDraft>>,
+      TError,
+      CreateTemplateDraftMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createTemplateDraft>>,
+  TError,
+  CreateTemplateDraftMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateTemplateDraftMutationOptions(options), queryClient);
+};
+
+export const getPublishTemplateRevisionUrl = (id: string, revisionId: string) => {
+  return `/api/v1/templates/${id}/revisions/${revisionId}/publish`;
+};
+
+/**
+ * @summary Publish (freeze) a draft
+ */
+export const publishTemplateRevision = async (
+  id: string,
+  revisionId: string,
+  publishRequest: PublishRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<TemplateRevisionView> => {
+  return geFetch<TemplateRevisionView>(getPublishTemplateRevisionUrl(id, revisionId), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(publishRequest),
+  });
+};
+
+export const getPublishTemplateRevisionMutationKey = () => ['publishTemplateRevision'] as const;
+
+export const getPublishTemplateRevisionMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof publishTemplateRevision>>,
+    TError,
+    PublishTemplateRevisionMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof publishTemplateRevision>>,
+  TError,
+  PublishTemplateRevisionMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPublishTemplateRevisionMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof publishTemplateRevision>>,
+    PublishTemplateRevisionMutationVariables
+  > = (props) => {
+    const { id, revisionId, data } = props ?? {};
+
+    return publishTemplateRevision(id, revisionId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PublishTemplateRevisionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof publishTemplateRevision>>
+>;
+export type PublishTemplateRevisionMutationBody = PublishRequest;
+export type PublishTemplateRevisionMutationError = ErrorResponse;
+export type PublishTemplateRevisionMutationVariables = {
+  id: string;
+  revisionId: string;
+  data: PublishRequest;
+};
+
+/** @summary Publish (freeze) a draft */
+export const usePublishTemplateRevision = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof publishTemplateRevision>>,
+      TError,
+      PublishTemplateRevisionMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof publishTemplateRevision>>,
+  TError,
+  PublishTemplateRevisionMutationVariables,
+  TContext
+> => {
+  return useMutation(getPublishTemplateRevisionMutationOptions(options), queryClient);
+};
+
+export const getArchiveTemplateUrl = (id: string) => {
+  return `/api/v1/templates/${id}/archive`;
+};
+
+/**
+ * @summary Archive a template
+ */
+export const archiveTemplate = async (
+  id: string,
+  archiveRequest: ArchiveRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<TemplateView> => {
+  return geFetch<TemplateView>(getArchiveTemplateUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(archiveRequest),
+  });
+};
+
+export const getArchiveTemplateMutationKey = () => ['archiveTemplate'] as const;
+
+export const getArchiveTemplateMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof archiveTemplate>>,
+    TError,
+    ArchiveTemplateMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof archiveTemplate>>,
+  TError,
+  ArchiveTemplateMutationVariables,
+  TContext
+> => {
+  const mutationKey = getArchiveTemplateMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof archiveTemplate>>,
+    ArchiveTemplateMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return archiveTemplate(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ArchiveTemplateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof archiveTemplate>>
+>;
+export type ArchiveTemplateMutationBody = ArchiveRequest;
+export type ArchiveTemplateMutationError = ErrorResponse;
+export type ArchiveTemplateMutationVariables = { id: string; data: ArchiveRequest };
+
+/** @summary Archive a template */
+export const useArchiveTemplate = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof archiveTemplate>>,
+      TError,
+      ArchiveTemplateMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof archiveTemplate>>,
+  TError,
+  ArchiveTemplateMutationVariables,
+  TContext
+> => {
+  return useMutation(getArchiveTemplateMutationOptions(options), queryClient);
+};
+
+export const getRestoreTemplateUrl = (id: string) => {
+  return `/api/v1/templates/${id}/restore`;
+};
+
+/**
+ * @summary Restore an archived template
+ */
+export const restoreTemplate = async (
+  id: string,
+  archiveRequest: ArchiveRequest,
+  options?: Parameters<typeof geFetch>[1],
+): Promise<TemplateView> => {
+  return geFetch<TemplateView>(getRestoreTemplateUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(archiveRequest),
+  });
+};
+
+export const getRestoreTemplateMutationKey = () => ['restoreTemplate'] as const;
+
+export const getRestoreTemplateMutationOptions = <
+  TError = ErrorResponse,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof restoreTemplate>>,
+    TError,
+    RestoreTemplateMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof geFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof restoreTemplate>>,
+  TError,
+  RestoreTemplateMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRestoreTemplateMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof restoreTemplate>>,
+    RestoreTemplateMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return restoreTemplate(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RestoreTemplateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof restoreTemplate>>
+>;
+export type RestoreTemplateMutationBody = ArchiveRequest;
+export type RestoreTemplateMutationError = ErrorResponse;
+export type RestoreTemplateMutationVariables = { id: string; data: ArchiveRequest };
+
+/** @summary Restore an archived template */
+export const useRestoreTemplate = <TError = ErrorResponse, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof restoreTemplate>>,
+      TError,
+      RestoreTemplateMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof restoreTemplate>>,
+  TError,
+  RestoreTemplateMutationVariables,
+  TContext
+> => {
+  return useMutation(getRestoreTemplateMutationOptions(options), queryClient);
+};
 
 export const getPlatformLoginUrl = () => {
   return `/api/v1/platform/auth/login`;

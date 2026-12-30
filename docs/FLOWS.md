@@ -177,7 +177,7 @@ flowchart LR
 
 ## F13. Manage maintenance templates
 
-Tenant Admin edits Turkish, English, and Spanish labels and a mileage suggestion threshold. Publishing freezes a revision; existing operation copies remain unchanged. A change creates a new revision.
+Tenant Admin (permission `template.manage`) edits Turkish, English, and Spanish labels and a mileage suggestion threshold in the Team page's Templates tab. A template starts as draft revision 1; saving a draft is allowed any number of times, and publishing (after a confirmation) freezes the revision for good. A change to a published template starts a new draft copied from the latest published revision (`201`); only one draft exists at a time (`409 draft_exists`). Discarding a draft deletes it, and the template too when it had no published revision. Publishing needs all three titles and at least one item with all three labels (`409 revision_incomplete`); a published revision cannot be edited (`409 revision_not_draft`). Archived templates cannot gain drafts (`409 template_archived`); archive and restore are idempotent. A stale `version` returns `409 version_conflict`; a code already used in the tenant returns `409 template_code_taken`; the code never changes after creation. Existing operation copies remain unchanged. Reading the published list (`GET /templates/published`) is allowed to `template.manage` or `visit.read`, so technicians can pick a template later; everything else needs `template.manage`. Each publish is recorded on the timeline as `template.revision.published`.
 
 ```mermaid
 flowchart LR

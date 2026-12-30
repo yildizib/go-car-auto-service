@@ -42,3 +42,49 @@ export const advisorRole = {
   version: 2,
 };
 export const location = (l: typeof LOC_A, version = 1) => ({ ...l, status: 'active', version });
+
+export const TEMPLATE_ID = '77777777-7777-4777-8777-777777777777';
+export const REVISION_ID = '88888888-8888-4888-8888-888888888888';
+
+export const templateItem = (n: number) => ({
+  id: `99999999-9999-4999-8999-99999999999${n}`,
+  sortOrder: n,
+  labelTr: `Madde ${n}`,
+  labelEn: `Item ${n}`,
+  labelEs: `Elemento ${n}`,
+});
+
+export const revision = (overrides: Record<string, unknown> = {}) => ({
+  id: REVISION_ID,
+  revisionNo: 1,
+  titleTr: 'Periyodik bakım',
+  titleEn: 'Periodic service',
+  titleEs: 'Mantenimiento periódico',
+  suggestAtKm: 15000,
+  publishedAt: null,
+  version: 2,
+  items: [templateItem(1)],
+  ...overrides,
+});
+
+export const templateView = (overrides: Record<string, unknown> = {}) => ({
+  id: TEMPLATE_ID,
+  code: 'PERIODIC',
+  status: 'active',
+  version: 4,
+  revisions: [revision()],
+  ...overrides,
+});
+
+export const listEntry = (overrides: Record<string, unknown> = {}) => ({
+  id: TEMPLATE_ID,
+  code: 'PERIODIC',
+  status: 'active',
+  version: 4,
+  latestPublished: null,
+  hasDraft: true,
+  ...overrides,
+});
+
+export const TEMPLATE_URL = `/api/v1/templates/${TEMPLATE_ID}`;
+export const REVISION_URL = `${TEMPLATE_URL}/revisions/${REVISION_ID}`;

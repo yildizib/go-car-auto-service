@@ -268,7 +268,9 @@ erDiagram
     uuid id PK
     uuid tenant_id FK
     text code
+    text normalized_code
     text status
+    bigint version
   }
   TEMPLATE_REVISION {
     uuid id PK
@@ -280,6 +282,8 @@ erDiagram
     text title_es
     int suggest_at_km
     timestamptz published_at
+    uuid published_by_membership_id FK
+    bigint version
   }
   TEMPLATE_ITEM {
     uuid id PK
@@ -358,6 +362,8 @@ erDiagram
     timestamptz confirmed_at
   }
 ```
+
+Template rules (slice 3a): `CHECKLIST_TEMPLATE.code` is typed by the admin, never changes, and is unique per tenant through `normalized_code` (the folded form). `status` is `active` or `archived`. A revision with `published_at` null is a **draft**; a partial unique index allows one draft per template, and `(template_id, revision_no)` is unique. A draft may hold incomplete text; publishing requires all three titles, all item labels and at least one item. `suggest_at_km` is null or greater than zero. Once `published_at` is set the revision and its `TEMPLATE_ITEM` rows are frozen by database triggers (`template_revision_freeze`, `template_item_freeze`), so not even the application role can change them; only a draft and its items can be deleted, and services delete items before the revision. The three tables carry forced RLS and `audit_row_change()` triggers.
 
 `SERVICE_OPERATION.kind` is `maintenance` or `free`. Maintenance requires a published `TEMPLATE_REVISION`; free work requires a title and at least one note or image. Applying a revision copies its item labels into `OPERATION_CHECKLIST_ITEM`; later template edits cannot change a historical visit. Checklist states are `pending`, `done`, `not_applicable`; the last state requires a reason. Every item mutation updates its actor/time and adds timeline/audit events. Parts belong to operations, not individual checklist items. `OPERATION_PART.quantity > 0`; no stock or pricing relationships exist.
 

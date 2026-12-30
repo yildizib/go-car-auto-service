@@ -7,14 +7,14 @@ import { HistoryService } from './history/history.service.js';
 import { HistoryReader } from './history/history.reader.js';
 import { VisitsController } from './visits/visits.controller.js';
 import { VisitsService } from './visits/visits.service.js';
-import { HistoryWriter } from './history/history.writer.js';
+import { HistoryModule } from './history/history.module.js';
 import { CustomersController } from './customers/customers.controller.js';
 import { CustomersService } from './customers/customers.service.js';
 import { VehiclesController } from './vehicles/vehicles.controller.js';
 import { VehiclesService } from './vehicles/vehicles.service.js';
 
 @Module({
-  imports: [StaffAuthModule],
+  imports: [StaffAuthModule, HistoryModule],
   controllers: [
     CustomersController,
     VehiclesController,
@@ -27,7 +27,6 @@ import { VehiclesService } from './vehicles/vehicles.service.js';
     VehiclesService,
     AppointmentsService,
     VisitsService,
-    HistoryWriter,
     HistoryReader,
     HistoryService,
   ],

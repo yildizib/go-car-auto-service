@@ -3,15 +3,17 @@ import { useTranslation } from 'react-i18next';
 import { useSession } from '../auth/use-session.js';
 import { LocationsTab } from './locations-tab.js';
 import { RolesTab } from './roles-tab.js';
+import { TemplatesTab } from './templates-tab.js';
 import { UsersTab } from './users-tab.js';
 
-type TabId = 'users' | 'roles' | 'locations';
+type TabId = 'users' | 'roles' | 'locations' | 'templates';
 const PERMISSION_FOR: Record<TabId, string> = {
   users: 'user.manage',
   roles: 'role.manage',
   locations: 'location.manage',
+  templates: 'template.manage',
 };
-const ORDER: TabId[] = ['users', 'roles', 'locations'];
+const ORDER: TabId[] = ['users', 'roles', 'locations', 'templates'];
 
 export function TeamPage() {
   const { t } = useTranslation();
@@ -49,6 +51,7 @@ export function TeamPage() {
         ) : null}
         {active === 'roles' ? <RolesTab /> : null}
         {active === 'locations' ? <LocationsTab /> : null}
+        {active === 'templates' ? <TemplatesTab /> : null}
       </div>
     </section>
   );
