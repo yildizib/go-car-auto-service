@@ -267,4 +267,27 @@ flowchart LR
   F --> G["Audit every read"]
 ```
 
-**Admin PWA screens.** `/admin/login` runs the two steps in one card: password, then the 6-digit code. The challenge token is held in component state only. `/admin/tenants` lists tenants with their location and active-user counts. `/admin/provision` posts the tenant form; the temporary password appears once in a handoff card and is discarded when the view is left or closed. A taken admin login (`409 login_taken`) is shown on the admin login field.
+**Support sessions (slice 4b-1).** A platform admin opens a session with `POST /platform/support/sessions` (`tenantId`, a reason of 10 to 500 characters, `durationMinutes` 5 to 240, default 60). A session is active while `ended_at` is null and `expires_at` is in the future (judged by the database clock); `ended` wins over `expired`. One admin may hold at most three active sessions (a fourth returns `409 too_many_sessions`; an advisory lock serialises concurrent starts). `GET /platform/support/sessions` lists the admin's own sessions and `POST /platform/support/sessions/:id/end` ends one idempotently (another admin's id is `404`). The session is read-only: the only routes under `/platform/support/sessions/:sessionId/` are seven GETs (`tenant`, `locations`, `users`, `visits`, `visits/:id`, `audit`, `audit/:id`); there is no media route and no write route.
+
+```mermaid
+sequenceDiagram
+  participant A as Platform admin
+  participant S as Support read
+  participant D as Database
+  A->>S: GET /platform/support/sessions/:id/visits
+  S->>D: begin (platform role)
+  S->>D: load session, check active (DB clock)
+  alt inactive, foreign or unknown
+    S->>D: write support.read.denied, commit
+    S-->>A: 403 support_session_inactive (same body for every cause)
+  else active
+    S->>D: write support.read (resource, session id)
+    S->>D: set transaction read only, set tenant context
+    S->>D: run the existing tenant read with an empty-permission actor
+    S-->>A: 200 data
+  end
+```
+
+Every successful read writes a `support.read` audit row before the data is read; if that audit write fails the read fails and no data is returned. A read that then fails inside the callback (for example a visit of another tenant, `404`) rolls its `support.read` row back with the transaction; a denial persists its own `support.read.denied` row. Session start and end write `support.session.started` and `support.session.ended`. All of these carry `support_session_id` and appear in the tenant's own audit view, so a tenant can see when the platform looked at its data. Reading the audit through a support session does not write an `audit.view` row.
+
+**Admin PWA screens.** `/admin/login` runs the two steps in one card: password, then the 6-digit code. The challenge token is held in component state only. `/admin/tenants` lists tenants with their location and active-user counts. `/admin/support` starts a session (tenant, reason of at least 10 characters, duration) and lists the admin's sessions with an active, ended or expired badge; `/admin/support/:id` shows a banner with the tenant, the reason, a live countdown and an End button, plus read-only tabs (overview, locations, users, visits, audit) that contain no form controls. At expiry the countdown stops the tabs and no further read is issued; a `403 support_session_inactive` shows a translated message. `/admin/provision` posts the tenant form; the temporary password appears once in a handoff card and is discarded when the view is left or closed. A taken admin login (`409 login_taken`) is shown on the admin login field.

@@ -109,6 +109,7 @@ erDiagram
     uuid tenant_id FK
     uuid platform_user_id FK
     text reason
+    timestamptz created_at
     timestamptz expires_at
     timestamptz ended_at
   }
@@ -447,6 +448,8 @@ erDiagram
 `RECORD_HISTORY` is a human-readable, localized event stream for business records. It stores an actor name snapshot so deactivation or renaming does not erase historical meaning. `subject_type`/`subject_id` identify the affected record; `visit_id` also groups events into a visit timeline. `RECORD_AMENDMENT` has exactly one of `visit_id` or `vehicle_id` (`record_amendment_subject_ck`) and a non-blank reason (`record_amendment_reason_ck`); it is indexed by `(tenant_id, visit_id)` and `(tenant_id, vehicle_id)`. Amendments add the timeline event codes `visit.amended` and `vehicle.amended`; the audit view adds the index `(tenant_id, subject_type, subject_id, occurred_at)`. Before/after values are kept; historical values are not overwritten without an amendment event.
 
 `AUDIT_EVENT` is a separate append-only technical record. Database audit triggers cover INSERT/UPDATE/DELETE on tenant business tables using transaction-local actor, tenant, request, and reason context. Login events, permission changes, platform provisioning, and support reads are logged by their application workflows. Passwords, tokens, and other secrets are never copied into audit JSON. Sensitive identity fields are masked in ordinary UI and restricted in audit views. The app role cannot update/delete history, amendments, or audit events. `AUDIT_EVENT.tenant_id` is NULL for platform and pre-tenant events; the app role may insert such rows but cannot read them, only `ge_platform` can. A business mutation and its timeline/audit writes commit or roll back together.
+
+**Slice 4b-1 support session rules (migration `0013_support_session_constraints`).** A support session is active while `ended_at is null and expires_at > now()` (database clock). Constraint `support_session_end_after_start` requires `ended_at >= created_at`; index `support_session_platform_user_idx (platform_user_id, created_at desc)` serves the admin's own list. No partial "active" index exists: the per-admin limit of three active sessions is enforced in the service under `pg_advisory_xact_lock(hashtext('support:<admin id>'))`. `AUDIT_EVENT.support_session_id` is set on `support.session.started`, `support.session.ended`, `support.read` and `support.read.denied` rows.
 
 ## Indexes, migration order, and verification
 
