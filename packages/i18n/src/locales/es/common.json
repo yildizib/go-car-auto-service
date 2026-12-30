@@ -457,7 +457,27 @@
       "title": "Resumen de hoy",
       "quick": "Acciones rápidas",
       "newIntake": "Nueva recepción",
-      "visits": "Abrir visitas"
+      "visits": "Abrir visitas",
+      "cards": {
+        "openHere": "Visitas abiertas (aquí)",
+        "scheduled": "Citas programadas",
+        "openTenant": "Total abiertas (todas las sedes)",
+        "registry": "Vehículos / clientes",
+        "checkInHint": "Recepción rápida",
+        "allLocations": "Lectura global",
+        "search": "Buscar por matrícula o cliente"
+      },
+      "lists": {
+        "appointments": "Próximas citas",
+        "openVisits": "Visitas abiertas",
+        "all": "Todas →",
+        "noAppointments": "Sin citas pendientes en esta sede.",
+        "noVisits": "Sin visitas abiertas en esta sede.",
+        "checkIn": "Llegó → Recepción",
+        "open": "Abrir →"
+      },
+      "error": "No se pudo cargar el resumen.",
+      "retry": "Reintentar"
     },
     "scan": {
       "button": "Escanear con la cámara",

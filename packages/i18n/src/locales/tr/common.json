@@ -457,7 +457,27 @@
       "title": "Bugünün Özeti",
       "quick": "Hızlı işlemler",
       "newIntake": "Yeni kabul",
-      "visits": "Ziyaretleri aç"
+      "visits": "Ziyaretleri aç",
+      "cards": {
+        "openHere": "Açık ziyaret (bu şube)",
+        "scheduled": "Beklenen Randevu",
+        "openTenant": "Toplam açık (tüm şubeler)",
+        "registry": "Kayıtlı Araç / Müşteri",
+        "checkInHint": "Tek tıkla kabule aktar",
+        "allLocations": "Tüm şubeler okunabilir",
+        "search": "Plaka veya müşteriyle ara"
+      },
+      "lists": {
+        "appointments": "Beklenen Randevular",
+        "openVisits": "Açık Ziyaretler",
+        "all": "Tümü →",
+        "noAppointments": "Bu şubede beklenen randevu yok.",
+        "noVisits": "Bu şubede açık ziyaret yok.",
+        "checkIn": "Araç Geldi → Kabul",
+        "open": "Detayı aç →"
+      },
+      "error": "Özet yüklenemedi.",
+      "retry": "Tekrar dene"
     },
     "scan": {
       "button": "Fotoğrafla oku",

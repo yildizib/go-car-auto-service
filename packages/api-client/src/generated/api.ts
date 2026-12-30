@@ -49,6 +49,7 @@ import type {
   ErrorResponse,
   HealthResponse,
   HistoryView,
+  HomeSummary,
   ListAppointmentsParams,
   ListAuditParams,
   ListSupportAuditParams,
@@ -4527,6 +4528,132 @@ export const useCreateIntakeCaptures = <TError = ErrorResponse, TContext = unkno
 > => {
   return useMutation(getCreateIntakeCapturesMutationOptions(options), queryClient);
 };
+
+export const getGetHomeSummaryUrl = () => {
+  return `/api/v1/home/summary`;
+};
+
+/**
+ * @summary Counts and short lists for the home screen; each section needs its own read key
+ */
+export const getHomeSummary = async (
+  options?: Parameters<typeof geFetch>[1],
+): Promise<HomeSummary> => {
+  return geFetch<HomeSummary>(getGetHomeSummaryUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetHomeSummaryQueryKey = () => {
+  const queryKey = [`/api/v1/home/summary`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getHomeSummary>>,
+    ErrorResponse
+  >;
+};
+
+export const getGetHomeSummaryQueryOptions = <
+  TData = Awaited<ReturnType<typeof getHomeSummary>>,
+  TError = ErrorResponse,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeSummary>>, TError, TData>>;
+  request?: SecondParameter<typeof geFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetHomeSummaryQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getHomeSummary>>> = ({ signal }) =>
+    getHomeSummary({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getHomeSummary>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHomeSummary>>, TError> };
+};
+
+export type GetHomeSummaryQueryResult = NonNullable<Awaited<ReturnType<typeof getHomeSummary>>>;
+export type GetHomeSummaryQueryError = ErrorResponse;
+
+/** @summary Counts and short lists for the home screen; each section needs its own read key */
+export function useGetHomeSummary<
+  TData = Awaited<ReturnType<typeof getHomeSummary>>,
+  TError = ErrorResponse,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeSummary>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getHomeSummary>>,
+          TError,
+          Awaited<ReturnType<typeof getHomeSummary>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHomeSummary>>, TError>;
+};
+/** @summary Counts and short lists for the home screen; each section needs its own read key */
+export function useGetHomeSummary<
+  TData = Awaited<ReturnType<typeof getHomeSummary>>,
+  TError = ErrorResponse,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeSummary>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getHomeSummary>>,
+          TError,
+          Awaited<ReturnType<typeof getHomeSummary>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHomeSummary>>, TError>;
+};
+/** @summary Counts and short lists for the home screen; each section needs its own read key */
+export function useGetHomeSummary<
+  TData = Awaited<ReturnType<typeof getHomeSummary>>,
+  TError = ErrorResponse,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeSummary>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHomeSummary>>, TError>;
+};
+/** @summary Counts and short lists for the home screen; each section needs its own read key */
+export function useGetHomeSummary<
+  TData = Awaited<ReturnType<typeof getHomeSummary>>,
+  TError = ErrorResponse,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getHomeSummary>>, TError, TData>>;
+    request?: SecondParameter<typeof geFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHomeSummary>>, TError>;
+} {
+  const queryOptions = getGetHomeSummaryQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getHomeSummary>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
 
 export const getListTemplatesUrl = (params?: ListTemplatesParams) => {
   const normalizedParams = new URLSearchParams();

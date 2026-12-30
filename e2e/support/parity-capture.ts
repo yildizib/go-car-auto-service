@@ -37,7 +37,11 @@ export const screens: ParityScreen[] = [
     name: 'home',
     openPrototype: async () => {},
     appPath: '/',
-    landmarks: [{ role: 'heading', name: 'Bugünün Özeti' }],
+    landmarks: [
+      { role: 'heading', name: 'Bugünün Özeti' },
+      { role: 'heading', name: 'Beklenen Randevular' },
+      { role: 'heading', name: 'Açık Ziyaretler' },
+    ],
   },
   {
     name: 'appointments',

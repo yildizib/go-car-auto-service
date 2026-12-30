@@ -2,6 +2,7 @@ import { Button } from '@ge/ui';
 import { createRoute, Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../auth/use-session.js';
+import { HomeSummaryPanel } from '../front-desk/home/home-summary.js';
 import { authedRoute } from './authed.js';
 
 function Home() {
@@ -30,6 +31,7 @@ function Home() {
           ) : null}
         </div>
       </div>
+      <HomeSummaryPanel canIntake={granted.includes('visit.create')} />
     </section>
   );
 }
