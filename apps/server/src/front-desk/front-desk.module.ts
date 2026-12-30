@@ -17,6 +17,8 @@ import { VehicleAmendmentsService } from './amendments/vehicle-amendments.servic
 import { VisitAmendmentsService } from './amendments/visit-amendments.service.js';
 import { CapturesController } from './intake-captures/captures.controller.js';
 import { CapturesService } from './intake-captures/captures.service.js';
+import { HomeController } from './home/home.controller.js';
+import { HomeSummaryService } from './home/home-summary.service.js';
 import { VehiclesService } from './vehicles/vehicles.service.js';
 
 @Module({
@@ -29,6 +31,7 @@ import { VehiclesService } from './vehicles/vehicles.service.js';
     HistoryController,
     AmendmentsController,
     CapturesController,
+    HomeController,
   ],
   providers: [
     CustomersService,
@@ -41,6 +44,7 @@ import { VehiclesService } from './vehicles/vehicles.service.js';
     VehicleAmendmentsService,
     VisitAmendmentsService,
     CapturesService,
+    HomeSummaryService,
   ],
   exports: [VisitsService],
 })

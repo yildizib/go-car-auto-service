@@ -62,7 +62,7 @@ HomeSummary {
 
 ### Errors
 
-`401` without a session, `403 no_active_location` when the token has no active location (same code the other location-bound routes use). Nothing else is expected.
+`401` without a session, `409 location_inactive` when the token has no usable active location (the guard every location-bound route shares). Nothing else is expected.
 
 ### Staff PWA
 
@@ -73,7 +73,7 @@ HomeSummary {
 
 ## Testing
 
-- Integration (`apps/server/test/front-desk/home-summary.int.test.ts`): counts and lists match seeded data; five-item cap with a full count; only active-location rows in the "here" sections; tenant-wide count spans locations; a closed or canceled visit and a canceled or converted appointment are excluded; each section disappears without its key (matrix of keys); another tenant's rows never count; missing active location is `403`.
+- Integration (`apps/server/test/front-desk/home-summary.int.test.ts`): counts and lists match seeded data; five-item cap with a full count; only active-location rows in the "here" sections; tenant-wide count spans locations; a closed or canceled visit and a canceled or converted appointment are excluded; each section disappears without its key (matrix of keys); another tenant's rows never count; missing active location is `409`.
 - Unit: contract schema accepts partial summaries.
 - Staff Vitest: all sections shown; each hidden without its permission; empty states; check-in link; error state.
 - E2E: add an appointment and a visit, open the home screen, see the counts and lists.
